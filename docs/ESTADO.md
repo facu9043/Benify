@@ -3,7 +3,9 @@
 Actualizado: 2026-12-21 por el Líder Técnico.
 
 ## Paso actual
-Etapa 1 (documentos) terminada en la rama `docs/etapa-1`. Esperando aprobación del Director.
+Etapa 1 aprobada por el Director (2026-12-21), con un cambio en la pregunta 17 (plan único, 30 días de prueba, solo lectura al vencer, avisos en el panel, super-admin con renovaciones gratis, promociones y auditoría).
+PAUSA ORDENADA: el product-owner (agente a86fb816ee75a46a9) quedó actualizando `docs/specs/v1.md` con esas respuestas; su resultado no se revisó ni se commiteó todavía.
+Siguiente: revisar y commitear la spec, merge `docs/etapa-1` -> main (aprobado), etapa 2 en rama nueva.
 
 ## Hecho y verificado
 - Identidad git local: `Facundo <facu785@gmail.com>` (la del commit inicial).
