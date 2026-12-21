@@ -3,7 +3,7 @@
 Actualizado: 2026-12-21 por el Líder Técnico.
 
 ## Paso actual
-Etapa 2 (contratos y proyecto base) en la rama `etapa-2/base`. Paso 2.1: Backend crea el proyecto base y el esquema.
+Etapa 2 en la rama `etapa-2/base`. Backend (6 commits) y Frontend (4 commits) terminados y verificados por el Líder (npm test 47/47, test:db 15/15). Paso actual: auditoría de Seguridad; después QA.
 
 ## Hecho y verificado
 - Etapa 1 aprobada por el Director y mergeada a `main` (merge `06bfa39`). Specs con decisiones del Director (§8) y preguntas abiertas A–J que no bloquean.
@@ -31,3 +31,4 @@ Etapa 2 (contratos y proyecto base) en la rama `etapa-2/base`. Paso 2.1: Backend
 ## Hallazgos / riesgos abiertos
 - Sin verificar: uso comercial de Vercel Hobby (se pasa a Pro antes de cobrar, decisión B), `btree_gist` en Neon (se verifica cuando exista la cuenta en la nube; en local se verifica en la etapa 2), costo del dominio.
 - Preguntas abiertas A–J de la spec: las tiene el Director.
+- Para la etapa 3 (Director): `mid-gray #737373` sobre `canvas #f5f5f5` da ~4,35:1 (no llega a AA 4,5:1); inputs de 14px hacen zoom en iOS (proponer 16px en la página pública).
