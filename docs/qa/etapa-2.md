@@ -87,3 +87,13 @@ Archivos de prueba: `tests/db/contrato.test.ts`, `tests/e2e/{base,marca,auth}.sp
 
 ## Riesgos
 Ver QA-DEF-01; el CSS de marca depende de que alguna pantalla use la utilidad (OBS-1); el auth E2E es sensible al rate limit.
+
+## Re-test 2026-12-21
+Corrección de QA-DEF-01: commit `b048a29` (migración `drizzle/0002_promocion_percent_no_nulo.sql`: `percent IS NOT NULL AND percent BETWEEN 1 AND 100` para `percent_off`). Evidencia: `docs/evidencia/etapa-2-qa-retest.txt`.
+- Diff revisado: solo reemplaza el CHECK; esquema Drizzle, journal y snapshot coinciden. Sin otros cambios de comportamiento.
+- `npm run test:db` (5434): 64/64, incluido `QA-DEF-01` (no se modificó el test). `npm test`: 47/47.
+- Migración 0002 sobre la base de desarrollo (5433, ya con 0000 y 0001, 2 negocios de demo): migraciones 2 -> 3, negocios 2 -> 2 (datos intactos), definición del CHECK actualizada, segundo `db:migrate` sin errores.
+- QA-DEF-01: CERRADO.
+
+### Veredicto final por alcance: APROBADO
+Sin defectos abiertos de esta etapa. Quedan solo las observaciones OBS-1 a OBS-6 y los hallazgos de Seguridad SEG-E2-01..08 diferidos, que no cambian el veredicto.
