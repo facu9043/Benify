@@ -1,0 +1,54 @@
+[WebServer] ⚠ Warning: Next.js ignored package-lock.json in C:\Users\facundo because it is outside the current Git repository (C:\Users\facundo\Desktop\tiendas web\BENi).
+[WebServer]  To use this directory, set `turbopack.root` in your Next.js config.
+[WebServer] 
+[WebServer] ⚠ Warning: Next.js ignored package-lock.json in C:\Users\facundo because it is outside the current Git repository (C:\Users\facundo\Desktop\tiendas web\BENi).
+[WebServer]  To use this directory, set `outputFileTracingRoot` in your Next.js config.
+[WebServer] 
+
+Running 39 tests using 1 worker
+
+  ok  1 [escritorio] › tests\e2e\auth.spec.ts:53:3 › autenticacion por navegador › registro, sesion con cookie HttpOnly, cierre e inicio de sesion (751ms)
+[WebServer] 2026-12-21T06:06:49.906Z WARN [Better Auth]: Password is too short
+[WebServer] 2026-12-21T06:06:49.984Z WARN [Better Auth]: User not found
+  ok  2 [escritorio] › tests\e2e\auth.spec.ts:88:3 › autenticacion por navegador › errores: contrasena corta, email invalido y credenciales incorrectas (202ms)
+[WebServer] 2026-12-21T06:07:00.626Z WARN [Better Auth]: Invalid password
+  ok  3 [escritorio] › tests\e2e\auth.spec.ts:104:3 › autenticacion por navegador › contrasena incorrecta de un usuario existente da 401 y no crea sesion (10.6s)
+  ok  4 [escritorio] › tests\e2e\auth.spec.ts:116:3 › autenticacion por navegador › is_super_admin no se puede fijar desde el registro (input: false) (292ms)
+  ok  5 [escritorio] › tests\e2e\base.spec.ts:5:3 › pagina marcador / › responde 200, lang es-AR y titulo BENi (137ms)
+  ok  6 [escritorio] › tests\e2e\base.spec.ts:14:3 › pagina marcador / › la fuente Geist se carga desde el propio servidor (sin terceros) (112ms)
+  ok  7 [escritorio] › tests\e2e\base.spec.ts:31:3 › pagina marcador / › el fondo computado del body es el canvas #f5f5f5 y el texto es tinta #0a0a0a (108ms)
+  ok  8 [escritorio] › tests\e2e\base.spec.ts:41:3 › pagina marcador / › sin scroll horizontal a 375px y a 320px (135ms)
+  ok  9 [escritorio] › tests\e2e\base.spec.ts:56:3 › pagina marcador / › accesibilidad: axe WCAG 2.0/2.1 A y AA sin violaciones (338ms)
+  ok 10 [escritorio] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout (136ms)
+  ok 11 [escritorio] › tests\e2e\base.spec.ts:73:3 › pagina marcador / › el foco de teclado es visible (outline solido de 2px) (134ms)
+  ok 12 [escritorio] › tests\e2e\marca.spec.ts:6:3 › variables de marca (D-09) › inyectar --color-brand en un contenedor cambia el color de un elemento con fondo de marca (117ms)
+  ok 13 [escritorio] › tests\e2e\marca.spec.ts:47:3 › variables de marca (D-09) › los tres tokens de marca existen en :root con sus valores por defecto (107ms)
+  -  14 [movil-pixel] › tests\e2e\auth.spec.ts:53:3 › autenticacion por navegador › registro, sesion con cookie HttpOnly, cierre e inicio de sesion
+  -  15 [movil-pixel] › tests\e2e\auth.spec.ts:88:3 › autenticacion por navegador › errores: contrasena corta, email invalido y credenciales incorrectas
+  -  16 [movil-pixel] › tests\e2e\auth.spec.ts:104:3 › autenticacion por navegador › contrasena incorrecta de un usuario existente da 401 y no crea sesion
+  -  17 [movil-pixel] › tests\e2e\auth.spec.ts:116:3 › autenticacion por navegador › is_super_admin no se puede fijar desde el registro (input: false)
+  ok 18 [movil-pixel] › tests\e2e\base.spec.ts:5:3 › pagina marcador / › responde 200, lang es-AR y titulo BENi (211ms)
+  ok 19 [movil-pixel] › tests\e2e\base.spec.ts:14:3 › pagina marcador / › la fuente Geist se carga desde el propio servidor (sin terceros) (122ms)
+  ok 20 [movil-pixel] › tests\e2e\base.spec.ts:31:3 › pagina marcador / › el fondo computado del body es el canvas #f5f5f5 y el texto es tinta #0a0a0a (120ms)
+  ok 21 [movil-pixel] › tests\e2e\base.spec.ts:41:3 › pagina marcador / › sin scroll horizontal a 375px y a 320px (146ms)
+  ok 22 [movil-pixel] › tests\e2e\base.spec.ts:56:3 › pagina marcador / › accesibilidad: axe WCAG 2.0/2.1 A y AA sin violaciones (347ms)
+  ok 23 [movil-pixel] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout (140ms)
+  ok 24 [movil-pixel] › tests\e2e\base.spec.ts:73:3 › pagina marcador / › el foco de teclado es visible (outline solido de 2px) (135ms)
+  ok 25 [movil-pixel] › tests\e2e\marca.spec.ts:6:3 › variables de marca (D-09) › inyectar --color-brand en un contenedor cambia el color de un elemento con fondo de marca (118ms)
+  ok 26 [movil-pixel] › tests\e2e\marca.spec.ts:47:3 › variables de marca (D-09) › los tres tokens de marca existen en :root con sus valores por defecto (110ms)
+  -  27 [movil-iphone] › tests\e2e\auth.spec.ts:53:3 › autenticacion por navegador › registro, sesion con cookie HttpOnly, cierre e inicio de sesion
+  -  28 [movil-iphone] › tests\e2e\auth.spec.ts:88:3 › autenticacion por navegador › errores: contrasena corta, email invalido y credenciales incorrectas
+  -  29 [movil-iphone] › tests\e2e\auth.spec.ts:104:3 › autenticacion por navegador › contrasena incorrecta de un usuario existente da 401 y no crea sesion
+  -  30 [movil-iphone] › tests\e2e\auth.spec.ts:116:3 › autenticacion por navegador › is_super_admin no se puede fijar desde el registro (input: false)
+  ok 31 [movil-iphone] › tests\e2e\base.spec.ts:5:3 › pagina marcador / › responde 200, lang es-AR y titulo BENi (193ms)
+  ok 32 [movil-iphone] › tests\e2e\base.spec.ts:14:3 › pagina marcador / › la fuente Geist se carga desde el propio servidor (sin terceros) (113ms)
+  ok 33 [movil-iphone] › tests\e2e\base.spec.ts:31:3 › pagina marcador / › el fondo computado del body es el canvas #f5f5f5 y el texto es tinta #0a0a0a (108ms)
+  ok 34 [movil-iphone] › tests\e2e\base.spec.ts:41:3 › pagina marcador / › sin scroll horizontal a 375px y a 320px (135ms)
+  ok 35 [movil-iphone] › tests\e2e\base.spec.ts:56:3 › pagina marcador / › accesibilidad: axe WCAG 2.0/2.1 A y AA sin violaciones (351ms)
+  ok 36 [movil-iphone] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout (128ms)
+  ok 37 [movil-iphone] › tests\e2e\base.spec.ts:73:3 › pagina marcador / › el foco de teclado es visible (outline solido de 2px) (137ms)
+  ok 38 [movil-iphone] › tests\e2e\marca.spec.ts:6:3 › variables de marca (D-09) › inyectar --color-brand en un contenedor cambia el color de un elemento con fondo de marca (118ms)
+  ok 39 [movil-iphone] › tests\e2e\marca.spec.ts:47:3 › variables de marca (D-09) › los tres tokens de marca existen en :root con sus valores por defecto (108ms)
+
+  8 skipped
+  31 passed (25.3s)

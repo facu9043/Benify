@@ -1,0 +1,77 @@
+# QA etapa 2 - instalacion limpia (base beni_qa en el Postgres de desarrollo 5433, creada vacia)
+# fecha: 2026-12-21T03:05:55-03:00
+v24.22.3
+11.19.1
+DROP DATABASE
+CREATE DATABASE
+## db:migrate
+
+◇ injected env (3) from .env.local
+Migraciones aplicadas
+## db:seed (1)
+◇ injected env (3) from .env.local
+plan BENi creado
+demo-barberia: creado
+demo-unas: creado
+SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no definidos: no se crea super-admin
+## db:seed (2, idempotente)
+
+◇ injected env (3) from .env.local
+demo-barberia: ya existe, se omite
+demo-unas: ya existe, se omite
+SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no definidos: no se crea super-admin
+## conteos
+ ?column? | count | min | bool_and | bool_and 
+----------+-------+-----+----------+----------
+ plan     |     1 |  30 | t        | t
+(1 row)
+
+ ?column? |     slug      | category | brand_color 
+----------+---------------+----------+-------------
+ business | demo-barberia | barberia | #1d4ed8
+ business | demo-unas     | unas     | #be185d
+(2 rows)
+
+ ?column? | count | count | string_agg 
+----------+-------+-------+------------
+ subs     |     2 |     2 | prueba
+(1 row)
+
+  ?column?  | round 
+------------+-------
+ trial_dias |    30
+ trial_dias |    30
+(2 rows)
+
+ ?column? | count 
+----------+-------
+ prof     |     3
+(1 row)
+
+ ?column? | count 
+----------+-------
+ svc      |     5
+(1 row)
+
+ ?column? | count 
+----------+-------
+ sp       |     8
+(1 row)
+
+ ?column? | count 
+----------+-------
+ ws       |    36
+(1 row)
+
+ ?column? | count 
+----------+-------
+ settings |     2
+(1 row)
+
+ ?column? | count 
+----------+-------
+ users    |     0
+(1 row)
+
+## conteos tras 3er seed
+1|2|2|3|5|36

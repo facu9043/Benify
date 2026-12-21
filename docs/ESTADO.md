@@ -29,7 +29,10 @@ Etapa 2 en la rama `etapa-2/base`. Backend (6 commits) y Frontend (4 commits) te
 - Frontend (2026-12-21): `next start --port 3110` (PID 10700, padre 17744) para curl y capturas de verificación: parado con `taskkill /PID 10700 /T /F`; puerto 3110 libre.
 - Seguridad (2026-12-21): `beni-db-1` (127.0.0.1:5433, volumen `beni_pgdata`) levantado con `npm run db:up`; parado y removido con `docker compose stop db` + `docker compose rm -f db` (volumen conservado; `beni-db-test-1` y `supabase_*` sin tocar). `next start --port 3120` (PID 16712): parado con `taskkill /PID 16712 /T /F`; puerto 3120 libre.
 
+- QA (2026-12-21): `beni-db-1` (5433) y `beni-db-test-1` (5434) levantados con `npm run db:up` / `npm run db:test:up`; paro con `docker compose stop db db-test` + `docker compose rm -f db db-test` (volúmenes conservados; `supabase_*` sin tocar). Base temporal `beni_qa` en 5433 creada y borrada por QA. `next start` en 3130 (lo levanta y para Playwright) y uno manual en 3131 (PID 21344, parado con `taskkill /PID 21344 /T /F`). Puertos 3130–3139 libres. Cuentas `@example.com` creadas y borradas por id/email.
+
 ## Hallazgos / riesgos abiertos
+- QA etapa 2 (`docs/qa/etapa-2.md`): QA-DEF-01 (Media, Backend): CHECK `promotion_percent_rule` deja pasar `percent_off` con `percent` NULL.
 - Seguridad etapa 2 (`docs/security/etapa-2.md`): Apto con reservas. Medias abiertas: SEG-E2-01 (enumeración en registro), SEG-E2-02 (rate limit), SEG-E2-03 (rol de base superusuario / trigger de auditoría salteable), SEG-E2-04 (cabeceras). Bajas: SEG-E2-05..08.
 - Sin verificar: uso comercial de Vercel Hobby (se pasa a Pro antes de cobrar, decisión B), `btree_gist` en Neon (se verifica cuando exista la cuenta en la nube; en local se verifica en la etapa 2), costo del dominio.
 - Preguntas abiertas A–J de la spec: las tiene el Director.
