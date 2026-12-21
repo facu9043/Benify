@@ -1,0 +1,173 @@
+import { config } from "dotenv";
+
+config({ path: ".env.local" });
+
+const DAY = 24 * 60 * 60 * 1000;
+
+interface DemoBusiness {
+  slug: string;
+  name: string;
+  category: "barberia" | "unas";
+  description: string;
+  brandColor: string;
+  brandContrast: string;
+  professionals: string[];
+  services: { name: string; durationMin: number; priceCents: number }[];
+}
+
+const DEMOS: DemoBusiness[] = [
+  {
+    slug: "demo-barberia",
+    name: "Barberia Demo",
+    category: "barberia",
+    description: "Negocio ficticio de demostracion.",
+    brandColor: "#1d4ed8",
+    brandContrast: "6.70",
+    professionals: ["Profesional Demo Uno", "Profesional Demo Dos"],
+    services: [
+      { name: "Corte", durationMin: 30, priceCents: 800000 },
+      { name: "Corte y barba", durationMin: 60, priceCents: 1300000 },
+      { name: "Perfilado de barba", durationMin: 20, priceCents: 500000 },
+    ],
+  },
+  {
+    slug: "demo-unas",
+    name: "Unas Demo",
+    category: "unas",
+    description: "Negocio ficticio de demostracion.",
+    brandColor: "#be185d",
+    brandContrast: "6.04",
+    professionals: ["Profesional Demo Tres"],
+    services: [
+      { name: "Esmaltado semipermanente", durationMin: 60, priceCents: 1000000 },
+      { name: "Unas esculpidas", durationMin: 120, priceCents: 2200000 },
+    ],
+  },
+];
+
+async function main() {
+  const { and, eq } = await import("drizzle-orm");
+  const { db, sql } = await import("../src/server/db/client");
+  const s = await import("../src/server/db/schema");
+
+  try {
+    let [plan] = await db.select().from(s.plan).where(eq(s.plan.name, "BENi")).limit(1);
+    if (!plan) {
+      [plan] = await db
+        .insert(s.plan)
+        .values({ name: "BENi", monthlyPriceCents: null, trialDays: 30, active: true })
+        .returning();
+      console.log("plan BENi creado");
+    }
+
+    for (const key of ["payment_instructions", "support_whatsapp"]) {
+      await db.insert(s.platformSetting).values({ key, value: "" }).onConflictDoNothing();
+    }
+
+    for (const demo of DEMOS) {
+      const [existing] = await db
+        .select({ id: s.business.id })
+        .from(s.business)
+        .where(eq(s.business.slug, demo.slug))
+        .limit(1);
+      if (existing) {
+        console.log(`${demo.slug}: ya existe, se omite`);
+        continue;
+      }
+      const now = new Date();
+      const [biz] = await db
+        .insert(s.business)
+        .values({
+          slug: demo.slug,
+          name: demo.name,
+          category: demo.category,
+          description: demo.description,
+          brandColor: demo.brandColor,
+          brandForeground: "#ffffff",
+          brandStrong: demo.brandColor,
+          brandContrast: demo.brandContrast,
+          publishedAt: now,
+        })
+        .returning();
+      const businessId = biz!.id;
+
+      await db.insert(s.subscription).values({
+        businessId,
+        planId: plan!.id,
+        status: "prueba",
+        trialEndsAt: new Date(now.getTime() + plan!.trialDays * DAY),
+      });
+
+      const pros = await db
+        .insert(s.professional)
+        .values(demo.professionals.map((displayName, i) => ({ businessId, displayName, sortOrder: i })))
+        .returning();
+      const services = await db
+        .insert(s.service)
+        .values(demo.services.map((svc, i) => ({ businessId, ...svc, sortOrder: i })))
+        .returning();
+
+      await db.insert(s.serviceProfessional).values(
+        services.flatMap((svc) =>
+          pros.map((p) => ({ businessId, serviceId: svc.id, professionalId: p.id })),
+        ),
+      );
+
+      const tramos = [
+        ["09:00", "13:00"],
+        ["14:00", "19:00"],
+      ] as const;
+      await db.insert(s.weeklySchedule).values(
+        pros.flatMap((p) =>
+          [1, 2, 3, 4, 5, 6].flatMap((weekday) =>
+            tramos.map(([startTime, endTime]) => ({
+              businessId,
+              professionalId: p.id,
+              weekday,
+              startTime,
+              endTime,
+            })),
+          ),
+        ),
+      );
+
+      await db.insert(s.client).values({
+        businessId,
+        name: "Cliente Ficticio",
+        phoneE164: "+5491100000000",
+        email: "cliente.demo@example.com",
+      });
+      console.log(`${demo.slug}: creado`);
+    }
+
+    const adminEmail = process.env.SEED_ADMIN_EMAIL;
+    const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+    if (adminEmail && adminPassword) {
+      const [found] = await db
+        .select({ id: s.user.id })
+        .from(s.user)
+        .where(eq(s.user.email, adminEmail.toLowerCase()))
+        .limit(1);
+      if (!found) {
+        const { auth } = await import("../src/server/auth");
+        await auth.api.signUpEmail({
+          body: { email: adminEmail, password: adminPassword, name: "Super Admin Demo" },
+        });
+      }
+      await db
+        .update(s.user)
+        .set({ isSuperAdmin: true })
+        .where(and(eq(s.user.email, adminEmail.toLowerCase())));
+      console.log("super-admin de demo listo");
+    } else {
+      console.log("SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no definidos: no se crea super-admin");
+    }
+  } finally {
+    await sql.end();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
