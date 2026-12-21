@@ -3,7 +3,8 @@
 Actualizado: 2026-12-21 por el Líder Técnico.
 
 ## Paso actual
-Etapa 2 en la rama `etapa-2/base`. Backend (6 commits) y Frontend (4 commits) terminados y verificados por el Líder (npm test 47/47, test:db 15/15). Paso actual: auditoría de Seguridad; después QA.
+Etapa 2 TERMINADA en la rama `etapa-2/base` (sin merge). Seguridad: "Apto con reservas" (SEG-E2-01..04 medias, diferidas a la etapa 4 / antes del primer despliegue, ver PLAN.md). QA: "Aprobado" tras re-test (QA-DEF-01 corregido en b048a29). Esperando que el Director acepte las reservas de Seguridad para mergear a `main`; después, etapa 3 (dirección de arte).
+Todos los procesos y contenedores beni-* parados (verificado por el Líder: `docker ps -a` sin beni-*, puertos 3100–3139 libres).
 
 ## Hecho y verificado
 - Etapa 1 aprobada por el Director y mergeada a `main` (merge `06bfa39`). Specs con decisiones del Director (§8) y preguntas abiertas A–J que no bloquean.
@@ -33,7 +34,7 @@ Etapa 2 en la rama `etapa-2/base`. Backend (6 commits) y Frontend (4 commits) te
 - QA (2026-12-21): `beni-db-1` (5433) y `beni-db-test-1` (5434) levantados con `npm run db:up` / `npm run db:test:up`; paro con `docker compose stop db db-test` + `docker compose rm -f db db-test` (volúmenes conservados; `supabase_*` sin tocar). Base temporal `beni_qa` en 5433 creada y borrada por QA. `next start` en 3130 (lo levanta y para Playwright) y uno manual en 3131 (PID 21344, parado con `taskkill /PID 21344 /T /F`). Puertos 3130–3139 libres. Cuentas `@example.com` creadas y borradas por id/email.
 
 ## Hallazgos / riesgos abiertos
-- QA etapa 2 (`docs/qa/etapa-2.md`): QA-DEF-01 (Media, Backend): CHECK `promotion_percent_rule` deja pasar `percent_off` con `percent` NULL.
+- QA etapa 2 (`docs/qa/etapa-2.md`): QA-DEF-01 CERRADO (b048a29, re-test b0e6649). Observaciones OBS-1..6 abiertas (OBS-1: asegurar utilidades `bg-brand` con `@source inline` en la etapa 3).
 - Seguridad etapa 2 (`docs/security/etapa-2.md`): Apto con reservas. Medias abiertas: SEG-E2-01 (enumeración en registro), SEG-E2-02 (rate limit), SEG-E2-03 (rol de base superusuario / trigger de auditoría salteable), SEG-E2-04 (cabeceras). Bajas: SEG-E2-05..08.
 - Sin verificar: uso comercial de Vercel Hobby (se pasa a Pro antes de cobrar, decisión B), `btree_gist` en Neon (se verifica cuando exista la cuenta en la nube; en local se verifica en la etapa 2), costo del dominio.
 - Preguntas abiertas A–J de la spec: las tiene el Director.
