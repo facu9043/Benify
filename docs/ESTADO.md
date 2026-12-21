@@ -27,8 +27,10 @@ Etapa 2 en la rama `etapa-2/base`. Backend (6 commits) y Frontend (4 commits) te
 ## Procesos levantados
 - Backend (2026-12-21): Docker Desktop abierto por Backend (app de usuario, sin instalar nada). Contenedores `beni-db-1` (Postgres 16, 5433, volumen `beni_pgdata`) y `beni-db-test-1` (5434, volumen `beni_pgdata_test`): parados al terminar con `docker compose --profile test down` (volúmenes conservados). Servidor `next start` en 3100 (PID 4716): parado.
 - Frontend (2026-12-21): `next start --port 3110` (PID 10700, padre 17744) para curl y capturas de verificación: parado con `taskkill /PID 10700 /T /F`; puerto 3110 libre.
+- Seguridad (2026-12-21): `beni-db-1` (127.0.0.1:5433, volumen `beni_pgdata`) levantado con `npm run db:up`; parado y removido con `docker compose stop db` + `docker compose rm -f db` (volumen conservado; `beni-db-test-1` y `supabase_*` sin tocar). `next start --port 3120` (PID 16712): parado con `taskkill /PID 16712 /T /F`; puerto 3120 libre.
 
 ## Hallazgos / riesgos abiertos
+- Seguridad etapa 2 (`docs/security/etapa-2.md`): Apto con reservas. Medias abiertas: SEG-E2-01 (enumeración en registro), SEG-E2-02 (rate limit), SEG-E2-03 (rol de base superusuario / trigger de auditoría salteable), SEG-E2-04 (cabeceras). Bajas: SEG-E2-05..08.
 - Sin verificar: uso comercial de Vercel Hobby (se pasa a Pro antes de cobrar, decisión B), `btree_gist` en Neon (se verifica cuando exista la cuenta en la nube; en local se verifica en la etapa 2), costo del dominio.
 - Preguntas abiertas A–J de la spec: las tiene el Director.
 - Para la etapa 3 (Director): `mid-gray #737373` sobre `canvas #f5f5f5` da ~4,35:1 (no llega a AA 4,5:1); inputs de 14px hacen zoom en iOS (proponer 16px en la página pública).

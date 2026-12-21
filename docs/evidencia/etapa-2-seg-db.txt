@@ -1,0 +1,102 @@
+# Evidencia base de datos — Seguridad etapa 2 (Postgres 16 en 127.0.0.1:5433, contenedor beni-db-1). Todas las pruebas de escritura dentro de BEGIN ... ROLLBACK.
+
+## 1. Rol que usa la app (DATABASE_URL de .env.example: usuario beni)
+ current_user | rolsuper | rolbypassrls | rolcreaterole | rolcreatedb 
+--------------+----------+--------------+---------------+-------------
+ beni         | t        | t            | t             | t
+(1 row)
+
+    tablename    | tableowner 
+-----------------+------------
+ user            | beni
+ appointment     | beni
+ admin_audit_log | beni
+(3 rows)
+
+## 2. Trigger de solo inserción y formas de saltearlo con el mismo rol (todo en ROLLBACK)
+BEGIN
+ id 
+----
+  1
+(1 row)
+
+INSERT 0 1
+SAVEPOINT
+ERROR:  admin_audit_log es de solo insercion (UPDATE rechazado)
+ROLLBACK
+ERROR:  admin_audit_log es de solo insercion (DELETE rechazado)
+ROLLBACK
+SET
+ id |        action        
+----+----------------------
+  1 | alterado_con_replica
+(1 row)
+
+UPDATE 1
+SET
+ALTER TABLE
+ id 
+----
+  1
+(1 row)
+
+DELETE 1
+ROLLBACK
+ filas_de_prueba_restantes 
+---------------------------
+                         0
+(1 row)
+
+              tgname              | tgenabled 
+----------------------------------+-----------
+ admin_audit_log_no_update_delete | O
+ admin_audit_log_no_truncate      | O
+(2 rows)
+
+
+## 3. Integridad multi-tenant y CHECKs (verificación independiente, todo en ROLLBACK)
+BEGIN
+SELECT 1
+                       caso                       
+--------------------------------------------------
+ turno en A con profesional/cliente/servicio de B
+(1 row)
+
+SAVEPOINT
+ERROR:  insert or update on table "appointment" violates foreign key constraint "appointment_client_fk"
+ROLLBACK
+                    caso                     
+---------------------------------------------
+ membresía en A apuntando a profesional de B
+(1 row)
+
+ERROR:  insert or update on table "membership" violates foreign key constraint "membership_professional_fk"
+ROLLBACK
+             caso              
+-------------------------------
+ brand_color con inyección CSS
+(1 row)
+
+ERROR:  new row for relation "business" violates check constraint "business_brand_color_hex"
+ROLLBACK
+ERROR:  new row for relation "business" violates check constraint "business_brand_color_hex"
+ROLLBACK
+                        caso                         
+-----------------------------------------------------
+ manage_token con hash de largo distinto de 32 bytes
+(1 row)
+
+ERROR:  new row for relation "manage_token" violates check constraint "manage_token_hash_len"
+ROLLBACK
+                                           caso                                           
+------------------------------------------------------------------------------------------
+ session.active_business_id apuntando a un negocio SIN membresía (lo debe validar la app)
+(1 row)
+
+ aceptado_por_la_base 
+----------------------
+ t
+(1 row)
+
+UPDATE 1
+ROLLBACK
