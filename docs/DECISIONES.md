@@ -1,0 +1,33 @@
+# BENi — Decisiones técnicas
+
+Las toma el Líder Técnico (regla 14). Las de producto o visibles son del Director y viven en `docs/BRIEF.md` y en las respuestas a las preguntas de `docs/specs/v1.md`.
+Estado "Propuesta" = se aplica cuando el Director apruebe la etapa 1.
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-01 | 2026-12-21 | Una sola app Next.js (App Router) en TypeScript para página pública, panel, admin y API. | Equipo chico, un solo despliegue, render en servidor para la página pública mobile-first. | Front SPA + API separada (dos despliegues, más costo y coordinación). | Vigente |
+| D-02 | 2026-12-21 | PostgreSQL: Neon en la nube, Docker en local. | Restricciones de exclusión para evitar turnos solapados; Neon Free no tiene costo y no se borra por inactividad (se apaga y vuelve). | Supabase Free (se pausa tras 1 semana sin uso, 500 MB); SQLite (sin restricciones de rango). | Vigente |
+| D-03 | 2026-12-21 | Drizzle ORM + drizzle-kit para esquema y migraciones. | SQL explícito, permite declarar la restricción de exclusión y `timestamptz`; sin binarios. | Prisma (soporte más limitado de restricciones de exclusión). | Vigente |
+| D-04 | 2026-12-21 | Better Auth con sesiones en nuestra base; 2FA para super-admin. | Sin costo por usuario, datos en nuestra base, adaptador Drizzle. | Supabase Auth / Clerk (dependencia y costo por usuario). | Vigente |
+| D-05 | 2026-12-21 | Multi-tenant por `business_id` en cada tabla, filtrado obligatorio en la capa de repositorio con el negocio de la sesión. | Base única barata; aislamiento verificable por Seguridad con pruebas de IDs manipulados. | Base o esquema por negocio (costo y complejidad de migraciones). | Vigente |
+| D-06 | 2026-12-21 | Anti doble reserva con restricción `EXCLUDE USING gist` (extensión `btree_gist`) sobre profesional + rango de tiempo con buffer. | La garantía queda en la base aunque haya carreras entre solicitudes (HU-DIS-06). Verificar disponibilidad de `btree_gist` en Neon en la etapa 2. | Solo chequeo en código (falla bajo concurrencia); bloqueo de fila global (cuello de botella). | Vigente |
+| D-07 | 2026-12-21 | Recordatorios: tabla de emails pendientes + endpoint `/api/cron/recordatorios` protegido con secreto, llamado cada 15 min por GitHub Actions programado mientras se use Vercel Hobby; con Vercel Pro, por el cron de Vercel. | El cron de Vercel Hobby corre como máximo 1 vez por día (fuente: vercel.com/docs/cron-jobs/usage-and-pricing). La tabla permite reintentos y cancelar el recordatorio si se cancela el turno. | Envío programado de Resend (no se verificó cuánto adelanto permite); cron diario (impreciso). | Vigente |
+| D-08 | 2026-12-21 | Emails con Resend + React Email; en local y QA, modo de prueba sin envío real. | Plan gratis de 3.000/mes (100/día), API simple. | SMTP propio; otros proveedores con más configuración. | Vigente |
+| D-09 | 2026-12-21 | Color de marca: el servidor calcula y guarda `brand`, `brand-foreground` y `brand-strong` con `culori.wcagContrast`; se inyectan como variables CSS sobre los tokens de `DESIGN.md`, con valor por defecto = tinta. | El contraste no depende del navegador; el panel sigue monocromático. El comportamiento ante colores que fallan depende de P5/P43 del Director. | Temas CSS precompilados por negocio. | Vigente |
+| D-10 | 2026-12-21 | Horas en `timestamptz` (UTC) y cálculo con `@date-fns/tz` en `America/Argentina/Buenos_Aires`. | Spec HU-DIS-05: zona con nombre, sin offset fijo. | Guardar hora local sin zona. | Vigente |
+| D-11 | 2026-12-21 | Links de gestión: token aleatorio de 32 bytes, se guarda solo el hash. | Si se filtra la base, los links no sirven. | ID secuencial o UUID visible. | Vigente |
+| D-12 | 2026-12-21 | Imágenes en Vercel Blob, máx. 2 MB, redimensionadas. | Mismo proveedor que el hosting. Si se pasa el cupo de Hobby se corta 30 días: medir y pasar a R2 o Pro si hace falta. | Cloudflare R2 (10 GB gratis, otra cuenta más). | Vigente |
+| D-13 | 2026-12-21 | Pruebas: Vitest para reglas y API; Playwright para E2E en navegador real (incluido celular emulado). | Lección aprendida: los flujos de navegador no se dan por buenos solo con curl. | — | Vigente |
+| D-14 | 2026-12-21 | Node 24 LTS fijado en `.nvmrc` y `engines`. | Es la versión instalada (v24.22.3) y LTS. | — | Vigente |
+| D-15 | 2026-12-21 | Puertos por agente: Backend 3100–3109, Frontend 3110–3119, Seguridad 3120–3129, QA 3130–3139; Postgres local 5433 (Backend) y 5434 (QA). | Regla 13: evitar choques entre procesos de agentes. | — | Vigente |
+
+## Aprobación del Director (2026-12-21)
+
+- El Director aprobó la etapa 1: stack y costos (A), empezar en Vercel Hobby y pasar a Pro antes de cobrarle a cualquier negocio (B). Las decisiones D-01 a D-14 pasan de "Propuesta" a "Vigente".
+- Dominio (C): pendiente, no bloquea.
+- Respuestas de producto: todas las propuestas de `docs/specs/v1.md` aceptadas salvo la 17 (plan único, 30 días de prueba, solo lectura al vencer, avisos en el panel, panel super-admin con renovaciones gratis, promociones y auditoría). Detalle en la spec.
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-16 | 2026-12-21 | Toda acción del super-admin se registra en una tabla `admin_audit_log` de solo inserción (actor, acción, negocio, valores antes/después en JSON, fecha). La aplicación no expone actualización ni borrado de esa tabla. | Pedido del Director: trazabilidad de renovaciones y promos. | Logs de texto del hosting (se pierden a la hora en Hobby). | Vigente |
+| D-17 | 2026-12-21 | Promociones como registros `promotion` aplicados a una suscripción (tipo `free_months` o `percent_off`, vigencia, nota). Sin códigos de cupón públicos en v1. | Mínimo que no bloquea, sin cobro automático. | Motor de cupones (fuera de v1). | Vigente |
