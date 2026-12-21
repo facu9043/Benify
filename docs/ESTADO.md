@@ -26,6 +26,7 @@ Etapa 2 (contratos y proyecto base) en la rama `etapa-2/base`. Paso 2.1: Backend
 
 ## Procesos levantados
 - Backend (2026-12-21): Docker Desktop abierto por Backend (app de usuario, sin instalar nada). Contenedores `beni-db-1` (Postgres 16, 5433, volumen `beni_pgdata`) y `beni-db-test-1` (5434, volumen `beni_pgdata_test`): parados al terminar con `docker compose --profile test down` (volúmenes conservados). Servidor `next start` en 3100 (PID 4716): parado.
+- Frontend (2026-12-21): `next start --port 3110` (PID 10700, padre 17744) para curl y capturas de verificación: parado con `taskkill /PID 10700 /T /F`; puerto 3110 libre.
 
 ## Hallazgos / riesgos abiertos
 - Sin verificar: uso comercial de Vercel Hobby (se pasa a Pro antes de cobrar, decisión B), `btree_gist` en Neon (se verifica cuando exista la cuenta en la nube; en local se verifica en la etapa 2), costo del dominio.
