@@ -109,7 +109,7 @@ export const promotion = pgTable(
     check("promotion_period", sql`${t.startsAt} < ${t.endsAt}`),
     check(
       "promotion_percent_rule",
-      sql`(${t.kind} = 'percent_off' AND ${t.percent} BETWEEN 1 AND 100) OR (${t.kind} = 'free_months' AND ${t.percent} IS NULL)`,
+      sql`(${t.kind} = 'percent_off' AND ${t.percent} IS NOT NULL AND ${t.percent} BETWEEN 1 AND 100) OR (${t.kind} = 'free_months' AND ${t.percent} IS NULL)`,
     ),
     index("promotion_subscription_idx").on(t.subscriptionId),
   ],

@@ -25,6 +25,7 @@ Etapa 2 en la rama `etapa-2/base`. Backend (6 commits) y Frontend (4 commits) te
 | QA | 3130–3139 | 5434 |
 
 ## Procesos levantados
+- Backend (corrección QA-DEF-01): `beni-db-test-1` (5434) levantado y parado con stop + rm; volúmenes conservados.
 - Backend (2026-12-21): Docker Desktop abierto por Backend (app de usuario, sin instalar nada). Contenedores `beni-db-1` (Postgres 16, 5433, volumen `beni_pgdata`) y `beni-db-test-1` (5434, volumen `beni_pgdata_test`): parados al terminar con `docker compose --profile test down` (volúmenes conservados). Servidor `next start` en 3100 (PID 4716): parado.
 - Frontend (2026-12-21): `next start --port 3110` (PID 10700, padre 17744) para curl y capturas de verificación: parado con `taskkill /PID 10700 /T /F`; puerto 3110 libre.
 - Seguridad (2026-12-21): `beni-db-1` (127.0.0.1:5433, volumen `beni_pgdata`) levantado con `npm run db:up`; parado y removido con `docker compose stop db` + `docker compose rm -f db` (volumen conservado; `beni-db-test-1` y `supabase_*` sin tocar). `next start --port 3120` (PID 16712): parado con `taskkill /PID 16712 /T /F`; puerto 3120 libre.
