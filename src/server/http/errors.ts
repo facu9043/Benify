@@ -1,0 +1,70 @@
+import { z } from "zod";
+import type { ApiErrorBody, ApiErrorCode } from "@/contracts/errors";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: ApiErrorCode,
+    message: string,
+    readonly fields?: Record<string, string>,
+    readonly headers?: Record<string, string>,
+  ) {
+    super(message);
+  }
+}
+
+export const unauthenticated = () => new ApiError(401, "UNAUTHENTICATED", "Iniciá sesión para continuar.");
+export const forbidden = (message = "No tenés permiso para hacer esto.") => new ApiError(403, "FORBIDDEN", message);
+export const notFound = () => new ApiError(404, "NOT_FOUND", "No encontramos lo que buscás.");
+export const noActiveBusiness = () => new ApiError(409, "NO_ACTIVE_BUSINESS", "Elegí un negocio para continuar.");
+export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
+export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.") =>
+  new ApiError(400, "VALIDATION_ERROR", message, fields);
+export const rateLimited = (retryAfterSeconds: number) =>
+  new ApiError(429, "RATE_LIMITED", "Demasiados intentos, probá de nuevo en un rato.", undefined, {
+    "Retry-After": String(retryAfterSeconds),
+  });
+
+const spanish = z.locales.es().localeError;
+
+export function parseInput<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
+  const result = schema.safeParse(data, { error: spanish });
+  if (result.success) return result.data;
+  const fields: Record<string, string> = {};
+  for (const issue of result.error.issues) {
+    if (issue.code === "unrecognized_keys") {
+      for (const key of issue.keys) fields[key] = "Campo no permitido";
+    } else {
+      fields[issue.path.join(".") || "body"] ??= issue.message;
+    }
+  }
+  throw validationError(fields);
+}
+
+/** Error de Postgres debajo de los envoltorios del driver y de Drizzle. */
+export function pgError(error: unknown): { code: string; constraint_name?: string } | null {
+  let current: unknown = error;
+  for (let depth = 0; current && depth < 5; depth += 1) {
+    const candidate = current as { code?: unknown; constraint_name?: string; cause?: unknown };
+    if (typeof candidate.code === "string" && /^[0-9A-Z]{5}$/.test(candidate.code)) {
+      return { code: candidate.code, constraint_name: candidate.constraint_name };
+    }
+    current = candidate.cause;
+  }
+  return null;
+}
+
+export function errorResponse(error: unknown): Response {
+  if (error instanceof ApiError) {
+    const body: ApiErrorBody = { error: { code: error.code, message: error.message, fields: error.fields } };
+    return Response.json(body, { status: error.status, headers: { "Cache-Control": "no-store", ...error.headers } });
+  }
+  // Los mensajes de la base pueden traer datos personales: se registran solo el tipo y la restricción.
+  const database = pgError(error);
+  console.error(
+    "[api] error no previsto",
+    database ? `postgres ${database.code} ${database.constraint_name ?? ""}` : error,
+  );
+  const body: ApiErrorBody = { error: { code: "INTERNAL", message: "Algo salió mal. Probá de nuevo." } };
+  return Response.json(body, { status: 500, headers: { "Cache-Control": "no-store" } });
+}
