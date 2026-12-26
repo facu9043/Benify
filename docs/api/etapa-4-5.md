@@ -12,7 +12,8 @@ Fuera de alcance: todo lo de pagos (decisión del Director 2026-12-26), reservas
 - Entrada validada con Zod en `src/contracts/` (exportados para Frontend).
 - Respuestas en `camelCase`. Horas de horario `"HH:MM"` (24 h). Fechas-hora ISO 8601 con offset.
 - Error nuevo: `409 NO_ACTIVE_BUSINESS` (usuario sin negocio activo elegido o sin negocios).
-- La suscripción no bloquea nada: se crea en `prueba` con `trial_ends_at`; no hay chequeos de vencimiento (interpretación del Líder 2026-12-26).
+- El fin de la prueba no bloquea nada: la suscripción se crea en `prueba` con `trial_ends_at`; no hay chequeos de vencimiento (interpretación del Líder 2026-12-26).
+- Negocio `suspendida` (pregunta K, aprobada por el Director 2026-12-26): panel en solo lectura. Toda mutación de `/api/v1/panel/*` sobre ese negocio → `403 READ_ONLY`; los GET y la vista previa de color siguen. No afecta el alta de otro negocio ni el cambio de negocio activo.
 
 ## 1. Cuentas (Better Auth, `/api/auth/*`)
 

@@ -8,6 +8,7 @@ Tipos y esquemas Zod para el cliente: `src/contracts/`.
 - Errores de `/api/v1`: `{ "error": { "code", "message", "fields"? } }`. `fields` usa rutas con punto (`weekly.1`).
 - Toda mutación exige `Origin` igual al de `BETTER_AUTH_URL` (403 `FORBIDDEN`).
 - Sin sesión 401; sin negocio activo válido 409 `NO_ACTIVE_BUSINESS`; rol insuficiente 403; id ajeno, inexistente o mal formado 404.
+- Negocio `suspendida`: toda mutación de `/panel/*` sobre él responde 403 `READ_ONLY` (se decide en `requireMembership`, antes de validar el cuerpo). Siguen los GET y `brand/preview`. `POST /panel/business` y `PUT /panel/active-business` no se ven afectados. La prueba vencida no bloquea.
 - Cuerpos estrictos: un campo no declarado da 400. Máximo 64 KB de JSON.
 - Respuestas con `Cache-Control: no-store` (salvo `/media`).
 - Una sesión nueva no tiene negocio activo: leer `GET /panel/me` y elegir con `PUT /panel/active-business`.
@@ -56,6 +57,9 @@ Fuera de `/api/v1`:
 | Registro (email nuevo o ya usado) | 200 `{ token: null, user }`, sin cookie |
 | Login sin verificar | 403 `EMAIL_NOT_VERIFIED` (no reenvía solo: usar `send-verification-email`) |
 | Contraseña filtrada | 400 `PASSWORD_COMPROMISED` |
+| Nombre vacío o de más de 80 (alta y `update-user`) | 400 `INVALID_NAME`; se guarda recortado |
+| Error interno | 500 `{ code: "INTERNAL" }`, sin detalles |
+| Cuenta bloqueada | además se avisa por email (una vez por bloqueo) con enlace a `/ingresar/restablecer`, pantalla que construye Frontend |
 | 10 fallos en 15 min | 429 `TOO_MANY_ATTEMPTS` con `Retry-After` |
 | Límite por IP | 429 con `X-Retry-After`, sin `code` |
 | `request-password-reset` | requiere `redirectTo`; el enlace vuelve a esa URL con `?token=` |

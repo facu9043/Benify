@@ -27,6 +27,11 @@ Si el volumen es anterior a esta separacion, una sola vez (no borra datos): actu
 `docker compose up -d --wait db` y despues `docker compose exec db bash /docker-entrypoint-initdb.d/10-roles.sh`; luego `npm run db:migrate`.
 (En Git Bash, anteponer `MSYS_NO_PATHCONV=1`.) Una base nueva creada a mano necesita `OWNER beni_owner`.
 
+## Arranque en modo produccion
+
+Con `NODE_ENV=production` (incluido `npm run build && npm start` en local y las pruebas E2E) la app no arranca sin `TRUSTED_IP_HEADER`.
+En local alcanza con `TRUSTED_IP_HEADER=x-real-ip` en `.env.local`. `npm run build` no lo necesita.
+
 ## Emails, imagenes y mantenimiento en local
 
 - Los emails (verificacion, reseteo, invitaciones) quedan en `.data/outbox/`, un JSON por mensaje.
