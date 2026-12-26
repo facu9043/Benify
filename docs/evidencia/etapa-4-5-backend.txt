@@ -1,0 +1,125 @@
+Evidencia Backend etapas 4-5. Rama etapa-4-5/api, a0d7a43, 2026-12-26, Windows, Node v24.22.3, Postgres 16 en Docker (proyecto beni-wt).
+
+===== npm run lint
+> beni@0.1.0 lint
+> eslint
+exit=0
+
+===== npm run typecheck
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+Generating route types...
+✓ Types generated successfully
+exit=0
+
+===== npm run test
+> beni@0.1.0 test
+> vitest run --project unit
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+ Test Files  5 passed (5)
+      Tests  89 passed (89)
+   Start at  00:55:18
+   Duration  762ms (import 66%, tests 23%, transform 7%, worker 4%)
+exit=0
+
+===== npm run test:db
+> beni@0.1.0 test:db
+> vitest run --project db
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+ Test Files  7 passed (7)
+      Tests  238 passed (238)
+   Start at  00:55:20
+   Duration  55.89s (tests 86%, import 13%, transform 1%)
+exit=0
+
+===== npm run build
+  Running TypeScript ...
+  Finished TypeScript in 3.8s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/14) ...
+  Generating static pages using 11 workers (3/14) 
+  Generating static pages using 11 workers (6/14) 
+  Generating static pages using 11 workers (10/14) 
+✓ Generating static pages using 11 workers (14/14) in 355ms
+  Finalizing page optimization ...
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/auth/[...all]
+├ ƒ /api/cron/maintenance
+├ ƒ /api/v1/invitations/[token]/accept
+├ ƒ /api/v1/panel/active-business
+├ ƒ /api/v1/panel/business
+├ ƒ /api/v1/panel/business/brand
+├ ƒ /api/v1/panel/business/brand/preview
+├ ƒ /api/v1/panel/business/images/[kind]
+├ ƒ /api/v1/panel/business/slug-check
+├ ƒ /api/v1/panel/me
+├ ƒ /api/v1/panel/professionals
+├ ƒ /api/v1/panel/professionals/[id]
+├ ƒ /api/v1/panel/professionals/[id]/invite
+├ ƒ /api/v1/panel/professionals/[id]/photo
+├ ƒ /api/v1/panel/professionals/[id]/schedule
+├ ƒ /api/v1/panel/services
+├ ƒ /api/v1/panel/services/[id]
+├ ƒ /api/v1/panel/services/[id]/professionals
+├ ƒ /api/v1/panel/time-off
+├ ƒ /api/v1/panel/time-off/[id]
+└ ƒ /media/[...key]
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+exit=0
+
+===== humo HTTP real contra next start en 127.0.0.1:3100 (usa haveIBeenPwned real)
+   x-content-type-options = nosniff
+   referrer-policy = strict-origin-when-cross-origin
+   x-frame-options = DENY
+   permissions-policy = camera=(), microphone=(), geolocation=()
+   content-security-policy = frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+   strict-transport-security = max-age=63072000; includeSubDomains
+   x-powered-by = null
+sign-up                                      200 token=null set-cookie=null
+sign-in sin verificar                        403 EMAIL_NOT_VERIFIED
+verify-email (enlace de la bandeja)          302 location=/
+sign-in                                      200 
+GET panel/business sin negocio               409 NO_ACTIVE_BUSINESS
+POST business con Origin ajeno               403 FORBIDDEN
+POST business                                201 phone=+5491155550000 trialEndsAt=2027-01-25T00:56:32.250-03:00
+PUT brand                                    200 {"brandColor":"#f5e642","brandForeground":"#0a0a0a","brandStrong":"#a19500","contrast":{"foregroundOnBrand":15.35,"brandOnWhite":1.29,"strongOnWhite":3.08},"adjusted":true}
+PUT images/logo                              200 {"url":"/media/714c86f9-caae-4101-81c7-bea977d76a11/8c06a630-894a-48e9-bf4d-03c14a23d93e.webp"}
+GET /media/...                               200 image/webp public, max-age=31536000, immutable
+GET /media traversal                         404 
+GET panel/me                                 200 cache-control=no-store memberships=1
+POST cron sin secreto                        401 
+POST cron con secreto                        200 {"sessionsDeleted":0,"sessionsCleared":0}
+sign-in rotando X-Forwarded-For              401,401,401,429,429,429,429
+sign-up contraseña filtrada (HIBP real)      400 PASSWORD_COMPROMISED
+server PID=17420
+server parado
+
+===== e2e (tests de QA sin modificar; config temporal que solo cambia el puerto a 3105 y usa beni_app)
+Migraciones aplicadas
+  x   1 [escritorio] › tests\e2e\auth.spec.ts:53:3 › autenticacion por navegador › registro, sesion con cookie HttpOnly, cierre e inicio de sesion (1.2s)
+  ok  2 [escritorio] › tests\e2e\auth.spec.ts:88:3 › autenticacion por navegador › errores: contrasena corta, email invalido y credenciales incorrectas (429ms)
+  x   3 [escritorio] › tests\e2e\auth.spec.ts:104:3 › autenticacion por navegador › contrasena incorrecta de un usuario existente da 401 y no crea sesion (30.0s)
+  x   4 [escritorio] › tests\e2e\auth.spec.ts:116:3 › autenticacion por navegador › is_super_admin no se puede fijar desde el registro (input: false) (30.0s)
+  -  14 [movil-pixel] › tests\e2e\auth.spec.ts:53:3 › autenticacion por navegador › registro, sesion con cookie HttpOnly, cierre e inicio de sesion
+  -  15 [movil-pixel] › tests\e2e\auth.spec.ts:88:3 › autenticacion por navegador › errores: contrasena corta, email invalido y credenciales incorrectas
+  -  16 [movil-pixel] › tests\e2e\auth.spec.ts:104:3 › autenticacion por navegador › contrasena incorrecta de un usuario existente da 401 y no crea sesion
+  -  17 [movil-pixel] › tests\e2e\auth.spec.ts:116:3 › autenticacion por navegador › is_super_admin no se puede fijar desde el registro (input: false)
+  -  27 [movil-iphone] › tests\e2e\auth.spec.ts:53:3 › autenticacion por navegador › registro, sesion con cookie HttpOnly, cierre e inicio de sesion
+  -  28 [movil-iphone] › tests\e2e\auth.spec.ts:88:3 › autenticacion por navegador › errores: contrasena corta, email invalido y credenciales incorrectas
+  -  29 [movil-iphone] › tests\e2e\auth.spec.ts:104:3 › autenticacion por navegador › contrasena incorrecta de un usuario existente da 401 y no crea sesion
+  -  30 [movil-iphone] › tests\e2e\auth.spec.ts:116:3 › autenticacion por navegador › is_super_admin no se puede fijar desde el registro (input: false)
+  1) [escritorio] › tests\e2e\auth.spec.ts:53:3 › autenticacion por navegador › registro, sesion con cookie HttpOnly, cierre e inicio de sesion 
+    Error: cookies: 
+  2) [escritorio] › tests\e2e\auth.spec.ts:104:3 › autenticacion por navegador › contrasena incorrecta de un usuario existente da 401 y no crea sesion 
+    Error: page.waitForTimeout: Test timeout of 30000ms exceeded.
+  3) [escritorio] › tests\e2e\auth.spec.ts:116:3 › autenticacion por navegador › is_super_admin no se puede fijar desde el registro (input: false) 
+    Error: page.waitForTimeout: Test timeout of 30000ms exceeded.
+  3 failed
+    [escritorio] › tests\e2e\auth.spec.ts:53:3 › autenticacion por navegador › registro, sesion con cookie HttpOnly, cierre e inicio de sesion 
+    [escritorio] › tests\e2e\auth.spec.ts:104:3 › autenticacion por navegador › contrasena incorrecta de un usuario existente da 401 y no crea sesion 
+    [escritorio] › tests\e2e\auth.spec.ts:116:3 › autenticacion por navegador › is_super_admin no se puede fijar desde el registro (input: false) 
+  8 skipped
+  28 passed (1.3m)

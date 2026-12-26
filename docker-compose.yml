@@ -8,10 +8,13 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-beni}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-beni_dev_only}
       POSTGRES_DB: ${POSTGRES_DB:-beni}
+      BENI_OWNER_PASSWORD: ${BENI_OWNER_PASSWORD:-beni_owner_dev_only}
+      BENI_APP_PASSWORD: ${BENI_APP_PASSWORD:-beni_app_dev_only}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - beni_pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
@@ -25,10 +28,13 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-beni}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-beni_dev_only}
       POSTGRES_DB: ${POSTGRES_TEST_DB:-beni_test}
+      BENI_OWNER_PASSWORD: ${BENI_OWNER_PASSWORD:-beni_owner_dev_only}
+      BENI_APP_PASSWORD: ${BENI_APP_PASSWORD:-beni_app_dev_only}
     ports:
-      - "127.0.0.1:5434:5432"
+      - "127.0.0.1:${DB_TEST_PORT:-5434}:5432"
     volumes:
       - beni_pgdata_test:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s

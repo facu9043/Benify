@@ -61,3 +61,53 @@ Interpretación del Líder (no del Director; informada al Director): sin forma d
 | D-26 | 2026-12-26 | Si haveIBeenPwned no responde (timeout o error), el registro y el cambio de contraseña SIGUEN si cumplen el largo mínimo (fail-open); se registra un aviso en el log del servidor sin la contraseña ni su hash. | Un servicio externo caído no debe impedir que un negocio se registre; la verificación es una capa extra sobre el largo mínimo y el límite de intentos. | Fail-closed (bloquea registros cuando el servicio falla). | Vigente |
 | D-27 | 2026-12-26 | Emails y almacenamiento de imágenes con adaptadores intercambiables: en local, el email se guarda en una bandeja de salida (`.data/outbox/`, ignorada por git) y las imágenes en `.data/uploads/` servidas por una ruta de la app; Resend y Vercel Blob se conectan cuando haya cuentas. | Sin cuentas externas en esta etapa; el resto del código no depende del proveedor. | Conectar Resend/Blob ya (requiere cuentas). | Vigente |
 | D-28 | 2026-12-26 | Trabajo en paralelo: Frontend (dirección de arte) en el checkout principal, rama `etapa-3/direccion-de-arte`, temporales con prefijo `fe-`; Backend (API etapas 4–5) en el worktree `C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend`, rama `etapa-4-5/api`, temporales con prefijo `be-`, dependencias instaladas en el worktree. | Regla de frentes paralelos; no tocan los mismos archivos. | — | Vigente |
+
+## Etapas 4–5 (2026-12-26)
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-29 | 2026-12-26 | `brandStrong` debe llegar a ≥ 3:1 sobre `#ffffff` Y sobre canvas `#f5f5f5` (se calcula contra el más exigente, el canvas). | Frontend midió que `#a19500` da 2,83:1 sobre canvas: el foco y los bordes de la página pública (fondo gris) no cumplían. Corrige el contrato §2. | Calcular solo contra blanco. | Vigente |
+| D-30 | 2026-12-26 | `brandForeground`: si ni `#ffffff` ni `#0a0a0a` llegan a 4,5:1 (franja ~`#777777`), se usa `#000000`. | Matemáticamente imposible con `#0a0a0a` en esa franja (medido por Backend). | — | Vigente |
+| D-31 | 2026-12-26 | Slugs reservados: se suman `media` e `invitacion`. | Chocan con rutas de la app. | — | Vigente |
+| D-32 | 2026-12-26 | Largos de texto: rige el contrato y la base (nombre de negocio 80, descripción de negocio 500, descripción de servicio 300) sobre los valores de la spec. | Una sola fuente; diferencias menores. Se avisa al PO. | — | Vigente |
+| D-33 | 2026-12-26 | `published_at` se fija al crear el negocio (el alta ya exige email verificado). | Modelo: se publica cuando el dueño verificó su email. | Dejarlo en null. | Vigente |
+| D-34 | 2026-12-26 | haveIBeenPwned envuelto: timeout 3 s y fail-open (el plugin oficial es fail-closed). Bloqueo por cuenta propio con tabla `login_attempt`. | D-26; Better Auth no trae bloqueo por cuenta para email y contraseña. | — | Vigente |
+| D-35 | 2026-12-26 | Límite de altas de negocio: 3 por usuario cada 24 h. | Evitar el acaparamiento de slugs (riesgo informado por Backend). | Sin límite. | Vigente |
+
+## Decisiones del Director (2026-12-26, segunda tanda)
+
+- Dirección de arte APROBADA ("apruebo el diseño, sigamos"): las 22 decisiones de `docs/design/direccion-de-arte.md` §10 con sus propuestas, incluidos 16px en el panel en celular (6), "próximo lugar libre" (7) y cantidad de lugares por día (10), que se agregan al contrato de disponibilidad de la etapa 6. Merge de `etapa-3/direccion-de-arte` a `main` autorizado.
+- Observaciones del Director sobre las capturas, a resolver en las pantallas reales: quitar o darle sentido al ícono tipo radio de la tarjeta "Próximo lugar libre"; en la agenda de escritorio el nombre del servicio no puede quedar cortado (probar turnos de 15, 30, 45 y 60 min).
+- Pregunta K APROBADA según la propuesta: un negocio `suspendida` no recibe reservas nuevas y el panel del dueño queda en solo lectura (bloqueado también en el servidor); los turnos existentes se mantienen. Solo aplica a `suspendida`; el fin de prueba no bloquea. Pantalla y acción de suspender: etapa 9. La API pública de reservas (etapa 6) y las escrituras del panel deben rechazar desde ya, con pruebas.
+- El merge del backend 4–5 a `main` requiere los veredictos y el OK del Director; mientras tanto se integra en una rama de integración.
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-36 | 2026-12-26 | En producción la app no arranca sin `TRUSTED_IP_HEADER` (SEG-E45-01); en desarrollo, aviso. | Sin IP confiable un atacante bloquea login y registro de toda la plataforma. | Solo aviso en el log. | Vigente |
+| D-37 | 2026-12-26 | Logger de Better Auth que solo registra código de Postgres y restricción (SEG-E45-02); `verification.storeIdentifier: "hashed"` (SEG-E45-03); `name` de usuario 1–80 (SEG-E45-04); aviso por email al bloquearse una cuenta, con link a restablecer contraseña (SEG-E45-05); clave de `login_attempt` con HMAC (SEG-E45 informativo 09). | Hallazgos bajos de Seguridad, baratos de corregir ahora. | Diferir. | Vigente |
+
+## Correcciones de QA de las etapas 4–5 (2026-12-26)
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-38 | 2026-12-26 | Teléfonos argentinos según CA-TEL-01..11 del PO (consultado el 2026-12-26): `+54 9` → celular; `+54` sin 9 → fijo (sin agregar 9); nacional con 15 → celular; nacional sin 15 → celular; sin código de área → rechazo. Campo `whatsapp` del negocio: un fijo se rechaza ("WhatsApp necesita un número de celular. Escribilo así: 11 5555-0000 o +54 9 11 5555 0000"); campo `phone`: acepta fijos. | QA OBS-4: los fijos con +54 quedaban convertidos en celulares inexistentes. | Agregar siempre el 9. | Vigente |
+| D-39 | 2026-12-26 | Identidad del cliente: nueva columna `client.phone_key` (los 10 dígitos de área+número, sin 54 ni 9) con único `(business_id, phone_key)`; la búsqueda/unificación usa `phone_key`. Si el cliente ya existe como celular (`+549…`) se conserva el `+549…`. | Evita dos fichas para el mismo número escrito con y sin 9 (CA-TEL-07/08). | Unificar por `phone_e164`. | Vigente |
+| D-40 | 2026-12-26 | Las mutaciones JSON de `/api/v1` exigen `Content-Type: application/json` (si no, `415 UNSUPPORTED_MEDIA_TYPE`); las subidas exigen `multipart/form-data`. | QA OBS-3: defensa extra contra CSRF con formularios simples. | Aceptar cualquier tipo. | Vigente |
+| D-41 | 2026-12-26 | Matriz 2.1 de la spec (aprobada) rige sobre el contrato: el profesional con login puede leer y editar SU horario semanal (`GET/PUT /professionals/{suId}/schedule`); sobre otro profesional, 403 (mismo negocio) o 404. | QA OBS-1. | — | Vigente |
+| D-42 | 2026-12-26 | Campo `suspended: boolean` en `GET /panel/me` (por membresía) y en `BusinessDto`. | El panel tiene que avisar el modo solo lectura antes de que el usuario intente escribir. | — | Vigente |
+| D-43 | 2026-12-26 | Caracteres de control (incluido NUL `\u0000`) en cualquier texto de entrada → `400 VALIDATION_ERROR` en el borde (esquemas Zod comunes), nunca 500. | QA-E45-01. | — | Vigente |
+| D-44 | 2026-12-26 | `request-password-reset` sin `redirectTo` usa por defecto `/ingresar/restablecer`; un `redirectTo` ajeno al origen de la app se rechaza. | QA-E45-02. | Exigir el campo. | Vigente |
+
+Abiertas para el Director (no cambiar el comportamiento actual hasta que conteste): SEG-E45-12 (dueño suspendido creando otro negocio) y si un profesional puede borrar bloqueos de su agenda creados por el dueño. Pregunta nueva, no bloquea: ¿se aceptan teléfonos extranjeros de clientes? Hoy solo se aceptan argentinos. Diferido con pagos: QA OBS-2 (estado `cancelada`).
+
+## Etapa 6 (2026-12-26)
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-45 | 2026-12-26 | `src/proxy.ts` (Next 16) limitado a `/:slug` y `/:slug/reservar`: si el slug no cumple el formato de `parseSlug`, es reservado o no existe un negocio con ese slug, responde 404 antes de renderizar. La existencia se consulta con un servicio liviano (`slugExists`) con caché en memoria corta (60 s para positivos, 10 s para negativos). | Con `cacheComponents` la página ya envió 200 antes de `notFound()`; un slug inexistente o rutas como `/package.json` deben dar 404 real (tests de QA y RNF-SEG-07). Es la opción que propone la documentación de Next 16. | Aceptar 200 + noindex; desactivar `cacheComponents`. | Vigente |
+| D-46 | 2026-12-26 | Anticipación máxima: el último día reservable es hoy + `maxAdvanceDays − 1` (contrato), aunque HU-DIS-04/CL-04 admitirían hoy + N. | Contrato vigente; diferencia de un día, anotada para el PO. | — | Vigente (a revisar con el PO) |
+| D-45b | 2026-12-26 | Mecanismo final de D-45: el proxy marca el pedido con `x-beni-slug-inexistente` (descartando la que mande el cliente) y `next.config.ts` lo reescribe a una ruta inexistente, de modo que Next responde 404 con `src/app/not-found.tsx` (texto en español, sin color de marca). | `NextResponse.rewrite` entraba en bucle con `-H 127.0.0.1` y `next({status:404})` era pisado por el render (probado por Backend). Volver a probar al actualizar Next y en el primer preview. | — | Vigente |
+| D-47 | 2026-12-26 | SEG-E6-02: una reserva anónima NO modifica la ficha del cliente existente (nombre/email). El turno guarda `client_name` y `client_email` usados en esa reserva (CL-12); confirmaciones y el reintento idempotente usan los datos del turno. Migración nueva. | Quien conoce un teléfono podía reescribir la ficha y obtener el `appointmentId` de la víctima. | Actualizar la ficha (contrato anterior). | Vigente |
+| D-48 | 2026-12-26 | SEG-E6-03: el chequeo de `maxFuturePerPhone` va después de validar horario y anticipación. SEG-E6-06: caché del proxy separada para negativos, con LRU, y límite por IP para respuestas 404 del proxy (60/min). | Menos enumeración y menos carga en la base. | — | Vigente |
+| D-49 | 2026-12-26 | SEG-E6-07 (CSP completa con `script-src` y nonces compatible con PPR) se difiere a "antes del primer despliegue", junto con las demás tareas de despliegue. | Requiere probar nonces con `cacheComponents`; sin despliegue no hay exposición. | Hacerla ahora. | Vigente |
+| D-50 | 2026-12-26 | SEG-E6-14 (el 429 del proxy corta negocios reales detrás de una IP compartida): antes del primer despliegue, el proxy consulta un conjunto en memoria de slugs existentes refrescado cada 60 s, y el límite por IP solo se aplica a slugs que no están en ese conjunto. | Que un vecino de CGNAT no deje sin página a un negocio real. | Dejarlo como está. | Pendiente (antes de desplegar) |

@@ -1,0 +1,156 @@
+QA re-test etapa 6 - 2026-12-26 - integracion/v1, app en 680ab5d (QA solo tocó tests y docs). Windows 11, Node v24.22.3, Postgres 16 en Docker (beni-fe).
+
+== lint, typecheck, npm test, test:db (5436) ==
+lint=0
+tsc=0
+ Test Files  16 passed (16)
+      Tests  241 passed (241)
+unit=0
+ Test Files  16 passed (16)
+      Tests  394 passed (394)
+db=0
+
+== npm run test:e2e (3130, escritorio + Pixel 7 + iPhone 13), versión final de las pruebas ==
+  ok  35 [escritorio] › tests\e2e\flujo-dueno.spec.ts:193:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-01/02 (D-29, D-30): los 5 colores de QA + #777777 se calculan en el servidor y cumplen los umbrales (101ms)
+  ok  36 [escritorio] › tests\e2e\flujo-dueno.spec.ts:214:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados (250ms)
+  ok  78 [escritorio] › tests\e2e\qa-etapa-6.spec.ts:361:1 › 'cualquiera' asigna al menos cargado; confirmación, .ics, emails y D-47 (1.6s)
+  ok  80 [escritorio] › tests\e2e\qa-etapa-6.spec.ts:437:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo (2.4s)
+[DIS-06 profesional fijo] {"201":1,"409":19}
+[DIS-06 cualquiera, 2 profesionales] {"201":2,"409":18}
+  ok  85 [escritorio] › tests\e2e\qa-etapa-6.spec.ts:630:1 › HU-DIS-06: 20 reservas simultáneas por HTTP; límite de 10 por IP (1.8s)
+  ok  87 [escritorio] › tests\e2e\qa-etapa-6.spec.ts:721:1 › HU-COL-02: después de guardar el color, la página pública lo usa en la siguiente carga (316ms)
+  ok  88 [escritorio] › tests\e2e\qa-etapa-6.spec.ts:733:1 › HU-COL-02: nombre, precio y pausa guardados se ven en la siguiente carga (689ms)
+  -  141 [movil-pixel] › tests\e2e\flujo-dueno.spec.ts:193:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-01/02 (D-29, D-30): los 5 colores de QA + #777777 se calculan en el servidor y cumplen los umbrales
+  -  142 [movil-pixel] › tests\e2e\flujo-dueno.spec.ts:214:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados
+  ok 184 [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:361:1 › 'cualquiera' asigna al menos cargado; confirmación, .ics, emails y D-47 (1.6s)
+  ok 186 [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:437:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo (2.5s)
+  -  191 [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:630:1 › HU-DIS-06: 20 reservas simultáneas por HTTP; límite de 10 por IP
+  ok 193 [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:721:1 › HU-COL-02: después de guardar el color, la página pública lo usa en la siguiente carga (277ms)
+  ok 194 [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:733:1 › HU-COL-02: nombre, precio y pausa guardados se ven en la siguiente carga (680ms)
+  -  247 [movil-iphone] › tests\e2e\flujo-dueno.spec.ts:193:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-01/02 (D-29, D-30): los 5 colores de QA + #777777 se calculan en el servidor y cumplen los umbrales
+  -  248 [movil-iphone] › tests\e2e\flujo-dueno.spec.ts:214:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados
+  ok 290 [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:361:1 › 'cualquiera' asigna al menos cargado; confirmación, .ics, emails y D-47 (1.6s)
+  ok 292 [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:437:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo (2.6s)
+  -  297 [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:630:1 › HU-DIS-06: 20 reservas simultáneas por HTTP; límite de 10 por IP
+  ok 299 [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:721:1 › HU-COL-02: después de guardar el color, la página pública lo usa en la siguiente carga (266ms)
+  ok 300 [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:733:1 › HU-COL-02: nombre, precio y pausa guardados se ven en la siguiente carga (645ms)
+  123 skipped
+  195 passed (5.9m)
+
+== corrida intermedia: falló 1 por un error de la prueba nueva de QA (barra oculta en escritorio por diseño) ==
+    Error: expect(locator).toBeVisible() failed
+    Received: hidden
+  1 failed
+  123 skipped
+  194 passed (6.0m)
+
+== E2E de Frontend (FE_BASE_URL=http://127.0.0.1:3131, base beni) ==
+  ok  1 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (3.0s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email (1.8s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (3.3s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.6s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (27.3s)
+  ok  6 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (4.0s)
+  ok  7 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (2.9s)
+  ok  8 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.4s)
+  ok  9 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:242:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok 10 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:303:1 › profesional único: el paso del profesional no aparece (473ms)
+  ok 11 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:318:1 › estados del envío: 422, 429 y error de red con reintento (2.9s)
+  ok 12 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:376:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 13 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:408:1 › reservas pausadas (página) y 423 al confirmar (2.9s)
+  ok 14 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:452:1 › slug inexistente: 404 sin color de marca (415ms)
+  ok 15 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi (2.6s)
+  ok 16 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación (1.2s)
+  ok 17 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio (1.1s)
+  -  18 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -  19 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email
+  -  20 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  ok 21 [movil-375] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (5.0s)
+  ok 22 [movil-375] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (27.9s)
+  ok 23 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (3.9s)
+  ok 24 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (2.9s)
+  ok 25 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.4s)
+  ok 26 [movil-375] › tests\e2e\frontend\reserva.spec.ts:242:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.7s)
+  ok 27 [movil-375] › tests\e2e\frontend\reserva.spec.ts:303:1 › profesional único: el paso del profesional no aparece (473ms)
+  ok 28 [movil-375] › tests\e2e\frontend\reserva.spec.ts:318:1 › estados del envío: 422, 429 y error de red con reintento (2.8s)
+  ok 29 [movil-375] › tests\e2e\frontend\reserva.spec.ts:376:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 30 [movil-375] › tests\e2e\frontend\reserva.spec.ts:408:1 › reservas pausadas (página) y 423 al confirmar (3.0s)
+  ok 31 [movil-375] › tests\e2e\frontend\reserva.spec.ts:452:1 › slug inexistente: 404 sin color de marca (390ms)
+  -  32 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+  -  33 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+  -  34 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+  6 skipped
+  28 passed (2.0m)
+
+== Re-test en navegador (next start 3131): QA-E6-01/02/03 y reserva completa en celular emulado ==
+OK    slug todavía inexistente: 404
+INFO  primera visita tras el alta: 404 (56 ms después)
+OK    a los 11 s la página nueva responde 200
+OK    horario cargado
+OK    servicio cargado
+OK    QA-E6-02 color en la siguiente carga: rgb(10, 10, 10) -> rgb(4, 120, 87)
+OK    control: cambio sin invalidar sigue cacheado
+OK    QA-E6-02 nombre guardado por pantalla se ve en la siguiente carga
+OK    QA-E6-01 Pixel 7: "Escribí tu nombre (al menos 2 letras)." rgb(231, 0, 11) sobre rgb(255, 255, 255) = 4.77:1
+OK    QA-E6-01 Pixel 7: "Escribí tu teléfono para que podamos avisarte del turno." rgb(231, 0, 11) sobre rgb(255, 255, 255) = 4.77:1
+OK    QA-E6-01 Pixel 7: "Para reservar tenés que aceptar el uso de tus datos." rgb(231, 0, 11) sobre rgb(255, 255, 255) = 4.77:1
+OK    QA-E6-01 Pixel 7: axe en "Tus datos" con errores, violaciones serias: []
+OK    Pixel 7: sin scroll horizontal con errores
+OK    Pixel 7: reserva completa por toques, confirmación visible
+OK    Pixel 7: axe en confirmación
+OK    QA-E6-03 Pixel 7 email al cliente: "Teléfono del negocio: +54 11 4555-1234"
+OK    QA-E6-03 versión html igual
+OK    QA-E6-03 Pixel 7 aviso al negocio: "Cliente: Cliente Retest 1 (+54 9 11 6000-0001)"
+OK    Pixel 7: sin errores de JavaScript 
+OK    QA-E6-01 iPhone 13: "Escribí tu nombre (al menos 2 letras)." rgb(231, 0, 11) sobre rgb(255, 255, 255) = 4.77:1
+OK    QA-E6-01 iPhone 13: "Escribí tu teléfono para que podamos avisarte del turno." rgb(231, 0, 11) sobre rgb(255, 255, 255) = 4.77:1
+OK    QA-E6-01 iPhone 13: "Para reservar tenés que aceptar el uso de tus datos." rgb(231, 0, 11) sobre rgb(255, 255, 255) = 4.77:1
+OK    QA-E6-01 iPhone 13: axe en "Tus datos" con errores, violaciones serias: []
+OK    iPhone 13: sin scroll horizontal con errores
+OK    iPhone 13: reserva completa por toques, confirmación visible
+OK    iPhone 13: axe en confirmación
+OK    QA-E6-03 iPhone 13 email al cliente: "Teléfono del negocio: +54 11 4555-1234"
+OK    QA-E6-03 versión html igual
+OK    QA-E6-03 iPhone 13 aviso al negocio: "Cliente: Cliente Retest 2 (+54 9 11 6000-0002)"
+OK    iPhone 13: sin errores de JavaScript 
+limpieza {"pendientes":[],"users":["HYJ14SGMIXp2gCPu4lOluU0G9RA2ozxt"],"businesses":["93d0f05a-545f-4b63-bf31-ce02deef8e51"]}
+fallas: 0
+
+== Guía: comandos en PowerShell ==
+git branch --show-current -> integracion/v1; npm ci (0; 4 vulnerabilidades moderadas); npm run db:up (0); db:migrate (0; dos bloques NOTICE); db:seed (0); npm run dev (Ready, 127.0.0.1:3100); db:down (0).
+Ctrl+C reemplazado por taskkill /T del árbol de procesos propio (PID 4060 > ... > 4464).
+
+== Guía: recorrido en navegador (127.0.0.1:3100) ==
+OK    /demo-barberia: 200, color del botón rgb(29, 78, 216) (guía: azul)
+OK    reserva en /demo-barberia: HTTP 201
+OK    /demo-unas: 200, color del botón rgb(190, 24, 93) (guía: magenta)
+OK    reserva en /demo-unas: HTTP 201
+OK    /demo-pestanas: 200, color del botón rgb(245, 230, 66) (guía: amarillo)
+OK    reserva en /demo-pestanas: HTTP 201
+OK    reserva en /demo-barberia: HTTP 201
+OK    vista de celular (emulada, como F12): reserva completa
+OK    /no-existe: 404 "No encontramos este negocio"
+OK    registro: muestra 'Revisá tu email'
+OK    archivo más nuevo tiene una línea que empieza con "text"
+INFO  copiado al pie de la letra: http://127.0.0.1:3100/api/auth/verify-email?token=<oculto>&callbackURL=%2Fingresar%3Fverificado%3D1
+OK    link de la línea "text" confirma el email (quedó en /ingresar?verificado=1)
+OK    ingreso: lleva al alta del negocio
+OK    alta: negocio creado; la agenda dice que llega pronto
+OK    servicio cargado
+OK    horario guardado
+OK    bloqueo creado
+OK    equipo: integrante sumado
+OK    color guardado en 'Mi página y color'
+OK    QA-G-04: sin aviso de Insights en el panel con npm run dev
+OK    página propia: 200, color rgb(4, 120, 87)
+OK    reserva en /qa-guia-director: HTTP 201
+errores de JavaScript: []
+turnos creados: ["8d7332a5-0539-47df-81da-226465be5578","0d5b446b-b231-424f-85c1-2a776cf4555b","86dba2e8-e446-47f0-b48a-4bd6e5e7f7b2","97bc27ba-6d74-410e-8098-c1aef4e79dcf","eefbdc29-c836-4781-bcec-3d06f281694e"]
+fallas: 0
+
+== Log de npm run dev (avisos) ==
+⚠ Warning: Next.js ignored package-lock.json in C:\Users\facundo because it is outside the current Git repository (C:\Users\facundo\Desktop\tiendas web\BENi).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+== Limpieza ==
+beni: user 0, business 3, appointment 0, client 3 (igual que al empezar). beni_qa: user 3, business 6, appointment 0, client 3 (igual que al empezar). .data/outbox: 52 archivos (igual que al empezar).

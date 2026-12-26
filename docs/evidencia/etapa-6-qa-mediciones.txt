@@ -1,0 +1,19 @@
+# QA etapa 6: mediciones puntuales (build de producción local, Chromium, 2026-12-26)
+
+## QA-E6-01 contraste del texto de error (axe, regla color-contrast, /demo-barberia/reservar, paso "Tus datos")
+Escritorio 1280 y Pixel 7: fg #e7000b, bg #f5f5f5, ratio 4.37, 14px, peso normal; esperado 4.5:1.
+Nodos: nombre, teléfono y casilla de privacidad. Captura: etapa-6-qa-error-contraste.png
+(la cabecera fija superpuesta en esa captura es efecto de la captura de página completa).
+
+## QA-E6-02 demora del color nuevo en la página pública (PUT /api/v1/panel/business/brand y recargas)
+antes rgb(10,10,10)
++1s  rgb(10,10,10)
++20s rgb(10,10,10)
++45s rgb(10,10,10)
++65s rgb(4,120,87)
++70s rgb(4,120,87)
+Causa en el código: src/app/[slug]/datos.ts usa cacheLife({stale:60, revalidate:60, expire:300}) y en src/ no hay
+cacheTag, revalidateTag, updateTag ni revalidatePath.
+
+## HU-DIS-06 (20 POST simultáneos)
+profesional fijo: 201 x1, 409 x19. "cualquiera" con 2 profesionales: 201 x2, 409 x18. Filas en la base: 1 y 2.

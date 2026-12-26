@@ -1,0 +1,96 @@
+Auditoría de Seguridad etapas 4-5, 2026-12-26. Rama etapa-4-5/api (HEAD b69759f). App: npm run build + next start -p 3120 -H 127.0.0.1 con BETTER_AUTH_URL=http://localhost:3120 (NODE_ENV=production), base beni-wt-db-1 (127.0.0.1:5433, la app conecta como beni_app). Solo cuentas seg.e45.*@example.com, borradas al final por email/id. Tokens y cookies redactados.
+
+--- identidad
+ current_user | super | bypassrls 
+--------------+-------+-----------
+ beni_app     | f     | f
+(1 row)
+
+    tablename    | tableowner 
+-----------------+------------
+ admin_audit_log | beni_owner
+ business        | beni_owner
+ invitation      | beni_owner
+ session         | beni_owner
+ user            | beni_owner
+(5 rows)
+
+ sel | ins | upd | del | trunc | refs | trig 
+-----+-----+-----+-----+-------+------+------
+ t   | t   | f   | f   | f     | f    | f
+(1 row)
+
+ create_en_public | create_en_db | temp_en_db 
+------------------+--------------+------------
+ f                | f            | t
+(1 row)
+
+--- UPDATE
+BEGIN
+psql:/tmp/db-roles.sql:8: ERROR:  permission denied for table admin_audit_log
+ROLLBACK
+--- DELETE
+BEGIN
+psql:/tmp/db-roles.sql:10: ERROR:  permission denied for table admin_audit_log
+ROLLBACK
+--- TRUNCATE
+BEGIN
+psql:/tmp/db-roles.sql:12: ERROR:  permission denied for table admin_audit_log
+ROLLBACK
+--- ALTER TABLE DISABLE TRIGGER
+BEGIN
+psql:/tmp/db-roles.sql:14: ERROR:  must be owner of table admin_audit_log
+ROLLBACK
+--- DROP TRIGGER / DROP TABLE
+BEGIN
+psql:/tmp/db-roles.sql:16: ERROR:  must be owner of table admin_audit_log
+ROLLBACK
+--- session_replication_role
+BEGIN
+psql:/tmp/db-roles.sql:18: ERROR:  permission denied to set parameter "session_replication_role"
+ROLLBACK
+--- CREATE TABLE en public
+BEGIN
+psql:/tmp/db-roles.sql:20: ERROR:  permission denied for schema public
+LINE 1: create table seg_e45_x(id int);
+                     ^
+ROLLBACK
+--- ALTER otra tabla (business)
+BEGIN
+psql:/tmp/db-roles.sql:22: ERROR:  must be owner of table business
+ROLLBACK
+--- migraciones (schema drizzle)
+BEGIN
+psql:/tmp/db-roles.sql:24: ERROR:  permission denied for schema drizzle
+LINE 1: delete from drizzle.__drizzle_migrations;
+                    ^
+ROLLBACK
+--- CREATE FUNCTION
+BEGIN
+psql:/tmp/db-roles.sql:26: ERROR:  permission denied for schema public
+ROLLBACK
+--- INSERT en admin_audit_log (permitido) dentro de ROLLBACK
+                                        Table "public.admin_audit_log"
+    Column     |           Type           | Collation | Nullable |                   Default                   
+---------------+--------------------------+-----------+----------+---------------------------------------------
+ id            | bigint                   |           | not null | nextval('admin_audit_log_id_seq'::regclass)
+ actor_user_id | text                     |           | not null | 
+ action        | text                     |           | not null | 
+ business_id   | uuid                     |           |          | 
+ target_table  | text                     |           | not null | 
+ target_id     | text                     |           | not null | 
+ before        | jsonb                    |           |          | 
+ after         | jsonb                    |           |          | 
+ ip            | text                     |           |          | 
+ created_at    | timestamp with time zone |           | not null | now()
+Indexes:
+    "admin_audit_log_pkey" PRIMARY KEY, btree (id)
+    "admin_audit_log_action_idx" btree (action, created_at)
+    "admin_audit_log_business_idx" btree (business_id, created_at)
+Triggers:
+    admin_audit_log_no_truncate BEFORE TRUNCATE ON admin_audit_log FOR EACH STATEMENT EXECUTE FUNCTION admin_audit_log_reject_change()
+    admin_audit_log_no_update_delete BEFORE DELETE OR UPDATE ON admin_audit_log FOR EACH ROW EXECUTE FUNCTION admin_audit_log_reject_change()
+
+--- conexiones de la app en ejecución (pg_stat_activity)
+beni_app|8
+

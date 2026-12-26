@@ -44,3 +44,6 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
+
+# adaptadores locales (emails e imagenes)
+/.data/

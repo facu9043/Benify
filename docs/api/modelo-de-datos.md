@@ -89,7 +89,7 @@ Tramos del mismo profesional y día no se superponen: restricción de exclusión
 | id · business_id · professional_id uuid null (null = todo el negocio) · starts_at timestamptz · ends_at timestamptz · kind enum `time_off_kind` (`bloqueo`, `vacaciones`, `feriado`) · reason text null (≤ 120) · check `starts_at < ends_at` |
 
 ### client
-| id · business_id · name (≤ 80) · phone_e164 text not null · email text null · internal_note text null (≤ 500) · anonymized_at timestamptz null · created_at, updated_at · unique (business_id, phone_e164) · unique (business_id, id) |
+| id · business_id · name (≤ 80) · phone_e164 text not null · phone_key (columna generada: 10 dígitos área+número, sin 54 ni 9; D-39) · email text null · internal_note text null (≤ 500) · anonymized_at timestamptz null · created_at, updated_at · unique (business_id, phone_e164) · unique (business_id, phone_key) · unique (business_id, id) |
 
 ### appointment
 | Columna | Tipo | Regla |
@@ -97,6 +97,8 @@ Tramos del mismo profesional y día no se superponen: restricción de exclusión
 | id | uuid pk | |
 | business_id | uuid | |
 | client_id, professional_id, service_id | uuid | fk compuestas con `business_id` |
+| client_name | text not null | ≤ 80. Nombre usado en ESTE turno (D-47, CL-12); no se toma de la ficha para avisos ni reintentos |
+| client_email | text null | Email usado en este turno; ahí va la confirmación (y en la etapa 7, recordatorios y links). Migración 0007: los turnos anteriores copian los de su ficha. Una futura anonimización de la ficha tiene que limpiar también estas dos columnas |
 | starts_at, ends_at | timestamptz | `ends_at = starts_at + duración` |
 | occupied_until | timestamptz not null | `ends_at + buffer` vigente al reservar |
 | duration_min, price_cents | snapshot del servicio al reservar | |

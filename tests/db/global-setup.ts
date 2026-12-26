@@ -2,6 +2,7 @@ import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+import { urlAs } from "./roles-url";
 
 config({ path: ".env.local" });
 
@@ -19,12 +20,12 @@ export default async function setup() {
   const admin = postgres(adminUrl.toString(), { max: 1, onnotice: () => {} });
   try {
     await admin.unsafe(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
-    await admin.unsafe(`CREATE DATABASE "${dbName}"`);
+    await admin.unsafe(`CREATE DATABASE "${dbName}" OWNER beni_owner`);
   } finally {
     await admin.end();
   }
 
-  const sql = postgres(raw, { max: 1, onnotice: () => {} });
+  const sql = postgres(urlAs(raw, "beni_owner"), { max: 1, onnotice: () => {} });
   try {
     await migrate(drizzle(sql), { migrationsFolder: "drizzle" });
   } finally {

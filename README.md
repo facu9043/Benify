@@ -14,11 +14,41 @@ SaaS de turnos para negocios (barberias, unas, pestanas, etc.). Documentacion de
    (generar con `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`).
    `.env.local` esta ignorado por git; nunca se versionan secretos.
 3. Levantar Postgres 16 (puerto 5433): `npm run db:up`
-4. Aplicar migraciones: `npm run db:migrate`
-5. Cargar datos de demo (negocios `demo-barberia` y `demo-unas`, datos ficticios): `npm run db:seed`
+4. Aplicar migraciones: `npm run db:migrate` (usa `DATABASE_URL_OWNER`)
+5. Cargar datos de demo (negocios `demo-barberia`, `demo-unas` y `demo-pestanas`, datos ficticios; atienden de lunes a sabado, así que siempre hay turnos en los próximos 14 días): `npm run db:seed`
    - Para crear un super-admin de demo, definir `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` (min. 10 caracteres) en `.env.local` antes del seed. Sin esas variables no se crea.
 6. Arrancar la app en el puerto 3100: `npm run dev`
 7. Apagar la base: `npm run db:down` (conserva los datos en el volumen `beni_pgdata`)
+
+## Roles de base
+
+La app se conecta como `beni_app` (solo datos) y las migraciones como `beni_owner`. Los crea `docker/initdb/10-roles.sh` al crear el volumen.
+Si el volumen es anterior a esta separacion, una sola vez (no borra datos): actualizar `.env.local` segun `.env.example` y correr
+`docker compose up -d --wait db` y despues `docker compose exec db bash /docker-entrypoint-initdb.d/10-roles.sh`; luego `npm run db:migrate`.
+(En Git Bash, anteponer `MSYS_NO_PATHCONV=1`.) Una base nueva creada a mano necesita `OWNER beni_owner`.
+
+## Arranque en modo produccion
+
+Con `NODE_ENV=production` (incluido `npm run build && npm start` en local y las pruebas E2E) la app no arranca sin `TRUSTED_IP_HEADER`.
+En local alcanza con `TRUSTED_IP_HEADER=x-real-ip` en `.env.local`. `npm run build` no lo necesita.
+
+## Emails, imagenes y mantenimiento en local
+
+- Los emails (verificacion, reseteo, invitaciones) quedan en `.data/outbox/`, un JSON por mensaje.
+- Las imagenes subidas quedan en `.data/uploads/` y se sirven por `/media/`.
+- Purga de IP y user-agent: `POST /api/cron/maintenance` con `Authorization: Bearer $CRON_SECRET`.
+
+En un worktree, crear un archivo `.env` con `COMPOSE_PROJECT_NAME=beni-wt` para no compartir contenedores ni volumenes.
+
+Para que dos worktrees levanten cada uno su base a la vez, sumar en ese `.env` puertos libres:
+
+```
+COMPOSE_PROJECT_NAME=beni-otro
+DB_PORT=5435
+DB_TEST_PORT=5436
+```
+
+Sin definirlos son 5433 (dev) y 5434 (test). Docker Compose los lee de `.env` o del shell, no de `.env.local`: hay que poner el mismo puerto en `DATABASE_URL`, `DATABASE_URL_OWNER` y `TEST_DATABASE_URL` de `.env.local`. Las pruebas E2E usan `E2E_DATABASE_URL` (por defecto, el puerto 5433).
 
 ## Scripts
 

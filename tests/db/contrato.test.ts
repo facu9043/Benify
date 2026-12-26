@@ -296,8 +296,8 @@ describe("service, appointment, plan: dinero y duraciones", () => {
   it("appointment: price_cents negativo y duration_min fuera de rango fallan", async () => {
     const f = await fixture();
     const ins = (price: number, dur: number) => sql`
-      insert into appointment (business_id, client_id, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, source)
-      values (${f.businessId}, ${f.clientId}, ${f.professionalId}, ${f.serviceId}, ${T("08:00")}, ${T("08:30")}, ${T("08:30")}, ${dur}, ${price}, 'manual')`;
+      insert into appointment (business_id, client_id, client_name, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, source)
+      values (${f.businessId}, ${f.clientId}, 'Cliente', ${f.professionalId}, ${f.serviceId}, ${T("08:00")}, ${T("08:30")}, ${T("08:30")}, ${dur}, ${price}, 'manual')`;
     expect(await failureCode(ins(-5, 30))).toBe("23514");
     expect(await failureCode(ins(100, 4))).toBe("23514");
     expect(await failureCode(ins(100, 481))).toBe("23514");
@@ -530,8 +530,8 @@ describe("enums del contrato", () => {
     const f = await fixture();
     expect(
       await failureCode(
-        sql`insert into appointment (business_id, client_id, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, status, source)
-            values (${f.businessId}, ${f.clientId}, ${f.professionalId}, ${f.serviceId}, ${T("08:00")}, ${T("08:30")}, ${T("08:30")}, 30, 1, 'inventado', 'online')`,
+        sql`insert into appointment (business_id, client_id, client_name, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, status, source)
+            values (${f.businessId}, ${f.clientId}, 'Cliente', ${f.professionalId}, ${f.serviceId}, ${T("08:00")}, ${T("08:30")}, ${T("08:30")}, 30, 1, 'inventado', 'online')`,
       ),
     ).toBe("22P02");
   });

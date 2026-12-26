@@ -1,0 +1,16 @@
+Auditoría de Seguridad etapas 4-5, 2026-12-26. Rama etapa-4-5/api (HEAD b69759f). App: npm run build + next start -p 3120 -H 127.0.0.1 con BETTER_AUTH_URL=http://localhost:3120 (NODE_ENV=production), base beni-wt-db-1 (127.0.0.1:5433, la app conecta como beni_app). Solo cuentas seg.e45.*@example.com, borradas al final por email/id. Tokens y cookies redactados.
+
+◇ injected env (16) from .env.local
+servicio responde 'filtrada': rechazada BAD_REQUEST PASSWORD_COMPROMISED en 117ms
+servicio con error de red: alta OK (user creado) en 289ms
+servicio que no responde (timeout): alta OK (user creado) en 3132ms
+pedidos a pwnedpasswords: 3
+  GET https://api.pwnedpasswords.com/range/5F4E5 | cuerpo: null | cabeceras: {"add-padding":"true","user-agent":"BetterAuth Password Checker"}
+  el pedido contiene: prefijo SHA-1 (5) = true, hash completo = false, sufijo = false, contraseña = false
+  GET https://api.pwnedpasswords.com/range/5F4E5 | cuerpo: null | cabeceras: {"add-padding":"true","user-agent":"BetterAuth Password Checker"}
+  el pedido contiene: prefijo SHA-1 (5) = true, hash completo = false, sufijo = false, contraseña = false
+  GET https://api.pwnedpasswords.com/range/5F4E5 | cuerpo: null | cabeceras: {"add-padding":"true","user-agent":"BetterAuth Password Checker"}
+  el pedido contiene: prefijo SHA-1 (5) = true, hash completo = false, sufijo = false, contraseña = false
+avisos registrados: ["[auth] haveIBeenPwned no respondió; se acepta la contraseña sin verificar (D-26)","[auth] haveIBeenPwned no respondió; se acepta la contraseña sin verificar (D-26)"]
+los avisos contienen la contraseña o el hash: false
+

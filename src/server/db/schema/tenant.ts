@@ -149,3 +149,27 @@ export const timeOff = pgTable(
     index("time_off_business_starts_idx").on(t.businessId, t.startsAt),
   ],
 );
+
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id").notNull().references(() => business.id),
+    professionalId: uuid("professional_id").notNull(),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull().references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "invitation_professional_fk",
+      columns: [t.businessId, t.professionalId],
+      foreignColumns: [professional.businessId, professional.id],
+    }),
+    check("invitation_token_hash_sha256", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    index("invitation_professional_idx").on(t.businessId, t.professionalId),
+  ],
+);

@@ -1,0 +1,69 @@
+BENi — Etapa 6: línea base de rendimiento de la página pública y la reserva
+Autor: Frontend. Fecha: 2026-12-26. Rama etapa-6/frontend, código en c9b7ed4 (build de producción de ese commit).
+No se fijan metas (las fija el Director). Contrato: docs/api/etapa-6.md §4.
+
+== Condiciones
+- Build: npm run build && next start -p 3112 -H 127.0.0.1 (NODE_ENV=production, TRUSTED_IP_HEADER=x-real-ip).
+- Base: contenedor beni-fe-db-1 (Postgres local, 127.0.0.1:5435) con npm run db:migrate + db:seed (demo-barberia, demo-unas, demo-pestanas).
+- Máquina: Windows 11 Pro, la misma que corre servidor y base (sin red de por medio).
+- Herramienta: Lighthouse 13.9.1 (npx -y lighthouse@13.9.1; versión verificada con 'npm view lighthouse@13.9.1 version' -> 13.9.1).
+  Perfil por defecto (móvil): formFactor mobile, throttlingMethod simulate (Lantern), RTT 150 ms, 1,6 Mbps, CPU x4.
+  Categorías: performance y accessibility. 3 corridas por URL; se informa la mediana.
+- Navegador: chrome-headless-shell de Playwright (chromium_headless_shell-1260, HeadlessChrome/161.0.8219.4).
+  Motivo: el chrome.exe completo de Playwright no arranca en esta máquina ('spawn UNKNOWN' tanto desde chrome-launcher como desde Playwright),
+  y no se usó el Chrome del usuario. Lighthouse se lanzó con CHROME_PATH apuntando al headless shell.
+- Comando: CHROME_PATH=<headless shell> npx -y lighthouse@13.9.1 http://127.0.0.1:3112/<ruta> --quiet --output=json --only-categories=performance,accessibility
+
+== Resultados de Lighthouse (por corrida y mediana; JS/CSS/total = bytes transferidos)
+
+== /demo-barberia  (Lighthouse 13.9.1, formFactor mobile, throttling {"rttMs":150,"throughputKbps":1638.4,"requestLatencyMs":562.5,"downloadThroughputKbps":1474.5600000000002,"uploadThroughputKbps":675,"cpuSlowdownMultiplier":4})
+   host UA: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36
+   corrida 1: perf 100 a11y 100 LCP 604ms FCP 604ms CLS 0.000 TBT 12ms SI 604ms JS 146.1KB CSS 10.0KB total 244.0KB
+   corrida 2: perf 100 a11y 100 LCP 606ms FCP 606ms CLS 0.000 TBT 15ms SI 606ms JS 146.1KB CSS 10.0KB total 244.0KB
+   corrida 3: perf 100 a11y 100 LCP 605ms FCP 605ms CLS 0.000 TBT 11ms SI 605ms JS 146.1KB CSS 10.0KB total 244.0KB
+   MEDIANA: perf 100 a11y 100 LCP 605ms FCP 605ms CLS 0.000 TBT 12ms SI 605ms JS 146.1KB CSS 10.0KB total 244.0KB
+
+== /demo-barberia/reservar  (Lighthouse 13.9.1, formFactor mobile, throttling {"rttMs":150,"throughputKbps":1638.4,"requestLatencyMs":562.5,"downloadThroughputKbps":1474.5600000000002,"uploadThroughputKbps":675,"cpuSlowdownMultiplier":4})
+   host UA: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36
+   corrida 1: perf 97 a11y 100 LCP 2629ms FCP 605ms CLS 0.000 TBT 22ms SI 605ms JS 169.3KB CSS 10.0KB total 257.7KB
+   corrida 2: perf 97 a11y 100 LCP 2632ms FCP 605ms CLS 0.000 TBT 30ms SI 605ms JS 169.3KB CSS 10.0KB total 260.1KB
+   corrida 3: perf 97 a11y 100 LCP 2632ms FCP 605ms CLS 0.000 TBT 27ms SI 605ms JS 169.3KB CSS 10.0KB total 257.7KB
+   MEDIANA: perf 97 a11y 100 LCP 2632ms FCP 605ms CLS 0.000 TBT 27ms SI 605ms JS 169.3KB CSS 10.0KB total 257.7KB
+
+== Valores 'observados' de Lighthouse (sin la simulación; audits.metrics observed*), ms
+  /demo-barberia corrida 1: observedFCP 80 observedLCP 80
+  /demo-barberia corrida 2: observedFCP 65 observedLCP 65
+  /demo-barberia corrida 3: observedFCP 85 observedLCP 85
+  /demo-barberia/reservar corrida 1: observedFCP 63 observedLCP 277
+  /demo-barberia/reservar corrida 2: observedFCP 106 observedLCP 324
+  /demo-barberia/reservar corrida 3: observedFCP 63 observedLCP 288
+
+== Contraste con el navegador real: PerformanceObserver en Playwright Chromium (headless shell, misma build y URL)
+Método: contexto devices['Moto G4'] (360x640, DPR 3), PerformanceObserver de 'paint' y 'largest-contentful-paint' (buffered) inyectado con addInitScript;
+goto con waitUntil networkidle + 1,5 s; 3 cargas por URL y modo, contexto nuevo cada vez (sin caché). Mediana = valor del medio.
+Modo 2 con CDP: Emulation.setCPUThrottlingRate 4 y Network.emulateNetworkConditions (latency 150 ms, 1,6 Mbps bajada, 675 kbps subida).
+  sin limitar | /demo-barberia | FCP 60, 48, 60 (mediana 60) | LCP 60, 48, 60 (mediana 60) ms
+  sin limitar | /demo-barberia/reservar | FCP 36, 36, 52 (mediana 36) | LCP 248, 248, 260 (mediana 248) ms
+  CDP: CPU x4, 150 ms RTT, 1,6 Mbps | /demo-barberia | FCP 820, 824, 816 (mediana 820) | LCP 820, 824, 816 (mediana 820) ms
+  CDP: CPU x4, 150 ms RTT, 1,6 Mbps | /demo-barberia/reservar | FCP 792, 792, 784 (mediana 792) | LCP 1008, 996, 1000 (mediana 1000) ms
+
+== Diferencias anotadas
+- /demo-barberia: Lighthouse (simulado) LCP = FCP = 605 ms; observado por Lighthouse 65-85 ms; PerformanceObserver sin limitar 60 ms
+  (coincide con lo observado, diferencia < 25 ms). Con throttling real por CDP: 820 ms, o sea +215 ms sobre la simulación de Lighthouse.
+- /demo-barberia/reservar: Lighthouse (simulado) LCP 2632 ms, FCP 605 ms; observado por Lighthouse LCP 277-324 ms;
+  PerformanceObserver sin limitar LCP 248 ms (diferencia ~30-75 ms con lo observado). Con throttling real por CDP: LCP 1000 ms,
+  es decir 1,6 s MENOS que la simulación. Lantern estima peor el LCP que depende de JS: en /reservar el primer paso se pinta en el
+  cliente (el servidor manda el esqueleto de carga porque el paso sale de useSearchParams dentro de <Suspense>), y la simulación
+  encadena la descarga y ejecución del JS con la latencia simulada. El número de Lighthouse para /reservar es conservador.
+- En ambas páginas FCP/LCP de Lighthouse y del PerformanceObserver miden el mismo evento (el elemento LCP de /demo-barberia es
+  la primera pintura: mismo valor que FCP en las dos herramientas).
+
+== Qué NO cubre
+- Red real (Lighthouse simula la red y la CPU sobre localhost; el throttling por CDP también es emulado).
+- Vercel, CDN, TLS, compresión y caché del proveedor: se mide next start local sin CDN ni HTTP/2 de borde.
+- Dispositivo físico: no hay medición en un celular real; Moto G Power/G4 son emulaciones.
+- Datos de campo (CrUX/RUM) e INP: no hay usuarios; TBT es solo un indicador de laboratorio.
+- Navegador: chrome-headless-shell, no Chrome completo.
+- Solo la carga inicial de las dos URL; no mide los pasos siguientes del flujo (disponibilidad, envío) ni la página con caché de
+  datos fría vs. caliente (las corridas reutilizan la caché de 60 s de getPublicBusiness después de la primera).
+- Lighthouse no evalúa contenido con content-visibility no pintado (estas páginas no lo usan).

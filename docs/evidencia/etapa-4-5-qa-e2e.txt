@@ -1,0 +1,210 @@
+# QA etapa 4-5: Playwright (npm run test:e2e), proyectos escritorio, movil-pixel, movil-iphone
+{"startTime":"2026-12-26T05:18:52.111Z","duration":77318.22,"expected":84,"skipped":88,"unexpected":2,"flaky":0}
+expected   [escritorio] auth.spec.ts :: registro sin sesion hasta verificar el email; enlace de la bandeja; login; cookie HttpOnly
+skipped    [movil-pixel] auth.spec.ts :: registro sin sesion hasta verificar el email; enlace de la bandeja; login; cookie HttpOnly
+skipped    [movil-iphone] auth.spec.ts :: registro sin sesion hasta verificar el email; enlace de la bandeja; login; cookie HttpOnly
+expected   [escritorio] auth.spec.ts :: el enlace de verificacion es de un solo uso y uno alterado no verifica
+skipped    [movil-pixel] auth.spec.ts :: el enlace de verificacion es de un solo uso y uno alterado no verifica
+skipped    [movil-iphone] auth.spec.ts :: el enlace de verificacion es de un solo uso y uno alterado no verifica
+expected   [escritorio] auth.spec.ts :: registro con un email ya usado: misma respuesta, sin cuenta nueva y aviso al duenio real
+skipped    [movil-pixel] auth.spec.ts :: registro con un email ya usado: misma respuesta, sin cuenta nueva y aviso al duenio real
+skipped    [movil-iphone] auth.spec.ts :: registro con un email ya usado: misma respuesta, sin cuenta nueva y aviso al duenio real
+expected   [escritorio] auth.spec.ts :: validaciones: contrasena corta, email invalido, nombre vacio o de 81 caracteres, credenciales malas
+skipped    [movil-pixel] auth.spec.ts :: validaciones: contrasena corta, email invalido, nombre vacio o de 81 caracteres, credenciales malas
+skipped    [movil-iphone] auth.spec.ts :: validaciones: contrasena corta, email invalido, nombre vacio o de 81 caracteres, credenciales malas
+expected   [escritorio] auth.spec.ts :: isSuperAdmin no se puede fijar desde el registro
+skipped    [movil-pixel] auth.spec.ts :: isSuperAdmin no se puede fijar desde el registro
+skipped    [movil-iphone] auth.spec.ts :: isSuperAdmin no se puede fijar desde el registro
+expected   [escritorio] auth.spec.ts :: RNF-SEG-12: contrasena filtrada rechazada; servicio caido deja pasar y deja aviso; solo sale el prefijo de 5 caracteres
+skipped    [movil-pixel] auth.spec.ts :: RNF-SEG-12: contrasena filtrada rechazada; servicio caido deja pasar y deja aviso; solo sale el prefijo de 5 caracteres
+skipped    [movil-iphone] auth.spec.ts :: RNF-SEG-12: contrasena filtrada rechazada; servicio caido deja pasar y deja aviso; solo sale el prefijo de 5 caracteres
+expected   [escritorio] auth.spec.ts :: recuperacion de contrasena: enlace de un solo uso, cierra las sesiones y exige redirectTo
+           OBS: request-password-reset sin redirectTo responde 200
+skipped    [movil-pixel] auth.spec.ts :: recuperacion de contrasena: enlace de un solo uso, cierra las sesiones y exige redirectTo
+skipped    [movil-iphone] auth.spec.ts :: recuperacion de contrasena: enlace de un solo uso, cierra las sesiones y exige redirectTo
+expected   [escritorio] auth.spec.ts :: pedir el reseteo de un email inexistente responde igual que de uno real
+skipped    [movil-pixel] auth.spec.ts :: pedir el reseteo de un email inexistente responde igual que de uno real
+skipped    [movil-iphone] auth.spec.ts :: pedir el reseteo de un email inexistente responde igual que de uno real
+expected   [escritorio] auth.spec.ts :: limite de registro 3/min por IP; X-Forwarded-For no lo saltea; cambiar la IP confiable si
+skipped    [movil-pixel] auth.spec.ts :: limite de registro 3/min por IP; X-Forwarded-For no lo saltea; cambiar la IP confiable si
+skipped    [movil-iphone] auth.spec.ts :: limite de registro 3/min por IP; X-Forwarded-For no lo saltea; cambiar la IP confiable si
+expected   [escritorio] auth.spec.ts :: limite de login 5/min por IP y bloqueo de cuenta tras 10 fallos (sin revelar si existe)
+skipped    [movil-pixel] auth.spec.ts :: limite de login 5/min por IP y bloqueo de cuenta tras 10 fallos (sin revelar si existe)
+skipped    [movil-iphone] auth.spec.ts :: limite de login 5/min por IP y bloqueo de cuenta tras 10 fallos (sin revelar si existe)
+expected   [escritorio] base.spec.ts :: responde 200, lang es-AR y titulo BENi
+expected   [movil-pixel] base.spec.ts :: responde 200, lang es-AR y titulo BENi
+expected   [movil-iphone] base.spec.ts :: responde 200, lang es-AR y titulo BENi
+expected   [escritorio] base.spec.ts :: la fuente Geist se carga desde el propio servidor (sin terceros)
+expected   [movil-pixel] base.spec.ts :: la fuente Geist se carga desde el propio servidor (sin terceros)
+expected   [movil-iphone] base.spec.ts :: la fuente Geist se carga desde el propio servidor (sin terceros)
+expected   [escritorio] base.spec.ts :: el fondo computado del body es el canvas #f5f5f5 y el texto es tinta #0a0a0a
+expected   [movil-pixel] base.spec.ts :: el fondo computado del body es el canvas #f5f5f5 y el texto es tinta #0a0a0a
+expected   [movil-iphone] base.spec.ts :: el fondo computado del body es el canvas #f5f5f5 y el texto es tinta #0a0a0a
+expected   [escritorio] base.spec.ts :: sin scroll horizontal a 375px y a 320px
+expected   [movil-pixel] base.spec.ts :: sin scroll horizontal a 375px y a 320px
+expected   [movil-iphone] base.spec.ts :: sin scroll horizontal a 375px y a 320px
+expected   [escritorio] base.spec.ts :: accesibilidad: axe WCAG 2.0/2.1 A y AA sin violaciones
+expected   [movil-pixel] base.spec.ts :: accesibilidad: axe WCAG 2.0/2.1 A y AA sin violaciones
+expected   [movil-iphone] base.spec.ts :: accesibilidad: axe WCAG 2.0/2.1 A y AA sin violaciones
+expected   [escritorio] base.spec.ts :: ruta inexistente responde 404 sin romper el layout
+expected   [movil-pixel] base.spec.ts :: ruta inexistente responde 404 sin romper el layout
+expected   [movil-iphone] base.spec.ts :: ruta inexistente responde 404 sin romper el layout
+expected   [escritorio] base.spec.ts :: el foco de teclado es visible (outline solido de 2px)
+expected   [movil-pixel] base.spec.ts :: el foco de teclado es visible (outline solido de 2px)
+expected   [movil-iphone] base.spec.ts :: el foco de teclado es visible (outline solido de 2px)
+expected   [escritorio] cabeceras.spec.ts :: todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Powered-By
+           OBS: recursos revisados: 16 (document, stylesheet, script, font)
+expected   [movil-pixel] cabeceras.spec.ts :: todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Powered-By
+           OBS: recursos revisados: 16 (document, stylesheet, script, font)
+expected   [movil-iphone] cabeceras.spec.ts :: todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Powered-By
+           OBS: recursos revisados: 16 (document, stylesheet, script, font)
+expected   [escritorio] cabeceras.spec.ts :: las respuestas de la API (JSON 401, error de auth, media 404) tambien las traen y no se cachean
+expected   [movil-pixel] cabeceras.spec.ts :: las respuestas de la API (JSON 401, error de auth, media 404) tambien las traen y no se cachean
+expected   [movil-iphone] cabeceras.spec.ts :: las respuestas de la API (JSON 401, error de auth, media 404) tambien las traen y no se cachean
+expected   [escritorio] cabeceras.spec.ts :: el navegador hace cumplir X-Frame-Options/frame-ancestors: la pagina no se puede incrustar
+expected   [movil-pixel] cabeceras.spec.ts :: el navegador hace cumplir X-Frame-Options/frame-ancestors: la pagina no se puede incrustar
+expected   [movil-iphone] cabeceras.spec.ts :: el navegador hace cumplir X-Frame-Options/frame-ancestors: la pagina no se puede incrustar
+expected   [escritorio] cabeceras.spec.ts :: CORS: una pagina de otro origen no puede leer la API con las cookies del usuario
+expected   [movil-pixel] cabeceras.spec.ts :: CORS: una pagina de otro origen no puede leer la API con las cookies del usuario
+expected   [movil-iphone] cabeceras.spec.ts :: CORS: una pagina de otro origen no puede leer la API con las cookies del usuario
+expected   [escritorio] cabeceras.spec.ts :: HSTS: se informa que trae el servidor en modo produccion local
+           OBS: Strict-Transport-Security en http://127.0.0.1: max-age=63072000; includeSubDomains
+expected   [movil-pixel] cabeceras.spec.ts :: HSTS: se informa que trae el servidor en modo produccion local
+           OBS: Strict-Transport-Security en http://127.0.0.1: max-age=63072000; includeSubDomains
+expected   [movil-iphone] cabeceras.spec.ts :: HSTS: se informa que trae el servidor en modo produccion local
+           OBS: Strict-Transport-Security en http://127.0.0.1: max-age=63072000; includeSubDomains
+unexpected [escritorio] defectos.spec.ts :: QA-E45-01: un caracter NUL en un texto debe dar 400 y no 500 (servicio, profesional, negocio, bloqueo, registro)
+           OBS: NUL -> {"POST service name":500,"POST service description":500,"POST professional displayName":500,"PATCH business name":500,"PATCH business description":500,"PATCH business address":500,"POST sign-up name":422,"POST time-off reason":500}
+           ERROR: Error: expect(received).toEqual(expected) // deep equality
+           
+           - Expected  - 7
+           + Received  + 7
+           
+             Object {
+           -   "PATCH business address": 400,
+           -   "PATCH business description": 400,
+           -   "PATCH business name": 400,
+           -   "POST professional displayName": 400,
+           -   "POST service description": 400,
+           -   "POST service name": 400,
+           -   "POST time-off reason": 400,
+           +   "PATCH business address": 500,
+skipped    [movil-pixel] defectos.spec.ts :: QA-E45-01: un caracter NUL en un texto debe dar 400 y no 500 (servicio, profesional, negocio, bloqueo, registro)
+skipped    [movil-iphone] defectos.spec.ts :: QA-E45-01: un caracter NUL en un texto debe dar 400 y no 500 (servicio, profesional, negocio, bloqueo, registro)
+unexpected [escritorio] defectos.spec.ts :: QA-E45-02: pedir el reseteo sin redirectTo debe rechazarse (contrato) o dar un enlace que funcione
+           OBS: request-password-reset sin redirectTo: 200; enlace /api/auth/reset-password/...?callbackURL= -> 302 http://127.0.0.1:3130/api/auth/error?error=INVALID_TOKEN
+           ERROR: Error: el enlace del email lleva a un error en vez de a la pantalla de reseteo
+           
+           expect(received).not.toContain(expected) // indexOf
+           
+           Expected substring: not "error=INVALID_TOKEN"
+           Received string:        "http://127.0.0.1:3130/api/auth/error?error=INVALID_TOKEN"
+skipped    [movil-pixel] defectos.spec.ts :: QA-E45-02: pedir el reseteo sin redirectTo debe rechazarse (contrato) o dar un enlace que funcione
+skipped    [movil-iphone] defectos.spec.ts :: QA-E45-02: pedir el reseteo sin redirectTo debe rechazarse (contrato) o dar un enlace que funcione
+expected   [escritorio] exploratorio.spec.ts :: RNF-SEG-06: el texto con HTML se guarda tal cual en JSON y se escapa en el email de invitacion
+skipped    [movil-pixel] exploratorio.spec.ts :: RNF-SEG-06: el texto con HTML se guarda tal cual en JSON y se escapa en el email de invitacion
+skipped    [movil-iphone] exploratorio.spec.ts :: RNF-SEG-06: el texto con HTML se guarda tal cual en JSON y se escapa en el email de invitacion
+expected   [escritorio] exploratorio.spec.ts :: entradas raras: JSON invalido, arreglo, null, tipo de contenido erroneo, cuerpo de mas de 64 KB, campos de tipo equivocado
+           OBS: estados: {"text/plain con JSON valido":201,"JSON roto":400,"arreglo":400,"null":400,"cadena":400,"vacio":400,"cuerpo de 70 KB":400,"__proto__ en el cuerpo":400}
+skipped    [movil-pixel] exploratorio.spec.ts :: entradas raras: JSON invalido, arreglo, null, tipo de contenido erroneo, cuerpo de mas de 64 KB, campos de tipo equivocado
+skipped    [movil-iphone] exploratorio.spec.ts :: entradas raras: JSON invalido, arreglo, null, tipo de contenido erroneo, cuerpo de mas de 64 KB, campos de tipo equivocado
+expected   [escritorio] exploratorio.spec.ts :: texto con emoji, acentos, caracteres de control y comillas SQL se guarda sin error
+skipped    [movil-pixel] exploratorio.spec.ts :: texto con emoji, acentos, caracteres de control y comillas SQL se guarda sin error
+skipped    [movil-iphone] exploratorio.spec.ts :: texto con emoji, acentos, caracteres de control y comillas SQL se guarda sin error
+expected   [escritorio] exploratorio.spec.ts :: doble clic: dos altas concurrentes del mismo servicio no rompen (ambas se guardan, sin 500) y dos PATCH concurrentes terminan consistentes
+skipped    [movil-pixel] exploratorio.spec.ts :: doble clic: dos altas concurrentes del mismo servicio no rompen (ambas se guardan, sin 500) y dos PATCH concurrentes terminan consistentes
+skipped    [movil-iphone] exploratorio.spec.ts :: doble clic: dos altas concurrentes del mismo servicio no rompen (ambas se guardan, sin 500) y dos PATCH concurrentes terminan consistentes
+expected   [escritorio] exploratorio.spec.ts :: HU-NEG-03: telefonos argentinos en varios formatos se normalizan a E.164 o se rechazan
+           OBS: telefonos: {"123":400,"11 5555-0000":"+5491155550000","+54 9 11 5555 0000":"+5491155550000","011 15 5555-0000":"+5491155550000","+5491155550000":"+5491155550000","5491155550000":"+5491155550000","(011) 15-5555-0000":"+5491155550000","abc":400,"+54 9 11 5555":400,"0221 15 555-1234":"+5492215551234","0351 4555-1234":400,"+1 415 555 2671":400,"4555-1234":400,"+54 11 4555-1234":"+5491145551234"}
+skipped    [movil-pixel] exploratorio.spec.ts :: HU-NEG-03: telefonos argentinos en varios formatos se normalizan a E.164 o se rechazan
+skipped    [movil-iphone] exploratorio.spec.ts :: HU-NEG-03: telefonos argentinos en varios formatos se normalizan a E.164 o se rechazan
+expected   [escritorio] flujo-dueno.spec.ts :: HU-NEG-01: registro, email en la bandeja, verificacion y login
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-NEG-01: registro, email en la bandeja, verificacion y login
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-NEG-01: registro, email en la bandeja, verificacion y login
+expected   [escritorio] flujo-dueno.spec.ts :: RNF-SEG-08: una mutacion sin Origin o con Origin ajeno da 403 y no crea nada
+skipped    [movil-pixel] flujo-dueno.spec.ts :: RNF-SEG-08: una mutacion sin Origin o con Origin ajeno da 403 y no crea nada
+skipped    [movil-iphone] flujo-dueno.spec.ts :: RNF-SEG-08: una mutacion sin Origin o con Origin ajeno da 403 y no crea nada
+expected   [escritorio] flujo-dueno.spec.ts :: HU-NEG-02: slug-check (libre, tomado, reservado, invalido) con la misma forma de respuesta
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-NEG-02: slug-check (libre, tomado, reservado, invalido) con la misma forma de respuesta
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-NEG-02: slug-check (libre, tomado, reservado, invalido) con la misma forma de respuesta
+expected   [escritorio] flujo-dueno.spec.ts :: HU-NEG-02/03: alta con validaciones, telefono normalizado, slug normalizado y 409 si esta tomado
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-NEG-02/03: alta con validaciones, telefono normalizado, slug normalizado y 409 si esta tomado
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-NEG-02/03: alta con validaciones, telefono normalizado, slug normalizado y 409 si esta tomado
+expected   [escritorio] flujo-dueno.spec.ts :: HU-NEG-03: PATCH de datos y configuracion con rangos; el slug no se cambia; no se borran los dos telefonos
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-NEG-03: PATCH de datos y configuracion con rangos; el slug no se cambia; no se borran los dos telefonos
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-NEG-03: PATCH de datos y configuracion con rangos; el slug no se cambia; no se borran los dos telefonos
+expected   [escritorio] flujo-dueno.spec.ts :: HU-COL-01/02 (D-29, D-30): los 5 colores de QA + #777777 se calculan en el servidor y cumplen los umbrales
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-COL-01/02 (D-29, D-30): los 5 colores de QA + #777777 se calculan en el servidor y cumplen los umbrales
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-COL-01/02 (D-29, D-30): los 5 colores de QA + #777777 se calculan en el servidor y cumplen los umbrales
+expected   [escritorio] flujo-dueno.spec.ts :: HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados
+expected   [escritorio] flujo-dueno.spec.ts :: HU-NEG-04 / RNF-SEG-07: logo y portada reales se reprocesan a WebP sin EXIF; los falsos dan 415; los de mas de 2 MB dan 413
+           OBS: JPEG con firma valida y cuerpo corrupto -> 415
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-NEG-04 / RNF-SEG-07: logo y portada reales se reprocesan a WebP sin EXIF; los falsos dan 415; los de mas de 2 MB dan 413
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-NEG-04 / RNF-SEG-07: logo y portada reales se reprocesan a WebP sin EXIF; los falsos dan 415; los de mas de 2 MB dan 413
+expected   [escritorio] flujo-dueno.spec.ts :: RNF-SEG-07: /media solo sirve .webp propios y rechaza recorridos de directorio
+skipped    [movil-pixel] flujo-dueno.spec.ts :: RNF-SEG-07: /media solo sirve .webp propios y rechaza recorridos de directorio
+skipped    [movil-iphone] flujo-dueno.spec.ts :: RNF-SEG-07: /media solo sirve .webp propios y rechaza recorridos de directorio
+expected   [escritorio] flujo-dueno.spec.ts :: HU-PRO-01: alta de profesional, validaciones, orden, inactivo y foto
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-PRO-01: alta de profesional, validaciones, orden, inactivo y foto
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-PRO-01: alta de profesional, validaciones, orden, inactivo y foto
+expected   [escritorio] flujo-dueno.spec.ts :: HU-SRV-01/02/03: servicios (validaciones, precio 0, profesionales, orden, desactivar y borrar con historial)
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-SRV-01/02/03: servicios (validaciones, precio 0, profesionales, orden, desactivar y borrar con historial)
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-SRV-01/02/03: servicios (validaciones, precio 0, profesionales, orden, desactivar y borrar con historial)
+expected   [escritorio] flujo-dueno.spec.ts :: HU-PRO-02: horario semanal con varios tramos, rechazos y reemplazo atomico
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-PRO-02: horario semanal con varios tramos, rechazos y reemplazo atomico
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-PRO-02: horario semanal con varios tramos, rechazos y reemplazo atomico
+expected   [escritorio] flujo-dueno.spec.ts :: HU-PRO-03/04/05: bloqueos (dia completo en zona argentina, rango, vacaciones, feriado) y baja
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-PRO-03/04/05: bloqueos (dia completo en zona argentina, rango, vacaciones, feriado) y baja
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-PRO-03/04/05: bloqueos (dia completo en zona argentina, rango, vacaciones, feriado) y baja
+expected   [escritorio] flujo-dueno.spec.ts :: HU-PRO-03 / matriz 2.1: invitacion por email, aceptacion por otro usuario y reglas de la invitacion
+           OBS: activeBusinessId del invitado tras aceptar: 01747fcf-8f27-48e0-ae77-a3263f3a4eee
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-PRO-03 / matriz 2.1: invitacion por email, aceptacion por otro usuario y reglas de la invitacion
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-PRO-03 / matriz 2.1: invitacion por email, aceptacion por otro usuario y reglas de la invitacion
+expected   [escritorio] flujo-dueno.spec.ts :: invitaciones: una invitacion vencida da 410 TOKEN_EXPIRED y no crea la membresia
+skipped    [movil-pixel] flujo-dueno.spec.ts :: invitaciones: una invitacion vencida da 410 TOKEN_EXPIRED y no crea la membresia
+skipped    [movil-iphone] flujo-dueno.spec.ts :: invitaciones: una invitacion vencida da 410 TOKEN_EXPIRED y no crea la membresia
+expected   [escritorio] flujo-dueno.spec.ts :: HU-PRF-02 / HU-PRO-03: el profesional invitado solo ve y bloquea lo propio y no entra a rutas de duenio
+skipped    [movil-pixel] flujo-dueno.spec.ts :: HU-PRF-02 / HU-PRO-03: el profesional invitado solo ve y bloquea lo propio y no entra a rutas de duenio
+skipped    [movil-iphone] flujo-dueno.spec.ts :: HU-PRF-02 / HU-PRO-03: el profesional invitado solo ve y bloquea lo propio y no entra a rutas de duenio
+expected   [escritorio] marca.spec.ts :: inyectar --color-brand en un contenedor cambia el color de un elemento con fondo de marca
+expected   [movil-pixel] marca.spec.ts :: inyectar --color-brand en un contenedor cambia el color de un elemento con fondo de marca
+expected   [movil-iphone] marca.spec.ts :: inyectar --color-brand en un contenedor cambia el color de un elemento con fondo de marca
+expected   [escritorio] marca.spec.ts :: los tres tokens de marca existen en :root con sus valores por defecto
+expected   [movil-pixel] marca.spec.ts :: los tres tokens de marca existen en :root con sus valores por defecto
+expected   [movil-iphone] marca.spec.ts :: los tres tokens de marca existen en :root con sus valores por defecto
+expected   [escritorio] multi-negocio.spec.ts :: dos negocios con datos parecidos (mismo nombre de servicio y de profesional) y un tercero de otro duenio
+skipped    [movil-pixel] multi-negocio.spec.ts :: dos negocios con datos parecidos (mismo nombre de servicio y de profesional) y un tercero de otro duenio
+skipped    [movil-iphone] multi-negocio.spec.ts :: dos negocios con datos parecidos (mismo nombre de servicio y de profesional) y un tercero de otro duenio
+expected   [escritorio] multi-negocio.spec.ts :: cambiar el negocio activo: cada contexto ve solo lo suyo y el cambio es explicito
+skipped    [movil-pixel] multi-negocio.spec.ts :: cambiar el negocio activo: cada contexto ve solo lo suyo y el cambio es explicito
+skipped    [movil-iphone] multi-negocio.spec.ts :: cambiar el negocio activo: cada contexto ve solo lo suyo y el cambio es explicito
+expected   [escritorio] multi-negocio.spec.ts :: una sesion nueva no tiene negocio activo: 409 hasta elegir
+skipped    [movil-pixel] multi-negocio.spec.ts :: una sesion nueva no tiene negocio activo: 409 hasta elegir
+skipped    [movil-iphone] multi-negocio.spec.ts :: una sesion nueva no tiene negocio activo: 409 hasta elegir
+expected   [escritorio] multi-negocio.spec.ts :: IDs cruzados: con A activo, cada ruta con ids de otro negocio responde 404 igual que un id inexistente y no cambia nada
+skipped    [movil-pixel] multi-negocio.spec.ts :: IDs cruzados: con A activo, cada ruta con ids de otro negocio responde 404 igual que un id inexistente y no cambia nada
+skipped    [movil-iphone] multi-negocio.spec.ts :: IDs cruzados: con A activo, cada ruta con ids de otro negocio responde 404 igual que un id inexistente y no cambia nada
+expected   [escritorio] multi-negocio.spec.ts :: HU-NEG-02: dos altas simultaneas con el mismo slug, solo una tiene exito
+skipped    [movil-pixel] multi-negocio.spec.ts :: HU-NEG-02: dos altas simultaneas con el mismo slug, solo una tiene exito
+skipped    [movil-iphone] multi-negocio.spec.ts :: HU-NEG-02: dos altas simultaneas con el mismo slug, solo una tiene exito
+expected   [escritorio] multi-negocio.spec.ts :: D-35: tercer negocio permitido y el cuarto en 24 horas da 429 con Retry-After
+skipped    [movil-pixel] multi-negocio.spec.ts :: D-35: tercer negocio permitido y el cuarto en 24 horas da 429 con Retry-After
+skipped    [movil-iphone] multi-negocio.spec.ts :: D-35: tercer negocio permitido y el cuarto en 24 horas da 429 con Retry-After
+expected   [escritorio] retencion.spec.ts :: sin Bearer correcto da 401 y no ejecuta nada; GET no esta permitido
+skipped    [movil-pixel] retencion.spec.ts :: sin Bearer correcto da 401 y no ejecuta nada; GET no esta permitido
+skipped    [movil-iphone] retencion.spec.ts :: sin Bearer correcto da 401 y no ejecuta nada; GET no esta permitido
+expected   [escritorio] retencion.spec.ts :: con el Bearer correcto: borra sesiones vencidas y anula IP y user-agent de las de mas de 30 dias; las recientes se conservan
+skipped    [movil-pixel] retencion.spec.ts :: con el Bearer correcto: borra sesiones vencidas y anula IP y user-agent de las de mas de 30 dias; las recientes se conservan
+skipped    [movil-iphone] retencion.spec.ts :: con el Bearer correcto: borra sesiones vencidas y anula IP y user-agent de las de mas de 30 dias; las recientes se conservan
+expected   [escritorio] solo-lectura.spec.ts :: suspendida: toda mutacion del panel da 403 READ_ONLY (tambien con cuerpo invalido) y no cambia nada
+skipped    [movil-pixel] solo-lectura.spec.ts :: suspendida: toda mutacion del panel da 403 READ_ONLY (tambien con cuerpo invalido) y no cambia nada
+skipped    [movil-iphone] solo-lectura.spec.ts :: suspendida: toda mutacion del panel da 403 READ_ONLY (tambien con cuerpo invalido) y no cambia nada
+expected   [escritorio] solo-lectura.spec.ts :: suspendida: las lecturas y la vista previa de color siguen; alta de otro negocio y cambio de activo no se ven afectados
+skipped    [movil-pixel] solo-lectura.spec.ts :: suspendida: las lecturas y la vista previa de color siguen; alta de otro negocio y cambio de activo no se ven afectados
+skipped    [movil-iphone] solo-lectura.spec.ts :: suspendida: las lecturas y la vista previa de color siguen; alta de otro negocio y cambio de activo no se ven afectados
+expected   [escritorio] solo-lectura.spec.ts :: reactivar libera las mutaciones; la prueba vencida o con fecha pasada NO bloquea; cancelada se observa
+           OBS: mutar con suscripcion "cancelada" -> 200
+skipped    [movil-pixel] solo-lectura.spec.ts :: reactivar libera las mutaciones; la prueba vencida o con fecha pasada NO bloquea; cancelada se observa
+skipped    [movil-iphone] solo-lectura.spec.ts :: reactivar libera las mutaciones; la prueba vencida o con fecha pasada NO bloquea; cancelada se observa

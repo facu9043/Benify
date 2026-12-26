@@ -1,0 +1,36 @@
+# QA etapa 4-5: instalacion limpia (worktree BENi-wt-backend, base beni_qa en 5433)
+2026-12-26T01:57:18-03:00
+0315cac
+v24.22.3
+## db:migrate
+> tsx scripts/migrate.ts
+
+Migraciones aplicadas
+## migraciones aplicadas
+6
+## seed 1
+> tsx scripts/seed.ts
+
+plan BENi creado
+demo-barberia: creado
+demo-unas: creado
+SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no definidos: no se crea super-admin
+## seed 2
+> beni@0.1.0 db:seed
+> tsx scripts/seed.ts
+
+demo-barberia: ya existe, se omite
+demo-unas: ya existe, se omite
+SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no definidos: no se crea super-admin
+## conteos
+plan|1|30|t
+negocios|2
+subs|2|prueba
+prof|3
+svc|5
+ws|36
+usuarios|0
+tablas nuevas|app_rate_limit,invitation,login_attempt,rate_limit
+## privilegios beni_app sobre admin_audit_log
+INSERT
+SELECT

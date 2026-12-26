@@ -1,0 +1,123 @@
+# Evidencia Frontend etapas 4-5 (rama etapa-4-6/frontend)
+Fecha: 2026-12-26T06:36Z · base: 3a11404 · HEAD antes del commit de evidencia: c5bee5e
+Entorno: Windows 11, Node v24.22.3, Postgres 16 en contenedor beni-fe-db-1 (127.0.0.1:5435, override de compose fuera del repo; docker-compose.yml fija 5433).
+Que cubre: tipos, lint, unitarias (vitest unit), build de produccion, E2E de Frontend y E2E de QA en Chromium headless contra el build de produccion.
+Que NO cubre: Safari/Firefox reales, lectores de pantalla reales, Lighthouse/Core Web Vitals (no medidos en esta entrega), red lenta, HIBP real (los E2E usan el stub de QA).
+
+== npm run typecheck
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+Generating route types...
+✓ Types generated successfully
+typecheck exit 0
+
+== npm run lint
+> beni@0.1.0 lint
+> eslint
+lint exit 0
+
+== npm test
+ Test Files  10 passed (10)
+      Tests  146 passed (146)
+test exit 0
+
+== npm run build (rutas de interfaz)
+├ ○ /_not-found
+├ ○ /ingresar
+├ ○ /ingresar/restablecer
+├   /invitacion/[token]
+│ └ ◐ /invitacion/[token]
+├ ƒ /media/[...key]
+├ ○ /panel
+├ ○ /panel/agenda
+├ ○ /panel/alta
+├ ○ /panel/bloqueos
+├ ○ /panel/clientes
+├ ○ /panel/configuracion
+├ ○ /panel/elegir
+├ ○ /panel/equipo
+├   /panel/equipo/[id]
+│ └ ◐ /panel/equipo/[id]
+├ ○ /panel/horarios
+├ ○ /panel/mas
+├ ○ /panel/pagina
+├ ○ /panel/servicios
+├   /panel/servicios/[id]
+│ └ ◐ /panel/servicios/[id]
+├ ○ /panel/servicios/nuevo
+├ ○ /registro
+└ ○ /registro/revisa-tu-email
+build exit 0
+
+== E2E Frontend: CAPTURAS=1 playwright test -c playwright.frontend.config.ts (build de produccion en 127.0.0.1:3111)
+Proyectos: escritorio-1280 (1280x800) y movil-375 (375x812, iPhone 13 en Chromium). cuenta.spec.ts corre solo en escritorio (skip declarado).
+axe: tags wcag2a/2aa/21a/21aa/22aa, falla con impacto serious o critical. Celular: objetivos >=44px y campos .control en 16px. Ambos: sin scroll horizontal y navegacion segun ancho.
+  ok  1 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (2.6s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email (1.7s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (3.1s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.8s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (29.4s)
+  -   6 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -   7 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email
+  -   8 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  ok  9 [movil-375] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.8s)
+  ok 10 [movil-375] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (36.9s)
+  3 skipped
+  7 passed (1.6m)
+
+== E2E de QA: E2E_DATABASE_URL=...localhost:5435/beni playwright test -c playwright.config.ts <specs de QA, sin tests/e2e/frontend> (puerto 3130 libre, build de produccion)
+  108 skipped
+  96 passed (1.5m)
+Los 108 skipped son de los proyectos movil-pixel y movil-iphone (54 c/u), salteados por diseño de QA.
+
+== Capturas (docs/design/capturas-app/, PNG con paleta via sharp)
+28861 cuenta-alta-1280.png
+102946 cuenta-alta-375.png
+9640 cuenta-elegir-1280.png
+33319 cuenta-elegir-375.png
+7550 cuenta-ingresar-1280.png
+24038 cuenta-ingresar-375.png
+11388 cuenta-ingresar-error-1280.png
+36310 cuenta-ingresar-error-375.png
+9120 cuenta-ingresar-verificado-1280.png
+28748 cuenta-ingresar-verificado-375.png
+10527 cuenta-invitacion-1280.png
+35062 cuenta-invitacion-375.png
+10553 cuenta-registro-1280.png
+36290 cuenta-registro-375.png
+6995 cuenta-restablecer-1280.png
+21145 cuenta-restablecer-375.png
+10952 cuenta-revisa-tu-email-1280.png
+33952 cuenta-revisa-tu-email-375.png
+25792 panel-agenda-1280.png
+59211 panel-agenda-375.png
+36106 panel-bloqueos-1280.png
+103970 panel-bloqueos-375.png
+69245 panel-configuracion-1280.png
+223912 panel-configuracion-375.png
+25274 panel-equipo-1280.png
+57478 panel-equipo-375.png
+34963 panel-horarios-1280.png
+119864 panel-horarios-375.png
+42195 panel-horarios-error-1280.png
+137471 panel-horarios-error-375.png
+49867 panel-mas-375.png
+47131 panel-pagina-1280.png
+133532 panel-pagina-375.png
+54338 panel-pagina-ajustado-1280.png
+178287 panel-pagina-ajustado-375.png
+33926 panel-profesional-1280.png
+88702 panel-profesional-375.png
+30306 panel-servicio-editar-1280.png
+77569 panel-servicio-editar-375.png
+24297 panel-servicio-nuevo-1280.png
+56090 panel-servicio-nuevo-375.png
+30027 panel-servicios-1280.png
+66142 panel-servicios-375.png
+33110 panel-solo-lectura-1280.png
+81255 panel-solo-lectura-375.png
+27728 pro-bloqueos-1280.png
+79183 pro-bloqueos-375.png
+20430 pro-horario-1280.png
+58188 pro-horario-375.png
+total: 2.6M
