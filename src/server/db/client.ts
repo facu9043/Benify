@@ -11,7 +11,8 @@ function connectionString(): string {
 }
 
 const sql = globalForDb.beniSql ?? postgres(connectionString(), { max: 10 });
-if (process.env.NODE_ENV !== "production") globalForDb.beniSql = sql;
+// También en producción: el Proxy se empaqueta aparte y no debe abrir un segundo pool en el mismo proceso.
+globalForDb.beniSql = sql;
 
 export const db = drizzle(sql, { schema });
 export { sql };

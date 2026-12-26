@@ -17,6 +17,16 @@ import {
 export type Executor = Pick<typeof db, "select">;
 export type BusinessRow = typeof business.$inferSelect;
 
+/** Solo existencia, sin traer datos del negocio. Usa el índice único sobre `lower(slug)`. */
+export async function slugIsInUse(slug: string): Promise<boolean> {
+  const rows = await db
+    .select({ one: sql<number>`1` })
+    .from(business)
+    .where(sql`lower(${business.slug}) = ${slug}`)
+    .limit(1);
+  return rows.length > 0;
+}
+
 export async function findBusinessBySlug(slug: string) {
   const normalized = slug.toLowerCase();
   // Lo que no puede ser un slug no llega a la base (un NUL en la consulta daría 500).
