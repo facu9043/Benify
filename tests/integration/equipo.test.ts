@@ -339,3 +339,43 @@ describe("invitaciones y rol profesional", () => {
     expect(visible).not.toContain(inactive);
   });
 });
+
+describe("leer un servicio o un profesional", () => {
+  it("el dueño lee cualquiera, igual que en la lista", async () => {
+    for (const [list, one] of [
+      [services.GET, service.GET],
+      [professionals.GET, professional.GET],
+    ] as const) {
+      const items = (await as().get(list)).json as { id: string }[];
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        const response = await as().get(one, { id: item.id });
+        expect([response.status, response.json]).toEqual([200, item]);
+      }
+    }
+  });
+
+  it("el profesional solo lee su ficha y los servicios activos que hace", async () => {
+    const own = await newPro("Lectora");
+    const owner = await createPopulated(sql);
+    const spare = await call(professionals.POST, { method: "POST", cookie: owner.cookie, body: { displayName: "Lee" } });
+    const staff = await createStaff(sql, owner, spare.json.id);
+    const make = async (extra: object) =>
+      (await as(owner.cookie).send(services.POST, "POST", { name: "Leer", durationMin: 30, priceCents: 1, ...extra }))
+        .json.id as string;
+    const mine = await make({ professionalIds: [spare.json.id] });
+    const inactive = await make({ professionalIds: [spare.json.id], active: false });
+    const notMine = await make({ professionalIds: [owner.professionalId] });
+
+    const read = async (handler: Parameters<typeof call>[0], id: string) =>
+      (await as(staff.cookie).get(handler, { id })).status;
+    expect([
+      await read(professional.GET, spare.json.id),
+      await read(professional.GET, owner.professionalId),
+      await read(professional.GET, own),
+    ]).toEqual([200, 403, 404]);
+    expect([await read(service.GET, mine), await read(service.GET, notMine), await read(service.GET, inactive)]).toEqual([
+      200, 403, 404,
+    ]);
+  });
+});
