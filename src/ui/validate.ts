@@ -37,5 +37,5 @@ export function serverFields(error: unknown, friendly: Fields = {}): Fields {
 
 /** Mensajes ya escritos para personas en src/domain y src/contracts (no se reemplazan). */
 function isContractMessage(message: string): boolean {
-  return /^(Escribí|WhatsApp|Cargá|El inicio|Este tramo|Usá|La duración|Un feriado|El fin|El texto)/.test(message);
+  return /^(Escribí|WhatsApp|Cargá|El inicio|Este tramo|Usá|La duración|Un feriado|El fin|El texto|Por ahora solo aceptamos)/.test(message);
 }

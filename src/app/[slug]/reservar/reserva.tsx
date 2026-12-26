@@ -13,7 +13,6 @@ import {
   Info,
   MapPin,
   RotateCw,
-  Scissors,
   Timer,
   User,
   Users,
@@ -22,12 +21,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AvailabilityDto, PublicAppointmentDto, PublicBusinessDto, SlotTakenBody } from "@/contracts/public";
-import { normalizeArPhone, PHONE_MESSAGE } from "@/domain/phone";
+import { phoneErrorMessage } from "@/domain/phone";
 import { toZonedIso, zonedTime } from "@/domain/time";
 import { api, ApiError, waitText } from "@/ui/api";
 import { Aviso, BotonEnvio, Campo, Icono } from "@/ui/components";
 import { formatDuration, formatPrice, TIME_ZONE } from "@/ui/format";
 import { BotonesContacto, LogoNegocio, Talon, TalonCerrado } from "@/ui/publica-componentes";
+import { CATEGORY_ICONS } from "@/ui/rubro";
 import {
   CAMPOS_SERVIDOR,
   conPasoProfesional,
@@ -96,8 +96,8 @@ function validar(datos: Datos): Errores {
   const nombre = datos.nombre.trim();
   if (nombre.length < 2) errores.nombre = "Escribí tu nombre (al menos 2 letras).";
   else if (nombre.length > 80) errores.nombre = "El nombre puede tener hasta 80 caracteres.";
-  if (!datos.telefono.trim()) errores.telefono = "Escribí tu teléfono para que podamos avisarte del turno.";
-  else if (!normalizeArPhone(datos.telefono)) errores.telefono = PHONE_MESSAGE;
+  const telefono = datos.telefono.trim() ? phoneErrorMessage(datos.telefono) : "Escribí tu teléfono para que podamos avisarte del turno.";
+  if (telefono) errores.telefono = telefono;
   if (datos.email.trim() && !EMAIL.test(datos.email.trim())) errores.email = "Revisá el email: parece incompleto.";
   if (datos.comentario.length > 300) errores.comentario = "El comentario puede tener hasta 300 caracteres.";
   if (!datos.privacidad) errores.privacidad = "Para reservar tenés que aceptar el uso de tus datos.";
@@ -1476,7 +1476,7 @@ function Confirmacion({
         abajo={
           <ul>
             <li className="dato">
-              <Icono icon={Scissors} />
+              <Icono icon={CATEGORY_ICONS[negocio.category]} />
               <div>
                 <p className="dato__et">Servicio</p>
                 <p className="dato__val">
