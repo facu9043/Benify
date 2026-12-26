@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { findIntervalProblem } from "../domain/schedule";
-import { hhmmSchema, sortOrderSchema } from "./common";
+import { hhmmSchema, sortOrderSchema, uuidSchema } from "./common";
 
 const fields = {
   displayName: z.string().trim().min(1).max(60),
@@ -34,6 +34,13 @@ export const weeklyScheduleSchema = z
           : "Este tramo se superpone con otro del mismo día",
     });
   });
+
+export const professionalServicesSchema = z.strictObject({
+  serviceIds: z
+    .array(uuidSchema)
+    .max(500)
+    .transform((ids) => [...new Set(ids)]),
+});
 
 export const inviteSchema = z.strictObject({
   email: z

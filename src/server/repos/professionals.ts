@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { CreateProfessionalInput, ProfessionalDto, UpdateProfessionalInput } from "@/contracts/professionals";
 import { db } from "../db/client";
-import { membership, professional, serviceProfessional } from "../db/schema";
+import { membership, professional, service, serviceProfessional } from "../db/schema";
 import { notFound } from "../http/errors";
 
 type Executor = Pick<typeof db, "select">;
@@ -66,6 +66,34 @@ export async function updateProfessional(businessId: string, id: string, patch: 
     .where(scoped(businessId, id))
     .returning({ id: professional.id });
   if (rows.length === 0) throw notFound();
+  return getProfessional(businessId, id);
+}
+
+/** Inverso de services/{id}/professionals: reemplaza los servicios que hace un profesional. */
+export async function replaceProfessionalServices(businessId: string, id: string, serviceIds: string[]) {
+  await db.transaction(async (tx) => {
+    // Orden de candados: primero servicios (como services/{id}/professionals) y después el profesional,
+    // con "no key update" para no chocar con la clave foránea de esa otra ruta.
+    const found =
+      serviceIds.length === 0
+        ? []
+        : await tx
+            .select({ id: service.id })
+            .from(service)
+            .where(and(eq(service.businessId, businessId), inArray(service.id, serviceIds)))
+            .orderBy(asc(service.id))
+            .for("update");
+    const [pro] = await tx.select({ id: professional.id }).from(professional).where(scoped(businessId, id)).for("no key update");
+    if (!pro || found.length !== serviceIds.length) throw notFound();
+    await tx
+      .delete(serviceProfessional)
+      .where(and(eq(serviceProfessional.businessId, businessId), eq(serviceProfessional.professionalId, id)));
+    if (serviceIds.length > 0) {
+      await tx
+        .insert(serviceProfessional)
+        .values(serviceIds.map((serviceId) => ({ businessId, serviceId, professionalId: id })));
+    }
+  });
   return getProfessional(businessId, id);
 }
 
