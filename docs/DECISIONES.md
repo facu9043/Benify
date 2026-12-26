@@ -44,3 +44,20 @@ Estado "Propuesta" = se aplica cuando el Director apruebe la etapa 1.
 | D-23 | 2026-12-21 | `typecheck` = `next typegen && tsc --noEmit`; `@types/node` ^24. | Next 16 genera tipos globales; Vitest 5 y Better Auth piden Node ≥ 22. | — | Vigente |
 | D-24 | 2026-12-21 | Tokens en `@theme static` (sin `inline`), escalas por defecto de Tailwind vaciadas (colores, tamaños de texto, radios); espaciado con la base de 4px de Tailwind; `--spacing-section: clamp(3rem, 2rem + 4vw, 5rem)`. | Con `inline` las variables de marca no se pueden cambiar por negocio (probado). Vaciar escalas obliga a usar los tokens de DESIGN.md. | `@theme inline`; declarar `--spacing-4/8/...` (rompía la escala). | Vigente |
 | D-25 | 2026-12-21 | Geist servido localmente con el paquete `geist` (no Google Fonts). | El build no depende de la red; licencia OFL-1.1 en `docs/ASSETS.md`. | `next/font/google`. | Vigente |
+
+## Decisiones del Director (2026-12-26)
+
+1. Acepta las reservas de Seguridad SEG-E2-01..04 con las fechas de corrección de `docs/PLAN.md`. Merge de `etapa-2/base` a `main` autorizado (merge `ae9b4a7`).
+2. El gris del texto secundario se oscurece hasta cumplir AA (4,5:1) también sobre canvas `#f5f5f5`.
+3. Los campos de la página pública de reservas van en 16px.
+4. Se aprueba el plugin haveIBeenPwned de Better Auth (consulta un servicio externo por k-anonimato).
+5. La IP y el user-agent de las sesiones se conservan 30 días como máximo.
+6. Pagos postergados sin fecha: precio, cómo paga el negocio, pagos manuales, promociones, "Mi suscripción" y seña del cliente final. Preguntas A, B, D, E, F y G diferidas con ese bloque; H, I y J según la propuesta del PO; C (dominio) sigue pendiente.
+
+Interpretación del Líder (no del Director; informada al Director): sin forma de pagar, el vencimiento de la prueba no bloquea a ningún negocio. Se difieren también los avisos de suscripción y el modo solo lectura (HU-SUS-02..05). Se conservan `trial_ends_at` y, para la etapa 9, el super-admin sin pagos (listado, detalle, días de prueba, extensión gratuita, auditoría). Las tablas `subscription_payment` y `promotion` se conservan en el esquema, sin endpoints.
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-26 | 2026-12-26 | Si haveIBeenPwned no responde (timeout o error), el registro y el cambio de contraseña SIGUEN si cumplen el largo mínimo (fail-open); se registra un aviso en el log del servidor sin la contraseña ni su hash. | Un servicio externo caído no debe impedir que un negocio se registre; la verificación es una capa extra sobre el largo mínimo y el límite de intentos. | Fail-closed (bloquea registros cuando el servicio falla). | Vigente |
+| D-27 | 2026-12-26 | Emails y almacenamiento de imágenes con adaptadores intercambiables: en local, el email se guarda en una bandeja de salida (`.data/outbox/`, ignorada por git) y las imágenes en `.data/uploads/` servidas por una ruta de la app; Resend y Vercel Blob se conectan cuando haya cuentas. | Sin cuentas externas en esta etapa; el resto del código no depende del proveedor. | Conectar Resend/Blob ya (requiere cuentas). | Vigente |
+| D-28 | 2026-12-26 | Trabajo en paralelo: Frontend (dirección de arte) en el checkout principal, rama `etapa-3/direccion-de-arte`, temporales con prefijo `fe-`; Backend (API etapas 4–5) en el worktree `C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend`, rama `etapa-4-5/api`, temporales con prefijo `be-`, dependencias instaladas en el worktree. | Regla de frentes paralelos; no tocan los mismos archivos. | — | Vigente |
