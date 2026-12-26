@@ -82,6 +82,8 @@ async function main() {
     console.log("En el primer ingreso vas a configurar la verificación en dos pasos (necesitás una app de autenticación).");
   } finally {
     await sql.end();
+    // Que la terminal quede libre al terminar.
+    process.stdin.destroy();
   }
 }
 
