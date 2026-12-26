@@ -54,6 +54,7 @@ test.describe("flujo completo del duenio por HTTP en el navegador (etapas 4 y 5)
       user: { id: owner.userId, name: "Dueña de Prueba", email: owner.email, emailVerified: true },
       memberships: [],
       activeBusinessId: null,
+      canCreateBusiness: true,
     });
     expect(me.headers["cache-control"]).toBe("no-store");
     expect((await owner.get("/api/v1/panel/business")).json.error.code).toBe("NO_ACTIVE_BUSINESS");
