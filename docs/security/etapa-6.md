@@ -291,3 +291,151 @@ Qué funcionó, verificado en ejecución:
 - **`.next/`:** se regeneró con `npm run build`.
 - **Datos:** 3 usuarios, 2 negocios y sus filas (6 turnos, 5 fichas, 8 notificaciones y demás) se borraron por id. También 78 contadores de límite de tasa de las IP y teléfonos de prueba (las claves por teléfono se calcularon con su HMAC) y 14 emails de prueba de `.data/outbox`. Detalle en runtime §26. No se vació ninguna tabla. Quedan las filas de `verification` de los 2 reseteos de prueba: su identificador es un hash, vencen en 1 h y no tienen usuario. También pueden quedar filas transitorias de `login_attempt` con clave HMAC, que se purgan en 1 día.
 - **Sin tocar:** `supabase_*` y el worktree `BENi-wt-backend`.
+
+---
+
+## Re-auditoría (2026-12-26)
+
+Alcance: las correcciones de `76865e1` (Frontend, SEG-E6-01) y de `c2fe8ff`, `c2a04dd`, `8f3900c` y `f0da1ee` (Backend, D-47 y D-48: SEG-E6-02, 03, 06, 08 y 09), más regresiones de lo que ya estaba bien. Se leyeron D-47..D-49 en `docs/DECISIONES.md`. SEG-E6-07 está diferido por D-49. SEG-E6-04 y SEG-E6-05 esperan la decisión del Director y no se re-auditan.
+
+Entorno, solo local:
+- **App:** `npm run build` sobre `f0da1ee` y `next start -p 3120 -H 127.0.0.1`, con `BETTER_AUTH_URL=http://localhost:3120`, NODE_ENV=production y `TRUSTED_IP_HEADER=x-real-ip`.
+- **Base:** `beni-fe-db-1` en 127.0.0.1:5435, con `db:migrate` (8 migraciones, incluida la 0007) y `db:seed`.
+- **Navegador:** Chromium del Playwright del repo, headless. Los pedidos a `evil.example` se interceptaron y se abortaron.
+- **Datos:** negocios `seg-r6-*` y cuentas `seg.r6.*@example.com`. Se borraron por id al final.
+
+Evidencia: `docs/evidencia/etapa-6-seg-reaudit.txt`. Las secciones R, P, I, N, G, U, D y L se citan abajo.
+
+### Veredicto de la re-auditoría (solo sobre el alcance pedido): **Apto con reservas**
+
+- Las seis correcciones están verificadas en ejecución. No hay hallazgos críticos ni altos.
+- Las reservas son estas:
+  - SEG-E6-05 (Media) sigue abierto y espera la decisión del Director **antes de la etapa 7**;
+  - SEG-E6-04 (Baja) se resuelve antes de conectar Resend;
+  - SEG-E6-07 (Baja) queda para antes del primer despliegue (D-49);
+  - aparecieron dos hallazgos Baja nuevos: SEG-E6-13 y SEG-E6-14.
+
+| ID | Severidad original | Estado tras la re-auditoría | Evidencia |
+|---|---|---|---|
+| SEG-E6-01 | Media | **Cerrado** | N1, N2, N3, U |
+| SEG-E6-02 | Media | **Cerrado** (residual aceptable, ver abajo) | R2 1–15 |
+| SEG-E6-03 | Baja | **Cerrado** | R3 |
+| SEG-E6-04 | Baja | Abierto, lo decide el Director (sin cambios) | — |
+| SEG-E6-05 | Media | Abierto, lo decide el Director (sin cambios). Ver SEG-E6-13 | — |
+| SEG-E6-06 | Baja | **Cerrado** (ver SEG-E6-14) | P1–P6, P1b, P5b |
+| SEG-E6-07 | Baja | Diferido por D-49: antes del primer despliegue | G6 |
+| SEG-E6-08 | Info | **Cerrado** | I, N4, U |
+| SEG-E6-09 | Info | **Cerrado** (residual aceptable) | R9 |
+| SEG-E6-10 a 12 | Info | Sin cambios | — |
+| **SEG-E6-13** | **Baja (nuevo)** | Abierto | R2.15 |
+| **SEG-E6-14** | **Baja (nuevo)** | Abierto | P2, P5b |
+
+### Verificación de cada corrección
+
+**SEG-E6-01: cerrado.** `safeNextPath` ahora valida la ruta después de normalizarla, contra una lista de prefijos.
+- **`/ingresar` (N1):** se ingresó de verdad con 19 payloads. Entre ellos:
+  - los del informe (`/..//evil.example/robo`, `/%2e%2e//…`);
+  - las variantes `/%2E%2E/%2F…`, `/.%2e//…`, `/a/../..//…`, `/.//…`, `/panel/../..//…`, `/panel/%2e%2e/%2e%2e//…`, `/invitacion/../..//…`, `/invitacion/x/..%2f..%2f%2f…`, `/%5C%5C…` y `/\…`;
+  - un tab, `//`, `///`, `https://…`, barras de ancho completo (`／／`), `/panel/..;/..//…` y `/panel/%2F%2F…`.
+
+  Resultado: **0 pedidos a evil.example** y todos terminan en `/panel…`. `/panel/..;/..//evil.example` queda en `/panel/evil.example`, que es el mismo origen.
+- **Controles:** `/invitacion/x` vuelve a `/invitacion/x`, y `/panel/horarios` se conserva (pasa por `/panel/elegir` porque la cuenta tiene 2 negocios).
+- **`/panel/elegir` (N2):** con los mismos 19 payloads y tocando un negocio, hay 0 salidas y todos terminan en `/panel/agenda`.
+- **`/registro` (N3):** con `/..//evil.example/robo`, el `callbackURL` que se envía y el del link del email son `/ingresar?verificado=1&siguiente=%2Fpanel`. Al abrir el link se queda en BENi.
+- **Unitarias (U):** 68 pruebas pasan.
+
+**SEG-E6-02: cerrado (D-47).** Se repitió el ataque de punta a punta (R2):
+- **La ficha:** la reserva del atacante con `+54 9 11 4000 0001` no la modifica (sigue "Victima Uno" con su email). Cada turno guarda su propio `client_name` y `client_email`.
+- **El ataque original (paso 3):** el mismo turno de V con el nombre "atacante" da **409 SLOT_TAKEN, sin el id de V**. También dan 409 sin el id:
+  - el nombre exacto de V con otro email o sin email;
+  - el nombre en minúsculas;
+  - el email en mayúsculas;
+  - `professionalId: "any"`.
+- **El reintento legítimo** de V devuelve 201 con el mismo id y no duplica el turno. Pasados 10 minutos da 409 (paso 11).
+- **Emails:** el aviso al negocio dice "Cliente: Victima Uno" en el turno de V y "Cliente: Atacante" en el del atacante. Cada confirmación va al email guardado en su turno (paso 14).
+- **Concurrencia:** con 8 pedidos idénticos simultáneos se crea 1 solo turno; los 5 que pasan el límite de tasa devuelven ese id y los 3 restantes dan 429 (G2).
+- **Residual aceptado (Info):** quien conoce el teléfono, el nombre **y** el email exactos de V, el servicio y la hora obtiene el id del turno de V, pero solo en los 10 minutos siguientes a la reserva (paso 13). Es la condición del reintento de HU-RES-03. Con esos datos la persona ya sabe todo lo que el id revela, y hoy ningún endpoint público acepta ese id. **Para la etapa 7:** los links de gestión no deben depender solo del `appointmentId` (usar `manage_token`).
+
+**SEG-E6-03: cerrado (D-48).** P es un teléfono con 2 turnos futuros (el tope es 2) y F, uno nuevo. Para una hora pasada, una más allá de la anticipación máxima, una fuera de horario y un horario tomado, P y F reciben **la misma respuesta** (422, 422, 422 y 409). Solo en un horario libre y válido difieren: P da 422 y F da 201, y **crea un turno real**. Así, la sonda necesita un hueco libre y deja un turno visible en la agenda por cada teléfono probado. No se creó nada para P (R3).
+
+**SEG-E6-06: cerrado (D-48).**
+- **Límite por IP:** de 70 slugs inexistentes desde una IP, 60 dan 404 y 10 dan 429 con `Retry-After`, `no-store` y las cabeceras de seguridad. Los 60 primeros hicieron **60 consultas** a `business`; los 50 siguientes, ya con el cupo agotado, **0 consultas** (P1b).
+- **Caché:** un barrido de 6000 slugs inventados desde 100 IP en unos 7 s **no desaloja** al negocio visitado: sigue en la caché de positivos y pasa aunque la IP esté sobre el cupo (P5b).
+- **Visitas reales:** los negocios existentes no gastan cupo (70 visitas, todas 200; P3). Pasado `Retry-After`, la IP vuelve a ver 404 (P6).
+- **Otras rutas:** `/ingresar`, `/registro`, `/panel`, `/favicon.ico` y la API no se ven afectados por el 429 del proxy (P2).
+- **¿El 429 sirve para enumerar?** No. Con el cupo agotado, un negocio que existe y no está en caché (`/seg-r6-c`, `/demo-unas`) da el **mismo 429** que uno inexistente, y sin consultar la base. Ver SEG-E6-14 sobre lo que sí revela.
+- **Sin IP confiable:** sin `x-real-ip`, o solo con `X-Forwarded-For`, no hay límite (70×404, P4). Es lo que decidió D-48. Depende del encabezado del proveedor (SEG-E45-01).
+
+**SEG-E6-08: cerrado.** `generarIcs` se probó con CR suelto, LF, CRLF, LF+CR, CR+CR+LF, U+2028, U+2029 y U+0085: 0 CR o LF crudos y solo las propiedades esperadas. Un `\rEND:VEVENT\rBEGIN:VEVENT` queda dentro de SUMMARY como `\n` (I). El .ics que se descarga en el navegador tras una reserva real (N4) no tiene CR ni LF sueltos ni líneas de más de 75 octetos.
+
+**SEG-E6-09: cerrado.**
+- **Mismas respuestas que una reserva real:** con `website` lleno, el honeypot responde 422 (hora pasada o fuera de horario), 409 (horario tomado) y 201 (horario libre).
+- **Sin efectos:** no crea turnos, fichas, notificaciones ni emails.
+- **Límite de tasa:** cuenta para el límite por IP (11.º pedido → 429).
+- **Residual (Info):** solo se distingue con un teléfono que ya está en el tope (honeypot 201, reserva real 422; R9). Hace falta conocer un teléfono así, así que no vale la pena cerrarlo.
+
+### Regresiones (G): sin regresiones
+- **Concurrencia:** 8 reservas simultáneas al mismo horario dan 1×201 y 7×409.
+- **El 409:** no trae nombres, emails ni teléfonos de otros clientes.
+- **Content-Type:** el POST público da 415 con `text/plain` y con urlencoded.
+- **`X-Forwarded-For`** no evade el límite por IP (el 11.º pedido → 429).
+- **Cabeceras:** CSP mínima, XFO DENY, nosniff, HSTS y Referrer-Policy, sin `X-Powered-By`.
+- **Proxy:** la marca `x-beni-slug-inexistente` que manda el cliente se ignora (200).
+- **Negocio suspendido:** POST y `availability` dan 423.
+- **GET público:** no expone `client_name`, `client_email` ni datos de clientes.
+- **Código:** no hay dependencias nuevas ni secretos en `b8ea19f..f0da1ee` (D).
+
+### Hallazgos nuevos
+
+#### SEG-E6-13 — Bloqueo dirigido de un cliente: con su teléfono, un tercero agota su cupo de turnos futuros
+- **Severidad**: Baja. Un tercero que conoce el teléfono de alguien le impide reservar online en ese negocio. Cada turno falso ocupa un hueco real y queda en la ficha del cliente, lo que confunde al negocio. Para explotarlo basta el teléfono y `maxFuturePerPhone` reservas (3 por defecto).
+- **Estado**: Confirmado (R2.15). V tenía 1 turno y el atacante reservó otro con `+54 9 11 4000 0001`, que cae en la misma ficha. Con el tope en 2, cuando V intentó reservar otra vez recibió **422 TOO_MANY_FUTURE_APPOINTMENTS**.
+- **Ubicación**: `src/server/services/booking.ts`, conteo de turnos futuros `ofClient` (después de `freeProfessionals`).
+- **Descripción**: no es una regresión de D-47. Antes ya pasaba lo mismo, y además el atacante cambiaba la ficha. Es otra cara de que la reserva no prueba la posesión del teléfono (SEG-E6-05).
+- **Recomendación** (lo decide el PO o el Director, junto con SEG-E6-05; implementa Backend):
+  - verificar el teléfono o el email como opción del negocio;
+  - o que el 422 ofrezca contactar al negocio (WhatsApp o teléfono) para que lo resuelva una persona;
+  - que el panel permita ver y cancelar en lote los turnos de una ficha (etapa 8).
+- **Referencia**: OWASP API6:2023; CWE-799, CWE-400.
+
+#### SEG-E6-14 — El 429 del proxy también corta negocios reales que no están en caché, para todos los que comparten esa IP
+- **Severidad**: Baja.
+  - **Disponibilidad:** detrás de una IP compartida (CGNAT móvil, wifi de un local o una oficina), un solo cliente que genere 60 direcciones inexistentes por minuto hace que los demás vean "Demasiados intentos" en la página de cualquier negocio que nadie visitó en los últimos 60 s.
+  - **Confidencialidad, mínima:** con el cupo agotado, 200 contra 429 revela si alguien visitó ese negocio en el último minuto.
+- **Estado**: Confirmado (P2 y P5b). Con el cupo agotado, `/demo-unas` y `/seg-r6-c` (existen y no estaban en caché) dan 429, y `/seg-r6-a` (visitado hace 7 s) da 200.
+- **Ubicación**: `src/proxy.ts`, en `if (slug === null || !slugIsKnown(slug))`, y `src/server/security/miss-limit.ts`.
+- **Recomendación** (decide el Líder e implementa Backend, antes de desplegar):
+  - mantener en memoria el conjunto completo de slugs existentes y refrescarlo cada 60 s (hoy son pocos), para que saber si un negocio existe no consulte la base y el límite por IP se aplique solo a lo que no existe;
+  - o, con el cupo agotado, dejar pasar las direcciones con formato de slug válido bajo un tope global de consultas.
+  - Anotarlo en DECISIONES.md.
+- **Referencia**: OWASP API4:2023; CWE-770, CWE-203.
+
+### Qué se revisó y qué NO
+- **Revisado:**
+  - el diff de los 5 commits (`safeNextPath`, `booking.ts`, migración 0007, `proxy.ts`, `slug-cache.ts`, `miss-limit.ts`, `slug-exists.ts` y `reserva.ts`);
+  - el ataque de SEG-E6-02 de punta a punta, el oráculo, el honeypot, la caché y el 429 (incluida la enumeración), y el .ics;
+  - el open redirect en el navegador;
+  - las regresiones G.
+- **NO revisado:**
+  - SEG-E6-04, 05 y 07 (decisión o diferido);
+  - el panel de turnos y fichas que va a mostrar `client_name` (todavía no existe: etapa 8);
+  - Safari y Firefox;
+  - el despliegue (encabezado de IP del proveedor, varias instancias: la caché y el límite del proxy son por proceso);
+  - rendimiento.
+
+  La suite E2E de QA no se corrió. Según `docs/evidencia/etapa-6-backend-seg.txt`, `tests/e2e/flujo-dueno.spec.ts:407` falla por el `NOT NULL` de `client_name`: lo corrige QA, no es de seguridad.
+- **Herramientas:** curl o fetch de Node, Playwright y `psql`. No se instaló nada. La única red externa fueron las consultas k-anónimas a haveIBeenPwned que hace la propia app al registrar (4 cuentas de prueba).
+
+### Próximos pasos
+1. **Director / PO:** decidir SEG-E6-05 y SEG-E6-13 antes de la etapa 7.
+2. **Backend:**
+   - SEG-E6-14 y SEG-E6-07 (D-49), antes del primer despliegue;
+   - SEG-E6-04 junto con SEG-E45-13, antes de Resend;
+   - en la etapa 7, los links de gestión con `manage_token` y no con `appointmentId` (residual de SEG-E6-02).
+3. **QA:** ajustar `flujo-dueno.spec.ts:407` a la migración 0007.
+
+### Procesos levantados por Seguridad en la re-auditoría
+- **`beni-fe-db-1` (127.0.0.1:5435):** levantado, migrado y sembrado. Al final, `docker compose stop db` y `rm -f db`; los volúmenes `beni-fe_beni_pgdata` y `beni-fe_beni_pgdata_test` se conservaron.
+- **`next start` en 127.0.0.1:3120:** PID 20372, hijo de cmd 20760. Se paró con `taskkill /PID 20760 /T /F` y el puerto quedó libre.
+- **Datos:** en la limpieza final se borraron por id 6 negocios, 4 usuarios y sus filas (6 turnos, 5 fichas, 9 notificaciones, 50 sesiones y demás), los contadores de límite de las IP y los teléfonos de prueba, y 15 emails de `.data/outbox`. Antes, en una limpieza intermedia de la primera corrida, se borraron 2 negocios, 2 turnos, 1 ficha, 4 notificaciones y 2 emails. Detalle en L.
+- **Sin tocar:** `supabase_*` y `BENi-wt-backend`.
