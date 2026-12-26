@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ApiErrorBody, ApiErrorCode } from "@/contracts/errors";
+import { describeError } from "../log";
 
 export class ApiError extends Error {
   constructor(
@@ -17,6 +18,8 @@ export const unauthenticated = () => new ApiError(401, "UNAUTHENTICATED", "Inici
 export const forbidden = (message = "No tenés permiso para hacer esto.") => new ApiError(403, "FORBIDDEN", message);
 export const notFound = () => new ApiError(404, "NOT_FOUND", "No encontramos lo que buscás.");
 export const noActiveBusiness = () => new ApiError(409, "NO_ACTIVE_BUSINESS", "Elegí un negocio para continuar.");
+export const readOnly = () =>
+  new ApiError(403, "READ_ONLY", "El negocio está suspendido: por ahora el panel es solo de lectura.");
 export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
 export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.") =>
   new ApiError(400, "VALIDATION_ERROR", message, fields);
@@ -59,12 +62,7 @@ export function errorResponse(error: unknown): Response {
     const body: ApiErrorBody = { error: { code: error.code, message: error.message, fields: error.fields } };
     return Response.json(body, { status: error.status, headers: { "Cache-Control": "no-store", ...error.headers } });
   }
-  // Los mensajes de la base pueden traer datos personales: se registran solo el tipo y la restricción.
-  const database = pgError(error);
-  console.error(
-    "[api] error no previsto",
-    database ? `postgres ${database.code} ${database.constraint_name ?? ""}` : error,
-  );
+  console.error(`[api] error no previsto | ${describeError(error)}`);
   const body: ApiErrorBody = { error: { code: "INTERNAL", message: "Algo salió mal. Probá de nuevo." } };
   return Response.json(body, { status: 500, headers: { "Cache-Control": "no-store" } });
 }
