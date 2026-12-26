@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AvailabilityDto, PublicAppointmentDto, PublicBusinessDto, SlotTakenBody } from "@/contracts/public";
 import { normalizeArPhone, PHONE_MESSAGE } from "@/domain/phone";
 import { toZonedIso, zonedTime } from "@/domain/time";
@@ -103,7 +103,7 @@ function validar(datos: Datos): Errores {
   return errores;
 }
 
-function usarHoy() {
+function useHoy() {
   const [hoy] = useState(() => diaDe(new Date()));
   return hoy;
 }
@@ -129,7 +129,7 @@ export function Reserva({ negocio }: { negocio: Negocio }) {
   const search = useSearchParams();
   const params = leerParams(search);
   const estado = resolverPaso(negocio, params);
-  const hoy = usarHoy();
+  const hoy = useHoy();
   const slug = negocio.slug;
 
   const [datos, setDatos] = useState<Datos>(DATOS_VACIOS);
@@ -165,14 +165,14 @@ export function Reserva({ negocio }: { negocio: Negocio }) {
     };
   }, [claveCarga, cargas, cerrado, slug]);
 
-  const recargar = useCallback(() => {
+  const recargar = () => {
     if (!claveCarga) return;
     setCargas((previas) => {
       const resto = { ...previas };
       delete resto[claveCarga];
       return resto;
     });
-  }, [claveCarga]);
+  };
 
   const vista = confirmado ? "listo" : cerrado ? "cerrado" : tomado ? "tomado" : estado.paso;
   const tituloRef = useRef<HTMLHeadingElement>(null);
@@ -925,7 +925,7 @@ function cuerpoReserva(estado: EstadoReserva, dia: string, hora: string, datos: 
 }
 
 /** Envía la reserva y traduce cada respuesta del contrato a lo que ve la persona. */
-function usarEnvio({
+function useEnvio({
   negocio,
   onTomado,
   onCerrado,
@@ -1110,7 +1110,7 @@ function PasoDatos({
   const hora = estado.hora!;
   const [errores, setErrores] = useState<Errores>({});
   const formRef = useRef<HTMLFormElement>(null);
-  const envio = usarEnvio({ negocio, onTomado, onCerrado, onListo, onCampos: (e) => enfocarErrores(e) });
+  const envio = useEnvio({ negocio, onTomado, onCerrado, onListo, onCampos: (e) => enfocarErrores(e) });
 
   const disponibilidad = carga?.estado === "ok" ? carga.datos : null;
   const slot = disponibilidad?.days.find((d) => d.date === dia)?.slots.find((s) => horaDe(s.startsAt) === hora) ?? null;
@@ -1316,7 +1316,7 @@ function PasoTomado({
 }) {
   const [hora, setHora] = useState<string | null>(null);
   const [falta, setFalta] = useState(false);
-  const envio = usarEnvio({
+  const envio = useEnvio({
     negocio,
     onTomado: (t) => {
       setHora(null);
