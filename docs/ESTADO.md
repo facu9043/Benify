@@ -96,3 +96,5 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
   - programador del cron de emails (D-53);
   - dominio.
 - Etapa 8: en la agenda, probar que el nombre del servicio no se corte en turnos de 15, 30, 45 y 60 minutos.
+- Frontend, D-64 (2026-12-26): SEG-INV-06 (quien no es super-admin ve el 404 general, sin títulos ni estructura de admin), 401 en los `POST` de `/admin` lleva a reingresar, y `/registro` con `no-referrer` y `no-store`. Evidencia: `docs/evidencia/invitaciones-frontend.txt`, último bloque. Falta re-auditoría de Seguridad y QA.
+- Procesos de Frontend, D-64 (2026-12-26): `next start` en 127.0.0.1:3112 (PID 9876, parado) y app de E2E en 3111 (la levanta y cierra Playwright). `beni-wt-db-1` (5433, base `beni`, migrada) parado y eliminado, volumen conservado; `beni-wt-db-test-1` no se usó. No quedó nada levantado. No se tocó el 3100 ni el 5435.

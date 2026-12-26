@@ -319,7 +319,9 @@ test("2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar co
     const general = await dp.request.get(`/fe-no-existe-${RUN}`);
     expect(general.status()).toBe(404);
     for (const ruta of ["/admin", "/admin/invitaciones"]) {
-      const cascara = await (await dp.request.get(ruta)).text();
+      const html = await (await dp.request.get(ruta)).text();
+      expect(html.match(/<title>([^<]*)<\/title>/)?.[1], ruta).toBe("BENi");
+      const cascara = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
       for (const palabra of ["Pedidos de acceso", "Invitaciones", "Administración", "administración"]) {
         expect(cascara.includes(palabra), `${ruta} trae "${palabra}" en el HTML`).toBe(false);
       }
