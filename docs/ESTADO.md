@@ -37,6 +37,7 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Frontend, etapa 7 gestión (2026-12-26): `next start` (build de producción) en 127.0.0.1:3111 (PID 12536 y 9056), parados. `beni-wt-db-1` (5433) levantado para las E2E, parado y eliminado, volumen conservado; `beni-wt-db-test-1` no se usó. No quedó nada levantado.
 - Backend, D-57 (2026-12-26): solo `beni-wt-db-test-1` (5434), parado y eliminado, volumen conservado. No se levantó la app. No quedó nada levantado.
 - Seguridad, etapa 7 (2026-12-26): `next start` (build de producción) en 127.0.0.1:3120 (PID 2092, padre cmd 20516), parado. `beni-wt-db-1` (5433, base propia `beni_seg_e7`, borrada al terminar) y `beni-wt-db-test-1` (5434, pruebas de integración) parados y eliminados, volúmenes conservados. Se borraron los 121 emails del outbox de la sesión. No quedó nada levantado.
+- QA, etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 8044, parado). `beni-wt-db-1` (5433, base `beni_qa`) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.
@@ -51,6 +52,11 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Para QA: `qa-etapa-6.spec.ts` tiene que borrar `manage_token` antes que los turnos; `flujo-dueno.spec.ts:53` y `solo-lectura.spec.ts:106-135` siguen por DIR-01.
 - D-57 hecha y probada: 10 acciones por turno y hora, y 10 avisos al negocio por turno cada 24 h (`tope_turno`). No se volvieron a correr las E2E.
 - Quedó la base `beni_be_e2e` en el volumen de 5433 (datos de prueba).
+
+## QA de la etapa 7 y de DIR-01..04
+- Informe: `docs/qa/etapa-7.md`. **Etapa 7: RECHAZADA** por QA-E7-01 (Media, Frontend: reprogramar a un horario dentro del plazo de cancelación no confirma el cambio ni muestra el link). **DIR-01..04: APROBADAS.**
+- Queda una E2E en rojo a propósito hasta corregirlo (`tests/e2e/qa-etapa-7.spec.ts`, una por perfil).
+- Para la etapa 8: mostrar al dueño los emails `fallido` en el detalle del turno (HU-EML-06).
 
 ## Pendiente bloqueado por el Director
 - **DIR-05, cuentas de cliente por invitación por email.** El Director va a explicar cómo funciona. Hasta entonces no se diseña nada y no se toca el registro abierto actual.

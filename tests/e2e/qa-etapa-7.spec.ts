@@ -388,7 +388,8 @@ test("EML-06 y CL-10: con la bandeja rota la reserva no se pierde, se reintenta 
     expect(cancelada.status, "la acción no falla por el email").toBe(200);
   } finally {
     await rm(OUTBOX, { force: true });
-    await rename(respaldo, OUTBOX);
+    // En Windows el nombre puede seguir tomado un instante después de borrar el archivo (EPERM).
+    await expect(async () => rename(respaldo, OUTBOX)).toPass({ timeout: 10_000 });
   }
   const pendiente = (await filas(recupera!.id)).find((f) => f.kind === "confirmacion")!;
   await adelantar([pendiente.id]);

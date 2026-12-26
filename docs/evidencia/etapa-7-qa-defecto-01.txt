@@ -1,0 +1,46 @@
+QA-E7-01: salida de Playwright (escritorio; igual en movil-pixel y movil-iphone)
+  1) [escritorio] › tests\e2e\qa-etapa-7.spec.ts:559:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link 
+
+    Error: confirma que el cambio se hizo
+
+    expect(locator).toHaveText(expected) failed
+
+    Locator: locator('main h1')
+    Expected pattern: /^Nuevo horario: /
+    Received string:  "Tu turno es hoy a las 14:00"
+    Timeout: 5000ms
+
+    Call log:
+      - confirma que el cambio se hizo locator('main h1') with timeout 5000ms
+      - waiting for locator('main h1')
+        14 × locator resolved to <h1 tabindex="-1" class="text-heading-sm paso__titulo ">Tu turno es hoy a las 14:00</h1>
+           - unexpected value "Tu turno es hoy a las 14:00"
+
+
+      579 |     await expect(page.locator("main h1")).toBeVisible();
+      580 |     await page.screenshot({ path: path.join(process.cwd(), "docs", "evidencia", `etapa-7-qa-reprogramado-dentro-del-plazo-${info.project.name}.png`), fullPage: true, animations: "disabled" });
+    > 581 |     await expect.soft(page.locator("main h1"), "confirma que el cambio se hizo").toHaveText(/^Nuevo horario: /);
+          |                                                                                  ^
+      582 |     await expect.soft(page.locator(".link-guardar"), "sin email, el link queda a mano para guardarlo (F10)").toHaveCount(1);
+      583 |   } finally {
+      584 |     await ajustar({ cancelLimitHours: 2 });
+        at C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend\tests\e2e\qa-etapa-7.spec.ts:581:82
+
+    Error: sin email, el link queda a mano para guardarlo (F10)
+
+    expect(locator).toHaveCount(expected) failed
+
+    Locator:  locator('.link-guardar')
+    Expected: 1
+    Received: 0
+    Timeout:  5000ms
+
+    Call log:
+      - sin email, el link queda a mano para guardarlo (F10) locator('.link-guardar') with timeout 5000ms
+      - waiting for locator('.link-guardar')
+        14 × locator resolved to 0 elements
+           - unexpected value "0"
+
+
+      580 |     await page.screenshot({ path: path.join(process.cwd(), "docs", "evidencia", `etapa-7-qa-reprogramado-dentro-del-plazo-${info.project.name}.png`), fullPage: true, animations: "disabled" });
+      581 |     await expect.soft(page.locator("main h1"), "confirma que el cambio se hizo").toHaveText(/^Nuevo horario: /);
