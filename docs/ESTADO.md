@@ -28,7 +28,8 @@ Ronda 2: Frontend página pública y reserva. Ronda 3: Seguridad, QA, línea bas
 | QA | 3130–3139 | la del frente que pruebe |
 
 ## Procesos levantados
-- Frontend, ronda 2 (en curso, etapa-6/frontend): contenedor `beni-fe-db-1` (127.0.0.1:5435) levantado; `next dev` en 127.0.0.1:3110 mientras se revisan las pantallas; build de producción en 127.0.0.1:3112 para Lighthouse; E2E propios en 3111 y los de QA en 3130 (Playwright los cierra). Se paran todos al terminar.
+Ninguno corriendo. Frontend, ronda 2 (etapa-6/frontend), usó y ya paró: `next dev` en 127.0.0.1:3110, `next start` en 127.0.0.1:3112 (E2E propios con FE_BASE_URL, capturas y Lighthouse), los E2E de QA en 3130 (Playwright lo cierra) y el contenedor `beni-fe-db-1` (127.0.0.1:5435): detenido y borrado, con su volumen `beni-fe_beni_pgdata` conservado.
+- Abierto por Frontend (ronda 2): con `cacheComponents`, `/[slug]` responde 200 + `noindex` (no 404) a slugs inexistentes y a cualquier ruta de un segmento; rompe 7 E2E de QA (base, cabeceras, RNF-SEG-07 de flujo-dueno). Decide el Líder: Proxy con chequeo del slug o aceptar 200+noindex. Evidencia: `docs/evidencia/etapa-6-frontend.txt`.
 
 Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110, los builds de E2E en 3111 y 3130 (Playwright los cierra) y el contenedor `beni-fe-db-1` (127.0.0.1:5435, proyecto compose `beni-fe`, override fuera del repo). Quedó detenido con su volumen `beni-fe_beni_pgdata`; se borra con `docker compose -p beni-fe down -v` cuando el Líder lo decida.
 
