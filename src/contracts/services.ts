@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nullableText, sortOrderSchema, uuidSchema } from "./common";
+import { inputText, nullableText, sortOrderSchema, uuidSchema } from "./common";
 
 const professionalIds = z
   .array(uuidSchema)
@@ -7,8 +7,8 @@ const professionalIds = z
   .transform((ids) => [...new Set(ids)]);
 
 const fields = {
-  name: z.string().trim().min(2).max(80),
-  description: nullableText(300),
+  name: inputText().min(2).max(80),
+  description: nullableText(300, { multiline: true }),
   durationMin: z.number().int().min(5).max(480).multipleOf(5, "La duración va de 5 en 5 minutos"),
   priceCents: z.number().int().min(0).max(2_147_483_647),
   active: z.boolean(),

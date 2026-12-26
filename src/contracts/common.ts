@@ -1,20 +1,29 @@
 import { z } from "zod";
 import { normalizeArPhone } from "../domain/phone";
+import { CONTROL_CHARS_MESSAGE, hasControlChars } from "../domain/text";
 
 export const uuidSchema = z.uuid();
 
-/** Texto opcional: recorta, y "" o null se guardan como null. */
-export function nullableText(max: number) {
+/**
+ * Base de todo texto de entrada: recorta y rechaza caracteres de control (D-43).
+ * Ningún esquema usa `z.string()` suelto para texto libre.
+ */
+export function inputText(options: { multiline?: boolean } = {}) {
   return z
     .string()
     .trim()
+    .refine((value) => !hasControlChars(value, options), CONTROL_CHARS_MESSAGE);
+}
+
+/** Texto opcional: recorta, y "" o null se guardan como null. */
+export function nullableText(max: number, options: { multiline?: boolean } = {}) {
+  return inputText(options)
     .max(max)
     .nullable()
     .transform((value) => (value === "" ? null : value));
 }
 
-export const nullablePhone = z
-  .string()
+export const nullablePhone = inputText()
   .max(40)
   .nullable()
   .transform((raw, ctx) => {

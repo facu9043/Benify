@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { findIntervalProblem } from "../domain/schedule";
-import { hhmmSchema, sortOrderSchema, uuidSchema } from "./common";
+import { hhmmSchema, inputText, sortOrderSchema, uuidSchema } from "./common";
 
 const fields = {
-  displayName: z.string().trim().min(1).max(60),
+  displayName: inputText().min(1).max(60),
   active: z.boolean(),
   sortOrder: sortOrderSchema,
 };

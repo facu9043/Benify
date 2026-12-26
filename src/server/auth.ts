@@ -6,6 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { db } from "./db/client";
 import * as schema from "./db/schema";
+import { CONTROL_CHARS_MESSAGE, hasControlChars } from "../domain/text";
 import { emailSender } from "./email";
 import { accountLockedEmail, existingAccountEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
 import { appOrigin } from "./env";
@@ -34,6 +35,21 @@ function notifyLockedAccount(email: string) {
       .where(eq(schema.user.email, email.toLowerCase()));
     if (account) await emailSender().send(accountLockedEmail(account.email, `${appOrigin()}${RESET_PAGE_PATH}`));
   })().catch((error) => console.error(`[auth] no se pudo avisar un bloqueo | ${describeError(error)}`));
+}
+
+/**
+ * D-43 en Better Auth: revisa todo texto del cuerpo y la consulta. Las contraseñas quedan afuera:
+ * solo se hashean.
+ */
+function assertNoControlChars(value: unknown, key = ""): void {
+  if (/password/i.test(key)) return;
+  if (typeof value === "string") {
+    if (hasControlChars(value.trim())) {
+      throw new APIError("BAD_REQUEST", { code: "VALIDATION_ERROR", message: CONTROL_CHARS_MESSAGE });
+    }
+  } else if (value && typeof value === "object") {
+    for (const [childKey, child] of Object.entries(value)) assertNoControlChars(child, childKey);
+  }
 }
 
 /** SEG-E45-04: recorta el nombre y exige de 1 a 80 caracteres. */
@@ -85,6 +101,8 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      assertNoControlChars(ctx.body);
+      assertNoControlChars(ctx.query);
       const body = ctx.body as Record<string, unknown> | undefined;
       if (body && (ctx.path === "/sign-up/email" || (ctx.path === "/update-user" && "name" in body))) {
         return { context: { body: { ...body, name: normalizedName(body.name) } } };

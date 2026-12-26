@@ -1,13 +1,11 @@
 import { z } from "zod";
-import { nullablePhone, nullableText, uuidSchema } from "./common";
+import { inputText, nullablePhone, nullableText, uuidSchema } from "./common";
 
 export const businessCategories = ["barberia", "unas", "pestanas_cejas", "estetica", "peluqueria", "otro"] as const;
 
-const name = z.string().trim().min(2).max(80);
+const name = inputText().min(2).max(80);
 const category = z.enum(businessCategories);
-const instagram = z
-  .string()
-  .trim()
+const instagram = inputText()
   .transform((value) => value.replace(/^@/, ""))
   .pipe(z.string().max(30).regex(/^[A-Za-z0-9._]*$/, "Usuario de Instagram inválido"))
   .nullable()
@@ -18,7 +16,7 @@ const contactEmail = z
   .transform((value) => (value === "" ? null : value));
 
 const profileFields = {
-  description: nullableText(500),
+  description: nullableText(500, { multiline: true }),
   address: nullableText(200),
   phone: nullablePhone,
   whatsapp: nullablePhone,
@@ -29,7 +27,7 @@ const profileFields = {
 export const createBusinessSchema = z
   .strictObject({
     name,
-    slug: z.string().max(100),
+    slug: inputText().max(100),
     category,
     description: profileFields.description.optional(),
     address: profileFields.address.optional(),
@@ -62,15 +60,14 @@ export const updateBusinessSchema = z
   .partial();
 
 export const brandColorSchema = z.strictObject({
-  brandColor: z
-    .string()
+  brandColor: inputText()
     .regex(/^#[0-9a-fA-F]{6}$/, "Usá un color con el formato #RRGGBB")
     .transform((value) => value.toLowerCase()),
 });
 
 export const activeBusinessSchema = z.strictObject({ businessId: uuidSchema });
 
-export const slugCheckSchema = z.strictObject({ slug: z.string().max(100) });
+export const slugCheckSchema = z.strictObject({ slug: inputText().max(100) });
 
 export type CreateBusinessInput = z.output<typeof createBusinessSchema>;
 export type UpdateBusinessInput = z.output<typeof updateBusinessSchema>;
