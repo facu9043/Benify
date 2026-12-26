@@ -47,3 +47,7 @@ Procesos de esta tanda: `beni-wt-db-1`, `beni-wt-db-test-1` y `next start` en 31
 - Pregunta K (nueva, para el Director): ¿la suspensión manual del super-admin sigue bloqueando reservas nuevas y deja el panel en solo lectura? Propuesta del PO: sí, solo para `suspendida`.
 - Sin verificar: `btree_gist` en Neon, flujo 2FA de punta a punta, Firefox/WebKit, dominio.
 - Seguridad etapa 2: SEG-E2-07 (cookie Secure en preview) y SEG-E2-14 resuelto por decisión de 30 días (a implementar en este tramo).
+
+Correcciones de QA etapas 4–5 (2026-12-26, Backend): D-38..D-44 implementadas (QA-E45-01, QA-E45-02, OBS-1, OBS-3, OBS-4, D-42). Evidencia: `docs/evidencia/etapa-4-5-backend-correcciones-qa.txt`. lint, typecheck, 130 unitarias, 332 de base y build en verde; `defectos.spec.ts` en verde. E2E: 1 falla y 12 sin correr en `flujo-dueno.spec.ts` por expectativas anteriores a D-41/D-42 (QA actualiza las líneas 146, 536 y 579); con esas tres líneas cambiadas en una copia fuera del repo pasan las 16.
+Procesos de esta tanda, ya parados: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) con stop + rm (volúmenes conservados), base `beni_qa` creada y borrada, `next start` en 127.0.0.1:3105 (lo levanta y para Playwright). Docker Desktop sigue encendido; `supabase_*` sin tocar.
+Pendiente: Seguridad y QA sobre estas correcciones; `docs/api/modelo-de-datos.md` no menciona `client.phone_key` (dueño: Líder). La base de desarrollo del worktree ya tiene la migración 0006.
