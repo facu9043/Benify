@@ -211,7 +211,7 @@ for (const demo of DEMOS) {
         await expect(page.getByText("Escribí tu nombre (al menos 2 letras).")).toBeVisible();
         await expect(page.getByLabel("Nombre y apellido")).toBeFocused();
       }
-      await completarDatos(page, `${MARCA} Ana ${corto}`);
+      await completarDatos(page, `Ana ${MARCA}`);
       if (demo.slug === "demo-barberia") await revisar(page, "reserva-datos", info);
       else await revisarAxe(page, `${demo.slug} datos`);
       const r = await confirmar(page);
@@ -219,7 +219,7 @@ for (const demo of DEMOS) {
     });
 
     await test.step("confirmación con .ics y sin link de gestión", async () => {
-      await expect(page.locator("main h1")).toHaveText(`Te esperamos, ${MARCA}`);
+      await expect(page.locator("main h1")).toHaveText("Te esperamos, Ana");
       await expect(page.locator("main h1")).toBeFocused();
       await expect(page.locator(".flujo-cabecera [role=status]")).toHaveText("Listo");
       await expect(page.locator("main a[href*='gestion'], main a[href*='manage']")).toHaveCount(0);
@@ -264,8 +264,8 @@ test("409 real: dos personas toman el mismo horario y la segunda conserva sus da
     await p.page.goto(url);
     await expect(p.page.locator("main h1")).toHaveText("Tus datos");
   }
-  await completarDatos(ana.page, `${MARCA} Ana Primera`);
-  const nombreBeto = `${MARCA} Beto Segundo`;
+  await completarDatos(ana.page, `Ana ${MARCA}`);
+  const nombreBeto = `Beto ${MARCA}`;
   const telBeto = await completarDatos(beto.page, nombreBeto);
   await beto.page.getByLabel("Comentario").fill("Vengo con mi hijo");
 
@@ -290,7 +290,7 @@ test("409 real: dos personas toman el mismo horario y la segunda conserva sus da
   const json = await r.json();
   expect(r.status()).toBe(201);
   turnos.push(json.appointmentId);
-  await expect(page.locator("main h1")).toHaveText(`Te esperamos, ${MARCA}`);
+  await expect(page.locator("main h1")).toHaveText("Te esperamos, Beto");
 
   const [fila] = await sql<{ name: string; phone_key: string; client_comment: string | null }[]>`
     select c.name, c.phone_key, a.client_comment from appointment a join client c on c.id = a.client_id where a.id = ${json.appointmentId}`;
@@ -323,7 +323,7 @@ test("estados del envío: 422, 429 y error de red con reintento", async ({ brows
   await elegirOpcion(page, "Cualquiera con lugar");
   await elegirDiaYHora(page, 2);
   await expect(page.locator("main h1")).toHaveText("Tus datos");
-  const nombre = `${MARCA} Caro Estados`;
+  const nombre = `Caro ${MARCA}`;
   await completarDatos(page, nombre);
 
   const casos = [
@@ -369,7 +369,7 @@ test("estados del envío: 422, 429 y error de red con reintento", async ({ brows
   const r = await respuesta;
   expect(r.status()).toBe(201);
   turnos.push((await r.json()).appointmentId);
-  await expect(page.locator("main h1")).toHaveText(`Te esperamos, ${MARCA}`);
+  await expect(page.locator("main h1")).toHaveText("Te esperamos, Caro");
 });
 
 test("sin horarios en la ventana: ofrece el próximo día con lugar", async ({ browser, baseURL }, info) => {
@@ -410,7 +410,7 @@ test("reservas pausadas (página) y 423 al confirmar", async ({ browser, baseURL
   const cliente = await nuevaPersona(browser, baseURL!, `res-cliente-${s}`, info);
   actores.push(dueno, cliente);
   await dueno.page.goto("/");
-  await registerVerified(dueno, tracker, `${MARCA} Dueña`);
+  await registerVerified(dueno, tracker, `Dueña ${MARCA}`);
 
   const crear = async (sufijo: string, nombre: string) => {
     const slug = `fe-${RUN}-${sufijo}-${s}`;
@@ -439,7 +439,7 @@ test("reservas pausadas (página) y 423 al confirmar", async ({ browser, baseURL
   await page.goto(`/${abierto}/reservar`);
   await elegirOpcion(page, "Manicura");
   await elegirDiaYHora(page, 1);
-  await completarDatos(page, `${MARCA} Dani Pausa`);
+  await completarDatos(page, `Dani ${MARCA}`);
   expect((await dueno.patch("/api/v1/panel/business", { onlineBookingEnabled: false })).status).toBe(200);
   const r = await confirmar(page);
   expect(r.status).toBe(423);

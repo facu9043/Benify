@@ -643,11 +643,12 @@ function Horas({
 }) {
   return (
     <>
+      {titulo ? <h2 className="text-body-lg font-medium mb-3">{titulo}</h2> : null}
       {franjas(horarios).map((franja) => (
         <fieldset className="franja" key={franja.nombre}>
           <legend className="franja__titulo t-caption">
             <Icono icon={Clock} small />
-            {titulo ?? franja.nombre} · {diaLargo(dia)}
+            {franja.nombre} · {diaLargo(dia)}
           </legend>
           <div className="horas">
             {franja.horarios.map((slot) => {
