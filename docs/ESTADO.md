@@ -31,6 +31,9 @@ API implementada; referencia y diferencias con el contrato en `docs/api/etapa-4-
 Pendiente: QA actualiza `tests/e2e/auth.spec.ts` (el registro ya no inicia sesión); Frontend construye `/invitacion/{token}`; programar el cron de mantenimiento.
 Volúmenes anteriores a la separación de roles: ver README, "Roles de base".
 
+Ajustes D-29..D-35 (2026-12-26): implementados; lint, typecheck, 90 unitarias, 248 de base y build en verde. Pendiente de HU-PRO-03 para la etapa de agenda: avisar los turnos afectados por un bloqueo y pedir confirmación.
+Backend levantó de nuevo `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434): parados y removidos (volúmenes conservados). Docker Desktop sigue encendido.
+
 ## Hallazgos / riesgos abiertos
 - Pregunta K (nueva, para el Director): ¿la suspensión manual del super-admin sigue bloqueando reservas nuevas y deja el panel en solo lectura? Propuesta del PO: sí, solo para `suspendida`.
 - Sin verificar: `btree_gist` en Neon, flujo 2FA de punta a punta, Firefox/WebKit, dominio.

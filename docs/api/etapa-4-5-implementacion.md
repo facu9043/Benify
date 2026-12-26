@@ -18,7 +18,7 @@ Rol: D = dueño, P = profesional, S = cualquier sesión. Además de 401/403/409 
 
 | Método y ruta (`/api/v1`) | Rol | Entrada | Éxito | Errores propios |
 |---|---|---|---|---|
-| POST `/panel/business` | S, email verificado | datos del negocio (nombre, slug, rubro y teléfono o WhatsApp obligatorios) | 201 `BusinessDto` | 400, 409 `SLUG_TAKEN` |
+| POST `/panel/business` | S, email verificado | datos del negocio (nombre, slug, rubro y teléfono o WhatsApp obligatorios) | 201 `BusinessDto` (ya publicado: `publishedAt`) | 400, 409 `SLUG_TAKEN`, 429 (3 altas cada 24 h) |
 | GET / PATCH `/panel/business` | D | PATCH parcial, sin `slug` | 200 `BusinessDto` | 400 |
 | GET `/panel/business/slug-check?slug=` | S | | 200 `{ slug, available, reason }` | 429 (30/min) |
 | GET `/panel/me` | S | | 200 `MeDto` | |
@@ -35,13 +35,14 @@ Rol: D = dueño, P = profesional, S = cualquier sesión. Además de 401/403/409 
 | POST `/panel/professionals` | D | `{ displayName, active?, sortOrder? }` | 201 `ProfessionalDto` | 400 |
 | PATCH `/panel/professionals/{id}` | D | parcial | 200 `ProfessionalDto` | 400, 404 |
 | PUT / DELETE `/panel/professionals/{id}/photo` | D | multipart `file` | 200 `{ url }` / 204 | 400, 404, 413, 415 |
+| PUT `/panel/professionals/{id}/services` | D | `{ serviceIds }` | 200 `ProfessionalDto` | 400, 404 |
 | GET `/panel/professionals/{id}/schedule` | D, P (el propio; otro del negocio 403) | | 200 `{ weekly }` | 404 |
 | PUT `/panel/professionals/{id}/schedule` | D | `{ weekly }` | 200 `{ weekly }` | 400, 404 |
 | POST `/panel/professionals/{id}/invite` | D | `{ email }` | 201 `{ email, expiresAt }` | 400 (ya tiene cuenta), 404, 429 (10/h) |
 | POST `/invitations/{token}/accept` | S, email invitado | sin cuerpo | 200 `{ businessId, role, professionalId }` | 400 (ya es parte), 403 (otro email), 404, 410 `TOKEN_EXPIRED`, 429 (10/15 min) |
 | GET `/panel/time-off?from=&to=` | D (todos), P (propios y del negocio) | rango de hasta 366 días | 200 `TimeOffDto[]` | 400 |
-| POST `/panel/time-off` | D | rango, o `allDay` + `date` | 201 `TimeOffDto` | 400, 404 |
-| DELETE `/panel/time-off/{id}` | D | | 204 | 404 |
+| POST `/panel/time-off` | D, P (solo su agenda) | rango, o `allDay` + `date` | 201 `TimeOffDto` | 400, 403, 404 |
+| DELETE `/panel/time-off/{id}` | D, P (solo su agenda) | | 204 | 403, 404 |
 
 Fuera de `/api/v1`:
 
@@ -62,6 +63,8 @@ Fuera de `/api/v1`:
 La invitación enlaza a `/invitacion/{token}`: esa pantalla la tiene que construir Frontend y llamar a `accept`.
 
 ## Diferencias con el contrato
+
+Los puntos 1 y 2 quedaron aprobados en D-30 y D-31. El contrato §2 y §4 ya refleja D-29 (`contrast.strongOnCanvas`) y las rutas nuevas.
 
 1. **Texto sobre la marca**: blanco y `#0a0a0a` no alcanzan 4,5:1 en todos los colores (con `#777777` dan 4,48 y 4,42). En esa franja `brandForeground` es `#000000`.
 2. **Slugs reservados**: se agregan `media` e `invitacion`, que chocarían con rutas de la app.

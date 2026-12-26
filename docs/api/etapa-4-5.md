@@ -67,11 +67,11 @@ PATCH acepta subconjunto de: `name, category, description, address, phone, whats
 Body `{ "brandColor": "#1D4ED8" }`. Acepta `#rrggbb` en cualquier caja y normaliza a minúsculas (SEG-E2-12); otro formato → `VALIDATION_ERROR`.
 Cálculo en `src/domain/brand-color.ts`, función pura con `culori` (`wcagContrast`):
 1. `brandForeground`: entre `#ffffff` y `#0a0a0a`, el de mayor contraste sobre `brandColor` (siempre ≥ 4,5:1; test que lo cubre).
-2. `brandStrong`: si `brandColor` tiene ≥ 3:1 sobre `#ffffff`, es igual. Si no, bajar L en OKLCH (manteniendo C y H, recortando croma a sRGB) en pasos de 0,01 hasta ≥ 3:1; resultado `#rrggbb` (decisiones 5 y 43).
+2. `brandStrong` (D-29): tiene que llegar a ≥ 3:1 sobre `#ffffff` Y sobre el canvas `#f5f5f5` (manda el canvas, que es el más exigente). Si `brandColor` ya cumple, es igual. Si no, bajar L en OKLCH (manteniendo C y H, recortando croma a sRGB) en pasos de 0,01 hasta cumplir; resultado `#rrggbb` (decisiones 5 y 43).
 3. Respuesta (preview y PUT):
 ```json
 { "brandColor": "#f5e642", "brandForeground": "#0a0a0a", "brandStrong": "#8a7f00",
-  "contrast": { "foregroundOnBrand": 14.1, "brandOnWhite": 1.2, "strongOnWhite": 3.02 },
+  "contrast": { "foregroundOnBrand": 14.1, "brandOnWhite": 1.2, "strongOnWhite": 3.3, "strongOnCanvas": 3.02 },
   "adjusted": true }
 ```
 Números con 2 decimales; los del ejemplo son ilustrativos (los reales los fija el cálculo en los tests). Casos obligatorios: `#e7000b`, `#f5e642`, `#1d4ed8`, `#ffffff`, `#000000`. PUT guarda los tres colores y `brand_contrast`; nunca confía en valores del cliente.
@@ -90,6 +90,7 @@ Números con 2 decimales; los del ejemplo son ilustrativos (los reales los fija 
 | `POST /api/v1/panel/services` | dueño | `{ name, description?, durationMin, priceCents, active?, sortOrder?, professionalIds? }` → 201 |
 | `PATCH /api/v1/panel/services/{id}` | dueño | subconjunto |
 | `PUT /api/v1/panel/services/{id}/professionals` | dueño | `{ professionalIds: uuid[] }` reemplaza; ids de otro negocio → 404 |
+| `PUT /api/v1/panel/professionals/{id}/services` | dueño | `{ serviceIds: uuid[] }` reemplaza los servicios del profesional; ids de otro negocio → 404. Devuelve `ProfessionalDto` |
 | `DELETE /api/v1/panel/services/{id}` | dueño | con turnos → se desactiva, 200 `{ deactivated: true }`; sin turnos → 204 |
 
 `ServiceDto`: `{ id, name, description, durationMin, priceCents, active, sortOrder, professionalIds }`.
@@ -112,8 +113,8 @@ Números con 2 decimales; los del ejemplo son ilustrativos (los reales los fija 
 | Ruta | Rol | Body / respuesta |
 |---|---|---|
 | `GET /api/v1/panel/time-off?from=YYYY-MM-DD&to=YYYY-MM-DD` | dueño (todos); profesional (propios + del negocio) | `[TimeOffDto]`, rango ≤ 366 días |
-| `POST /api/v1/panel/time-off` | dueño | `{ professionalId: uuid \| null, startsAt, endsAt, kind, reason? }` o atajo `{ professionalId, allDay: true, date: "2027-01-01", kind, reason? }` (00:00–24:00 en la zona del negocio). `feriado` exige `professionalId` null |
-| `DELETE /api/v1/panel/time-off/{id}` | dueño | 204 |
+| `POST /api/v1/panel/time-off` | dueño; profesional (solo su `professionalId`, HU-PRO-03) | `{ professionalId: uuid \| null, startsAt, endsAt, kind, reason? }` o atajo `{ professionalId, allDay: true, date: "2027-01-01", kind, reason? }` (00:00–24:00 en la zona del negocio). `feriado` exige `professionalId` null. Profesional sobre otro del negocio o sobre todo el negocio → 403; id de otro negocio → 404 |
+| `DELETE /api/v1/panel/time-off/{id}` | dueño; profesional (solo bloqueos de su `professionalId`) | 204; bloqueo del negocio o de otro profesional → 403; de otro negocio → 404 |
 
 `TimeOffDto`: `{ id, professionalId, startsAt, endsAt, kind, reason }`.
 
