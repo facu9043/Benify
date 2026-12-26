@@ -229,3 +229,6 @@ Cada punto: observación → propuesta y estado. "Aplicado" mantiene el comporta
 - B14: se muestra en la confirmación tras invitar ("Ese email ya tiene una cuenta. Va a aceptar ingresando con su contraseña."); sin endpoint previo. Se informa al Director.
 - B15: `/ingresar` ofrece reenviar la verificación (como propone Backend). Se informa al Director.
 - B16: pendiente del Director (PA-7); por ahora no se borra nada.
+
+### Cambios por la auditoría (D-64, 2026-12-26)
+Prevalecen sobre §1, §4 y §5: el backfill no habilita al super-admin; el límite de "Solicitar acceso" es 5/h por red (/24 IPv4, /64 IPv6) y la trampa no cuenta en el tope global; `requireSuperAdmin` exige una sesión de menos de 12 h (si no, `401 UNAUTHENTICATED` y reingreso); `/ingresar` y `/registro` van con `no-referrer` y `no-store`; tope global de 200 registros de auditoría de rechazos por hora.
