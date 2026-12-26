@@ -12,6 +12,9 @@ import { BotonesContacto, LogoNegocio, Talon, TalonCerrado } from "@/ui/publica-
 import { diaDe, diaRelativo, enlaceInstagram, horaDe, hrefReserva, serviciosReservables } from "@/ui/reserva";
 import { cargarPagina } from "./datos";
 
+/** La página depende del slug: se arma por pedido (con los datos en caché 60 s) y no por adelantado. */
+export const instant = false;
+
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const datos = await cargarPagina(slug);

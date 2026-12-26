@@ -5,6 +5,8 @@ import { brandStyle } from "@/ui/brand";
 import { cargarPagina } from "../datos";
 import { Reserva, ReservaCargando } from "./reserva";
 
+export const instant = false;
+
 export async function generateMetadata({ params }: PageProps<"/[slug]/reservar">): Promise<Metadata> {
   const { slug } = await params;
   const datos = await cargarPagina(slug);
