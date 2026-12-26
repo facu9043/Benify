@@ -43,12 +43,14 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 
 ## Backend en `invitaciones/duenos` (alta de dueños por invitación)
 - Parte servidor hecha y probada (§1–§6 del contrato): `docs/evidencia/invitaciones-backend.txt`. Uso y ejemplos: `docs/api/invitaciones-duenos-implementacion.md`.
-- Revisión del contrato en `docs/api/invitaciones-duenos.md` §9 (Backend): B12 a B16 esperan decisión.
+- B12 y B13 (D-62) aplicados y probados. B14 y B15 son de Frontend; B16 espera al Director.
 - Falta Frontend (§7). Después, Seguridad y QA.
+- Para Frontend: el sign-up exige `invitationToken`; hasta que `/registro` lo mande, el alta de profesional da 403 (`invitaciones-duenos-implementacion.md` §1).
 - E2E pendientes de sus dueños: fallan las que crean cuentas por el registro abierto (detalle en la evidencia); helper nuevo `tests/e2e/support/owners.ts`.
 - La base de desarrollo necesita `npm run db:migrate` (migración 0010) antes de usar la rama.
 - DIR-05 ya no está bloqueada (lo de "Pendiente bloqueado por el Director" quedó viejo).
 - Procesos (2026-12-26): `next start` en 3101 (PID 14372) y 3106 (PID 7484), parados; app de E2E en 3105 (la cierra Playwright). `beni-wt-db-1` (5433, base propia `beni_be_inv`, borrada) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
+- Procesos B12/B13 (2026-12-26): `next start` en 3101 (PID 14456), parado. `beni-wt-db-1` (5433, base propia `beni_be_b12`, borrada) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.

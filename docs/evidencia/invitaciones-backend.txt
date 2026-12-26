@@ -359,3 +359,35 @@ movil-pixel y movil-iphone de QA no se corrieron. La config de Frontend (1280 y 
 3) tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por 
    > 52 |   await expect(page).toHaveURL(/\/registro\/revisa-tu-email/); | Error: expect(page).toHaveURL(expected) failed Received string:  "http://127.0.0.1:3106/registro"
    tests\e2e\frontend\ayuda.ts:52 < tests\e2e\frontend\pantallas-dueno.spec.ts:28 < tests\e2e\frontend\pantallas-dueno.spec.ts:27
+
+===== B12 y B13 (D-62), 2026-12-26, commit 33a3322 =====
+npm run lint: exit 0
+> eslint
+npm run typecheck: exit 0
+✓ Types generated successfully
+npm run test: exit 0
+ Test Files  18 passed (18)
+      Tests  267 passed (267)
+npm run test:db: exit 0
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":249,"reprogramar":279,"cancelar":258}
+ Test Files  20 passed (20)
+      Tests  493 passed (493)
+npm run build: exit 0
+
+--- Tiempos de POST access-requests (vitest duenos.test.ts, --disable-console-intercept) ---
+[medicion] POST access-requests, mediana ms (n=8): {"nuevo":409,"repetido":407,"duenio":409,"trampa":405}
+
+--- next start 127.0.0.1:3101, base propia beni_be_b12 (HTTP real, sin navegador) ---
+sign-up sin token:        403 INVITATION_REQUIRED
+sign-up token inventado:  403 INVITATION_REQUIRED
+sign-up con su token:     200
+cuentas smoke-pro: 1
+pedido nuevo:    202 0.416s
+pedido repetido: 202 0.409s
+pedido trampa:   202 0.409s
+guardados: 1; contador global: 3
+
+Better Auth 1.7.31: el paquete no trae carpeta de docs; verificado en el codigo instalado.
+dist/api/routes/sign-up.mjs acepta campos extra en el body y solo guarda los declarados (parseUserInput);
+dist/api/dispatch.mjs corre hooks.before con el body recibido.
+No cubre: el recorrido en navegador. /registro todavia no manda invitationToken (Frontend).
