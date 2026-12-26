@@ -194,7 +194,7 @@ export const enlaceInstagram = (usuario: string) => `https://www.instagram.com/$
 /* ---------- Archivo .ics (decisión 16) ---------- */
 
 function escaparIcs(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 }
 
 const fechaIcs = (iso: string) =>
