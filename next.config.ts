@@ -12,16 +12,26 @@ const securityHeaders = [
     : []),
 ];
 
+const privateLinkHeaders = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "Cache-Control", value: "no-store" },
+  { key: "X-Robots-Tag", value: "noindex" },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // QA-G-04: en `next dev` el indicador y el aviso de "Insights" tapaban el pie del menú del panel.
   // `devIndicators` no oculta los Insights: para eso, solo se validan las rutas que exportan `instant`.
   devIndicators: false,
   experimental: { instantInsights: { validationLevel: "manual-warning" } },
-  // `next dev` registra cada URL: las que llevan el token de invitación quedan afuera.
-  logging: { incomingRequests: { ignore: [/\/api\/v1\/invitations\//, /\/invitacion\//] } },
+  // `next dev` registra cada URL: las que llevan un token (invitación o gestión) quedan afuera.
+  logging: { incomingRequests: { ignore: [/\/api\/v1\/(invitations|manage)\//, /\/(invitacion|gestion)\//] } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // La regla posterior gana: el link de gestión no sale en el referer, ni se guarda, ni se indexa (I16).
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/gestion/:path*", headers: privateLinkHeaders },
+    ];
   },
   // D-45: lo que `src/proxy.ts` marcó como inexistente va a una dirección sin ruta, que responde 404. Las
   // direcciones son las mismas de su matcher, así ningún pedido llega acá sin pasar por el Proxy.
