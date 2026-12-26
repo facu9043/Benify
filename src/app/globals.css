@@ -295,7 +295,7 @@
     min-height: 60px; font-size: var(--text-caption); font-weight: 500; text-decoration: none; color: var(--color-mid-gray);
     border-top: 2px solid transparent;
   }
-  .app-tabs a[aria-current="page"] { color: var(--color-ink); border-top-color: var(--color-ink); }
+  .app-tabs a[aria-current="page"], .app-tabs a.activo { color: var(--color-ink); border-top-color: var(--color-ink); }
 
   .nav-lateral a {
     display: flex; align-items: center; gap: 0.75rem; min-height: 40px; padding: 0 0.75rem;
@@ -328,6 +328,24 @@
     font-weight: 500; text-decoration: none;
   }
   .chip-filtro[aria-pressed="true"], .chip-filtro[aria-current="true"] { background: var(--color-ink); color: #fafafa; border-color: var(--color-ink); }
+
+  /* Opciones en pildora con radio o checkbox nativo (lo elegido lleva tilde, no solo color) */
+  .opciones-chip { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .opcion-chip { position: relative; display: inline-flex; }
+  .opcion-chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .opcion-chip input:disabled { cursor: not-allowed; }
+  .opcion-chip span {
+    display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0 16px;
+    border-radius: var(--radius-pill); border: 1px solid var(--color-control-border); background: var(--color-paper);
+    font-weight: 500; transition: background-color var(--dur-fast) var(--ease-out);
+  }
+  .opcion-chip span .icono { display: none; width: 16px; height: 16px; }
+  .opcion-chip:hover span { background: var(--color-surface-alt); }
+  .opcion-chip input:checked + span { background: var(--color-ink); color: #fafafa; border: 2px solid var(--color-ink); padding: 0 15px; }
+  .opcion-chip input:checked + span .icono { display: inline; }
+  .opcion-chip input:focus-visible + span { outline: 2px solid var(--color-brand-strong); outline-offset: 2px; }
+  .opcion-chip input:disabled + span { border-style: dashed; color: var(--color-mid-gray); }
+  .opcion-chip input:checked:disabled + span { background: var(--color-mid-gray); border-color: var(--color-mid-gray); color: #fafafa; }
 
   /* Horario semanal */
   .tramo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
