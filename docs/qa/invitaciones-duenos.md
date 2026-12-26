@@ -156,3 +156,63 @@ npx playwright test -c playwright.frontend.config.ts
 Guía (app ya levantada en 3135 y `admin:crear` hecho): `node tests/qa-guia/admin-crear.mjs <carpeta> <respuestas.json>` y `node tests/qa-guia/guia.mjs <repo> <carpeta> <carpeta-de-capturas>`.
 
 Las pruebas de QA reinician el contador del tope de pedidos (`app_rate_limit`) y cambian fechas solo de filas propias: usar siempre una base de pruebas.
+
+## Re-test 2026-12-26
+
+Código de app en `05ab6d1` (correcciones `60aa0ee`, `b59c352`, `69aa38b`, `0581370`, `52c1131`). Evidencia: `docs/evidencia/invitaciones-qa-retest.txt`.
+
+### Veredictos por alcance
+
+| Alcance | Veredicto | Motivo |
+|---|---|---|
+| Invitaciones (HU-INV-01..16, §5.3) | **APROBADO** | QAI-01 y QAI-02 corregidos; suites en verde. |
+| Regresión de formularios (`Formulario` común) | **APROBADO** | Reserva, gestión, panel, cuenta y administración sin fallas en las suites ni en el recorrido con teclado. |
+| Guía `docs/PROBAR-EN-TU-PC.md` | **APROBADA** | Recorrida en un clon limpio con base vacía: todos los pasos funcionan. Requiere la preparación de "Antes de entregarla". |
+
+### Resultados
+
+| Suite | Resultado |
+|---|---|
+| `npm run lint` / `typecheck` | exit 0 |
+| `npm test` | 283 de 283 |
+| `npm run test:db` | 498 de 498 |
+| `npm run test:e2e` (escritorio, Pixel 7, iPhone 13) | 335 pasadas, 157 salteadas (por proyecto), 0 rojas. QAI-01 y QAI-02 sin `test.fail` |
+| E2E de Frontend (1280 y 375) | 76 pasadas, 6 salteadas |
+
+### Defectos anteriores
+
+| ID | Estado | Comprobación |
+|---|---|---|
+| QAI-01 | Cerrado | 360 px: emails de 59 y 116 caracteres, desde Invitaciones y desde Pedidos, 360 de 360 px (`invitaciones-qa-retest-qai01.png`) |
+| QAI-02 | Cerrado | Con teclado, foco en el primer campo inválido y anuncio "Hay N campos para revisar." en `/registro`, diálogo de invitar, Equipo, Servicios, Bloqueos y Configuración. En la reserva, el error sale con `role=alert`. Verificado en el árbol del navegador, no con un lector real |
+| GUIA-01 | Cerrado | `npm run ultimo-link -- amigo@example.com` en PowerShell da una sola línea `http://` de 84 caracteres; pegada tal cual abre "Te invitaron a BENi" (`invitaciones-qa-retest-guia-invitacion.png`) |
+| GUIA-02 | Cerrado | `.env.example` con `127.0.0.1`; el ingreso funciona. El `.env.local` del Director lo verificó el Líder (no lo leí) |
+
+### Antes de entregarle la guía al Director
+
+- Su carpeta `BENi` está hoy en `integracion/v1` (`git worktree list`) y `invitaciones/duenos` está tomada por el worktree: el paso 3 mostraría otra rama. El Líder tiene que dejarla lista.
+- Su `npm run dev` en 3100 tiene que estar detenido antes de `npm ci`.
+- Si ya tiene una cuenta con su email, `admin:crear` la rechaza (CA-15.4): conviene avisarle que use un email sin cuenta. No reproducido.
+
+### Preexistente (no cambia el veredicto)
+
+**QAI-03: la tarjeta "¿Quiénes lo hacen?" no tiene margen interior.**
+- Severidad: Baja. Dueño: Frontend.
+- Dónde: `/panel/servicios/nuevo` y la edición de un servicio.
+- Pasos: 1. Ingresar como dueño. 2. Abrir Servicios, "Nuevo servicio", en escritorio. 3. Mirar la tarjeta de la derecha.
+- Esperado: el mismo margen interior que las demás tarjetas. Obtenido: el título y las casillas tocan el borde.
+- Causa probable: `.grupo-campos { padding: 0; border: 0 }` (`src/app/globals.css`) pisa a `.tarjeta`.
+- Ya estaba en `main` (viene de `67f5ac8`). Evidencia: `invitaciones-qa-retest-teclado-servicio.png`.
+
+Informativo: en la guía, el párrafo sobre `ultimo-link` quedó entre los pasos 3 y 4 de "Como el amigo que acepta la invitación"; se entiende, pero corta la lista. Después de aceptar, `ultimo-link -- <email del amigo>` puede responder que el último email no tiene links (aviso de reserva nueva); es el comportamiento esperado.
+
+### No probado en el re-test
+
+- Lector de pantalla real, Safari/WebKit, Firefox y celulares físicos.
+- El foco al error no lo comprobé a mano en cada uno de los formularios; revisé los de la tabla y el resto lo cubren las suites.
+- `admin:crear` en una terminal real y `Ctrl + C` (usé una TTY simulada y terminé los procesos por PID).
+- La guía sobre la carpeta y la base reales del Director (con datos previos).
+
+### Cómo reproducir la guía y el teclado
+
+Con la copia levantada en 3135 y `admin:crear` hecho: `node tests/qa-guia/guia.mjs <repo> <copia> <capturas>` y después `node tests/qa-guia/teclado.mjs <repo> <capturas>` (el segundo exige que el super-admin no tenga segundo factor: borrar su fila de `two_factor` y poner `two_factor_enabled=false`, solo en la base de la copia).

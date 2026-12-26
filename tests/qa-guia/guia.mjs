@@ -1,7 +1,7 @@
 // Recorre docs/PROBAR-EN-TU-PC.md en Chromium real contra la copia limpia (puerto 3135).
 import { createRequire } from "node:module";
 import { createHmac } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 const [repo, copy, shots] = process.argv.slice(2);
@@ -123,30 +123,23 @@ await step('Existe "Invitaciones" -> "Invitar por email"', async () => {
   await admin.keyboard.press("Escape");
 });
 
-const outbox = path.join(copy, ".data", "outbox");
-let literal = "";
 let link = "";
-await step('El archivo más nuevo de .data\\outbox tiene la línea "text" con el link', async () => {
-  const newest = readdirSync(outbox).map((f) => path.join(outbox, f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
-  const raw = readFileSync(newest, "utf8");
-  const line = raw.split(/\r?\n/).find((l) => l.trim().startsWith('"text"'));
-  if (!line) throw new Error("no hay línea que empiece con \"text\"");
-  out(`      archivo: ${path.basename(newest)}`);
-  out(`      línea:   ${line.trim().replace(/(invitacion-negocio\/)[A-Za-z0-9_-]{35}/, "$1…")}`);
-  // Literal: "desde http://127.0.0.1:…/ hasta antes de las comillas".
-  literal = line.slice(line.indexOf(BASE), line.indexOf('"', line.indexOf(BASE)));
-  link = /https?:\/\/[^\s"\\]+/.exec(line)[0];
-  return `lo que dice la guía que se copie tiene ${literal.length} caracteres; el link real tiene ${link.length}`;
+const ultimo = (args) => spawnSync("powershell.exe", ["-NoProfile", "-Command", "npm run ultimo-link" + args + "; exit $LASTEXITCODE"], { cwd: copy, encoding: "utf8" });
+const mask = (t) => t.replace(/(invitacion-negocio\/|gestion\/|token=)[A-Za-z0-9_-]{10,}/g, "$1…");
+await step("npm run ultimo-link -- amigo@example.com (PowerShell) imprime una sola línea que empieza con http://", async () => {
+  const r = ultimo(" -- amigo@example.com");
+  out(mask(r.stdout + r.stderr).trim().replace(/^/gm, "      | "));
+  const lines = r.stdout.split(/\r?\n/).filter((l) => l.startsWith("http://"));
+  if (r.status !== 0 || lines.length !== 1) throw new Error("exit " + r.status + ", líneas http: " + lines.length);
+  link = lines[0];
+  return "exit 0, " + link.length + " caracteres";
 });
-await step("Pegar en incógnito lo copiado tal como dice la guía y ver la invitación", async () => {
-  await friend.goto(literal);
-  await friend.getByRole("heading", { name: /Te invitaron a BENi|Esta invitación venció o ya se usó/ }).waitFor();
-  const h = await friend.locator("h1").first().innerText();
-  await friend.screenshot({ path: path.join(shots, "invitaciones-qa-guia-link-literal.png") });
-  if (!h.startsWith("Te invitaron")) throw new Error(`se ve "${h}" (URL: …${decodeURIComponent(friend.url()).slice(-60)})`);
-});
-await step("Con el link bien cortado: Continuar, nombre y contraseña, llegar al alta (datos precargados)", async () => {
+await step("Pegar en incógnito la línea copiada, tal cual, y ver la invitación", async () => {
   await friend.goto(link);
+  await friend.getByRole("heading", { name: "Te invitaron a BENi" }).waitFor();
+  await friend.screenshot({ path: path.join(shots, "invitaciones-qa-retest-guia-invitacion.png") });
+});
+await step("Continuar, nombre y contraseña, llegar al alta (datos precargados)", async () => {
   await friend.getByRole("button", { name: "Continuar" }).click();
   await friend.getByLabel("Elegí una contraseña").fill("clave-del-amigo-qa-5521");
   await friend.getByLabel("Repetí la contraseña").fill("clave-del-amigo-qa-5521");
@@ -163,32 +156,70 @@ await step("Con el link bien cortado: Continuar, nombre y contraseña, llegar al
 await step("La agenda dice Próximamente", async () => {
   await friend.getByText(/Próximamente/i).first().waitFor();
 });
-await step("Cargar servicios (pantalla Servicios)", async () => {
-  await friend.goto("/panel/servicios");
-  await friend.getByRole("button", { name: /servicio/i }).or(friend.getByRole("link", { name: /servicio/i })).filter({ hasText: /Nuevo|Agregar|Crear/ }).first().click();
-  await friend.getByLabel("Nombre", { exact: false }).first().fill("Corte Navaja");
+const nav = async (label) => {
+  await friend.goto("/panel/agenda");
+  await friend.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: label }).click();
+  await friend.locator("main h1").first().waitFor();
+};
+await step("Cargar un servicio desde la pantalla Servicios", async () => {
+  await nav("Servicios");
+  await friend.getByRole("link", { name: "Nuevo servicio" }).first().click();
+  await friend.getByLabel("Nombre", { exact: true }).fill("Corte Navaja");
+  await friend.getByLabel("Duración").fill("30");
+  await friend.getByLabel("Precio").fill("5000");
+  for (const box of await friend.getByRole("group", { name: "¿Quiénes lo hacen?" }).getByRole("checkbox").all()) await box.check();
+  await friend.getByRole("button", { name: "Crear servicio" }).click();
+  await friend.waitForURL(/\/panel\/servicios$/);
+  await friend.getByText("Corte Navaja").first().waitFor();
 });
-for (const [route, label] of [["/panel/horarios", "Horarios"], ["/panel/bloqueos", "Bloqueos y feriados"], ["/panel/equipo", "Equipo"], ["/panel/pagina", "Mi página y color"]]) {
-  await step(`Existe la sección "${label}"`, async () => {
-    await friend.goto("/panel/agenda");
-    await friend.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: label }).click();
-    await friend.waitForURL(new RegExp(route));
-    await friend.locator("main h1").first().waitFor();
-    return await friend.locator("main h1").first().innerText();
-  });
-}
-await step("Cargar servicio y horario (por la API de la sesión) y reservar en la página propia", async () => {
-  const api = async (method, url, body) =>
-    friend.evaluate(async ({ method, url, body }) => {
-      const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
-      return { status: r.status, json: await r.json().catch(() => null) };
-    }, { method, url, body });
-  const pro = (await api("GET", "/api/v1/panel/professionals")).json[0].id;
-  const s = await api("POST", "/api/v1/panel/services", { name: "Corte Navaja", durationMin: 30, priceCents: 500000, professionalIds: [pro] });
-  if (s.status !== 201) throw new Error(JSON.stringify(s));
-  const w = await api("PUT", `/api/v1/panel/professionals/${pro}/schedule`, { weekly: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "09:00", end: "20:00" })) });
-  if (w.status !== 200) throw new Error(JSON.stringify(w));
+await step("Cargar horarios desde la pantalla Horarios", async () => {
+  await nav("Horarios");
+  for (const day of ["sábado", "domingo", "lunes", "martes", "miércoles", "jueves", "viernes"]) {
+    const add = friend.getByRole("button", { name: "Agregar tramo el " + day });
+    await add.waitFor();
+    if (await friend.locator("li").filter({ has: add }).getByText("No atiende").count()) await add.click();
+  }
+  const save = friend.getByRole("button", { name: /^Guardar (mi horario|horario de)/ });
+  if (await save.isEnabled()) {
+    await save.click();
+    await friend.getByText(/Guardamos /).waitFor();
+    return "guardado";
+  }
+  return "ya tenía los 7 días";
+});
+await step("Cargar un bloqueo desde la pantalla Bloqueos y feriados", async () => {
+  await nav("Bloqueos y feriados");
+  const box = friend.getByRole("region", { name: "Nuevo bloqueo" });
+  await box.locator("label.opcion-chip", { hasText: "Un día entero" }).click();
+  await box.getByLabel("Fecha").fill("2027-03-15");
+  await box.locator("button[type=submit]").click();
+  await box.getByText(/queda bloqueado/).waitFor();
+});
+await step("Sumar a alguien desde la pantalla Equipo", async () => {
+  await nav("Equipo");
+  await friend.getByLabel("Nombre que ven tus clientes").fill("Caro QA");
+  await friend.getByRole("button", { name: "Sumar al equipo" }).click();
+  await friend.getByRole("main").getByText("Caro QA").first().waitFor();
+});
+await step('Cambiar el color en "Mi página y color"', async () => {
+  await nav("Mi página y color");
+  await friend.locator("#color-hex").fill("#0f766e");
+  await friend.getByRole("button", { name: "Guardar color" }).click();
+  await friend.waitForLoadState("networkidle");
+  await friend.reload();
+  await friend.locator("#color-hex").waitFor();
+  const v = await friend.locator("#color-hex").inputValue();
+  if (v.toLowerCase() !== "#0f766e") throw new Error("quedó " + v);
+});
+await step("Abrir su página pública y reservar", async () => {
   await book(customer, "la-navaja-qa", "Corte Navaja");
+});
+await step("npm run ultimo-link sin email, con mayúsculas y con un email sin mensajes", async () => {
+  const last = ultimo("");
+  const upper = ultimo(" -- AMIGO@Example.com");
+  const none = ultimo(" -- nadie@example.com");
+  for (const r of [last, upper, none]) out(mask("[exit " + r.status + "] " + r.stdout + r.stderr).trim().replace(/^/gm, "      | "));
+  if (last.status !== 0 || !upper.stderr.includes("para amigo@example.com") || none.status !== 1) throw new Error("salida inesperada");
 });
 await browser.close();
 out(`\nPasos con falla: ${failures.length}${failures.length ? `: ${failures.join(" | ")}` : ""}`);

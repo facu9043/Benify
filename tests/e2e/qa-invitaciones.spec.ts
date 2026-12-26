@@ -950,11 +950,10 @@ test.describe("reglas del servidor (una vez, en escritorio)", () => {
     }
   });
 
-  /* Defectos abiertos. `test.fail` los deja corriendo: cuando se corrijan, Playwright los marca en rojo
-     ("esperaba fallar") y hay que quitar la marca. Detalle en docs/qa/invitaciones-duenos.md. */
+  /* Regresión de defectos corregidos (QAI-01 en 52c1131, QAI-02 en 0581370).
+     Detalle en docs/qa/invitaciones-duenos.md. */
 
   test("QAI-01: el aviso 'Invitación enviada a {email}' no desborda a 360 px", async ({ browser, baseURL }, info) => {
-    test.fail(true, "QAI-01 abierto (Frontend): el email del aviso no corta");
     const { actor: admin } = await superAdmin(browser, baseURL!, info);
     const usualEmail = `maria.fernanda.gonzalez.barberia.${RUN}@gmail.example.com`;
     tracker.emails.push(usualEmail);
@@ -971,7 +970,6 @@ test.describe("reglas del servidor (una vez, en escritorio)", () => {
   });
 
   test("QAI-02: los errores de 'Solicitar acceso' se anuncian (spec 5.3)", async ({ browser, baseURL }, info) => {
-    test.fail(true, "QAI-02 abierto (Frontend): ni región viva ni foco al campo con error");
     const v = await person(browser, baseURL!, "anuncio", info);
     await v.page.goto("/registro");
     await v.page.getByRole("button", { name: "Enviar pedido" }).click();

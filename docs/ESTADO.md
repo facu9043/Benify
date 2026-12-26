@@ -113,3 +113,8 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 
 - Frontend, QAI-01 y QAI-02 (2026-12-26): corregidos en `0581370` (Formulario común: foco al primer error y región viva; GrupoCampos) y `52c1131` (emails largos cortan en avisos). Lint, typecheck, `npm test` (283) y build bien; E2E de Frontend 76 pasadas, 6 salteadas. Evidencia al final de `docs/evidencia/invitaciones-frontend.txt`. Falta re-test de QA: QAI-01 y QAI-02 de `qa-invitaciones.spec.ts` ahora deberían fallar por "pasar inesperadamente" hasta que QA quite `test.fail`.
 - Procesos de Frontend, QAI (2026-12-26): `beni-wt-db-1` (5433, base `beni`) parado y eliminado, volumen conservado. App de E2E en 3111 (la levanta y cierra Playwright). No quedó nada levantado. No se tocó el 3100 ni el 5435.
+
+## Re-test de QA de invitaciones (2026-12-26)
+- **Invitaciones APROBADO, regresión de formularios APROBADO, guía APROBADA** (`docs/qa/invitaciones-duenos.md`, "Re-test 2026-12-26"). QAI-01, QAI-02, GUIA-01 y GUIA-02 cerrados. Preexistente abierto: QAI-03 (Baja, Frontend: tarjeta "¿Quiénes lo hacen?" sin margen interior).
+- Antes de entregar la guía (Líder): dejar la carpeta `BENi` en la rama con las invitaciones (hoy `integracion/v1`) y con su `npm run dev` detenido.
+- Procesos de QA: E2E en 3130 (Playwright) y 3131 (`next start`, PID 22228, parado). Guía en 3135: `next dev` (árbol 16560) y `cron:local` (árbol 11820), parados. Proyecto `beni-qa-guia` eliminado con su volumen. `beni-wt` eliminado (volúmenes conservados), base `beni_qa_inv` borrada, 13 emails de prueba del outbox del worktree borrados. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.

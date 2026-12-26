@@ -1,0 +1,173 @@
+Re-test QA de invitaciones de duenos y guia. 2026-12-26. Rama invitaciones/duenos, codigo de app en 05ab6d1.
+Entorno: Windows 11, Chromium de Playwright. Suites: beni-wt 5433/5434, base propia beni_qa_inv (borrada). E2E en 3130 y 3131. Guia: clon limpio, proyecto beni-qa-guia en 5433 (beni-wt detenido), app en 3135.
+
+== npm run lint ==
+> eslint
+
+== npm run typecheck ==
+✓ Types generated successfully
+
+== npm run test ==
+ Test Files  20 passed (20)
+      Tests  283 passed (283)
+   Duration  1.23s (import 66%, tests 18%, transform 10%, worker 5%)
+
+== npm run test:db ==
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":257,"reprogramar":288,"cancelar":250}
+ Test Files  20 passed (20)
+      Tests  498 passed (498)
+   Duration  317.07s (tests 92%, import 8%)
+
+== npm run test:e2e (escritorio, Pixel 7, iPhone 13), 3130 ==
+  ok  72 [escritorio] › tests\e2e\frontend\invitaciones.spec.ts:752:1 › QAI-01 y QAI-02 en administración: a 360 px el email largo corta, y el error del diálogo se enfoca y se anuncia (1.5s)
+  ok 148 [escritorio] › tests\e2e\qa-invitaciones.spec.ts:956:3 › reglas del servidor (una vez, en escritorio) › QAI-01: el aviso 'Invitación enviada a {email}' no desborda a 360 px (1.1s)
+  ok 149 [escritorio] › tests\e2e\qa-invitaciones.spec.ts:972:3 › reglas del servidor (una vez, en escritorio) › QAI-02: los errores de 'Solicitar acceso' se anuncian (spec 5.3) (457ms)
+  ok 236 [movil-pixel] › tests\e2e\frontend\invitaciones.spec.ts:752:1 › QAI-01 y QAI-02 en administración: a 360 px el email largo corta, y el error del diálogo se enfoca y se anuncia (1.5s)
+  -  312 [movil-pixel] › tests\e2e\qa-invitaciones.spec.ts:956:3 › reglas del servidor (una vez, en escritorio) › QAI-01: el aviso 'Invitación enviada a {email}' no desborda a 360 px
+  -  313 [movil-pixel] › tests\e2e\qa-invitaciones.spec.ts:972:3 › reglas del servidor (una vez, en escritorio) › QAI-02: los errores de 'Solicitar acceso' se anuncian (spec 5.3)
+  ok 400 [movil-iphone] › tests\e2e\frontend\invitaciones.spec.ts:752:1 › QAI-01 y QAI-02 en administración: a 360 px el email largo corta, y el error del diálogo se enfoca y se anuncia (1.5s)
+  -  476 [movil-iphone] › tests\e2e\qa-invitaciones.spec.ts:956:3 › reglas del servidor (una vez, en escritorio) › QAI-01: el aviso 'Invitación enviada a {email}' no desborda a 360 px
+  -  477 [movil-iphone] › tests\e2e\qa-invitaciones.spec.ts:972:3 › reglas del servidor (una vez, en escritorio) › QAI-02: los errores de 'Solicitar acceso' se anuncian (spec 5.3)
+  157 skipped
+  335 passed (15.3m)
+(Los 'no se pudo enviar ... EEXIST' del log son de la prueba EML-06, que rompe la bandeja a proposito.)
+
+== playwright.frontend.config.ts con FE_BASE_URL=http://127.0.0.1:3131 ==
+  6 skipped
+  76 passed (5.3m)
+
+== Guia: comandos en PowerShell en el clon limpio ==
+git branch --show-current -> invitaciones/duenos; npm ci exit 0 (4 vulnerabilidades moderadas); db:up, db:migrate, db:seed exit 0; npm run dev -- -p 3135 'Ready'; npm run cron:local:
+Llamando a http://127.0.0.1:3135/api/cron/notifications cada 60 s. Ctrl+C para cortar.
+07:47:21 cron de emails: 200 {"processed":0,"sent":0,"failed":0,"skipped":0}
+admin:crear con TTY simulada (tests/qa-guia/admin-crear.mjs): 'Listo', exit 0
+
+== Guia, recorrido en navegador, corrida 1 (3 fallas de mi script, no de la app) ==
+OK    Abrir http://127.0.0.1:PUERTO -> 200 "BENi"
+OK    Ingresar y configurar la verificación en dos pasos (clave escrita a mano) -> 10 códigos de respaldo; lista vacía "No hay pedidos nuevos."
+OK    Como cliente: reservar en /demo-barberia (celular emulado)
+OK    Como cliente: reservar en /demo-unas (celular emulado)
+OK    Como cliente: reservar en /demo-pestanas (celular emulado)
+OK    El link de la confirmación permite ver y cancelar
+OK    /no-existe muestra "No encontramos este negocio"
+OK    Amigo: /registro muestra "Solicitar acceso" y envía amigo@example.com
+OK    Admin: el pedido aparece y se toca "Invitar"
+OK    Existe "Invitaciones" -> "Invitar por email"
+      | > beni@0.1.0 ultimo-link
+      | > tsx scripts/ultimo-link.ts amigo@example.com
+      | 
+      | http://127.0.0.1:3135/invitacion-negocio/…
+      | Email para amigo@example.com: Te invitaron a BENi
+OK    npm run ultimo-link -- amigo@example.com (PowerShell) imprime una sola línea que empieza con http:// -> exit 0, 84 caracteres
+OK    Pegar en incógnito la línea copiada, tal cual, y ver la invitación
+OK    Continuar, nombre y contraseña, llegar al alta (datos precargados) -> precargado "La Navaja"
+OK    La agenda dice Próximamente
+OK    Cargar un servicio desde la pantalla Servicios
+OK    Cargar horarios desde la pantalla Horarios -> guardado
+FALLA Cargar un bloqueo desde la pantalla Bloqueos y feriados
+      locator.click: Timeout 30000ms exceeded.
+      Call log:
+        - waiting for getByRole('region', { name: 'Nuevo bloqueo' }).getByText('Un día entero')
+          - locator resolved to <span>…</span>
+        - attempting click action
+          2 × waiting for element to be visible, enabled and stable
+OK    Sumar a alguien desde la pantalla Equipo
+FALLA Cambiar el color en "Mi página y color"
+      locator.fill: Error: strict mode violation: getByRole('textbox', { name: 'Color' }) resolved to 2 elements:
+          1) <input type="color" value="#0a0a0a" class="selector-color" aria-label="Elegir color con el selector"/> aka getByRole('textbox', { name: 'Elegir color con el selector' })
+          2) <input maxlength="7" id="color-hex" value="#0a0a0a" spellcheck="false" autocapitalize="none" aria-describedby="color-ayuda" class="control num max-w-[12rem]"/> aka getByRole('textbox', { name: 'Color', exact: true })
+      
+      Call log:
+        - waiting for getByRole('textbox', { name: 'Color' })
+OK    Abrir su página pública y reservar
+      | [exit 0] 
+      | > beni@0.1.0 ultimo-link
+      | > tsx scripts/ultimo-link.ts
+      | 
+      | http://127.0.0.1:3135/gestion/…
+      | Email para cliente.guia@example.com: Tu turno en La Navaja
+      | [exit 1] 
+      | > beni@0.1.0 ultimo-link
+      | > tsx scripts/ultimo-link.ts AMIGO@Example.com
+      | 
+      | El último email (para amigo@example.com, "Nueva reserva: Corte Navaja, lunes, 28 de diciembre de 2026, 09:00") no tiene links.
+      | [exit 1] 
+      | > beni@0.1.0 ultimo-link
+      | > tsx scripts/ultimo-link.ts nadie@example.com
+      | 
+      | No hay emails para nadie@example.com en .data/outbox.
+FALLA npm run ultimo-link sin email, con mayúsculas y con un email sin mensajes
+      salida inesperada
+
+Pasos con falla: 3: Cargar un bloqueo desde la pantalla Bloqueos y feriados | Cambiar el color en "Mi página y color" | npm run ultimo-link sin email, con mayúsculas y con un email sin mensajes
+Causas: 'Un dia entero' = Playwright no permite clickear el span porque el radio transparente lo cubre (un clic real lo elige, ver teclado);
+'Color' = selector ambiguo de mi script; ultimo-link con mayusculas = esperaba exit 0 y el ultimo email del amigo ya era 'Nueva reserva', sin links.
+
+== Guia, corrida 2 desde base vacia (down -v, migrate, seed, admin:crear), script corregido ==
+OK    Abrir http://127.0.0.1:PUERTO -> 200 "BENi"
+OK    Ingresar y configurar la verificación en dos pasos (clave escrita a mano) -> 10 códigos de respaldo; lista vacía "No hay pedidos nuevos."
+OK    Como cliente: reservar en /demo-barberia (celular emulado)
+OK    Como cliente: reservar en /demo-unas (celular emulado)
+OK    Como cliente: reservar en /demo-pestanas (celular emulado)
+OK    El link de la confirmación permite ver y cancelar
+OK    /no-existe muestra "No encontramos este negocio"
+OK    Amigo: /registro muestra "Solicitar acceso" y envía amigo@example.com
+OK    Admin: el pedido aparece y se toca "Invitar"
+OK    Existe "Invitaciones" -> "Invitar por email"
+      | > beni@0.1.0 ultimo-link
+      | > tsx scripts/ultimo-link.ts amigo@example.com
+      | 
+      | http://127.0.0.1:3135/invitacion-negocio/…
+      | Email para amigo@example.com: Te invitaron a BENi
+OK    npm run ultimo-link -- amigo@example.com (PowerShell) imprime una sola línea que empieza con http:// -> exit 0, 84 caracteres
+OK    Pegar en incógnito la línea copiada, tal cual, y ver la invitación
+OK    Continuar, nombre y contraseña, llegar al alta (datos precargados) -> precargado "La Navaja"
+OK    La agenda dice Próximamente
+OK    Cargar un servicio desde la pantalla Servicios
+OK    Cargar horarios desde la pantalla Horarios -> guardado
+OK    Cargar un bloqueo desde la pantalla Bloqueos y feriados
+OK    Sumar a alguien desde la pantalla Equipo
+OK    Cambiar el color en "Mi página y color"
+OK    Abrir su página pública y reservar
+      | [exit 0] 
+      | > beni@0.1.0 ultimo-link
+      | > tsx scripts/ultimo-link.ts
+      | 
+      | http://127.0.0.1:3135/gestion/…
+      | Email para cliente.guia@example.com: Tu turno en La Navaja
+      | [exit 1] 
+      | > beni@0.1.0 ultimo-link
+      | > tsx scripts/ultimo-link.ts AMIGO@Example.com
+      | 
+      | El último email (para amigo@example.com, "Nueva reserva: Corte Navaja, lunes, 28 de diciembre de 2026, 09:00") no tiene links.
+      | [exit 1] 
+      | > beni@0.1.0 ultimo-link
+      | > tsx scripts/ultimo-link.ts nadie@example.com
+      | 
+      | No hay emails para nadie@example.com en .data/outbox.
+OK    npm run ultimo-link sin email, con mayúsculas y con un email sin mensajes
+
+Pasos con falla: 0
+
+== Apagar ==
+Ctrl+C no se puede enviar desde el agente: se terminaron los arboles de dev y cron:local por PID (16560, 11820). db:down exit 0, db:up exit 0; usuarios|negocios antes 2|4, despues 2|4.
+
+== Re-test QAI-01/QAI-02 y teclado (tests/qa-guia/teclado.mjs, 3135; 2FA del admin de la copia reiniciado por id) ==
+OK    QAI-02 /registro: Enter en 'Enviar pedido' vacío -> foco en "Nombre y apellido" (aria-invalid); anuncio "Hay 4 campos para revisar."
+OK    QAI-02 /registro: segundo envío, el foco va al siguiente campo con error -> foco en "Email" (aria-invalid); anuncio "Hay 3 campos para revisar."
+OK    Ingresar como administración
+OK    QAI-02 administración: diálogo 'Invitar por email' vacío, con teclado -> foco en "Email" (aria-invalid); anuncio "Hay 1 campo para revisar."
+OK    QAI-01: invitar a un email de 59 caracteres a 360 px -> aviso y lista 360/360
+OK    QAI-01: invitar a un email de 116 caracteres a 360 px -> aviso y lista 360/360
+OK    QAI-01: pedido con email largo, 'Invitar' desde /admin a 360 px -> aviso en pedidos 360/360
+OK    Ingresar como dueño con teclado (Enter)
+OK    Panel, Equipo: 'Sumar al equipo' vacío -> foco en "Nombre que ven tus clientes" (aria-invalid); anuncio "Hay 1 campo para revisar."
+OK    Panel, Servicios: 'Crear servicio' vacío -> foco en "Nombre" (aria-invalid); anuncio "Hay 3 campos para revisar."
+OK    Panel, Servicios: completar y crear solo con teclado
+OK    Panel, Bloqueos: hora de fin anterior a la de inicio -> foco en "Hasta" (aria-invalid); anuncio "Hay 1 campo para revisar."
+OK    Panel, Bloqueos: el radio se elige con un clic real sobre el texto del chip
+OK    Panel, Configuración: nombre vacío -> foco en "Nombre" (aria-invalid); anuncio "Hay 1 campo para revisar. / (vacío)"
+      {"error":"Elegí un servicio para seguir.","role":"alert","live":["Paso 1 de 5","Todavía no elegiste nada","Elegí un servicio para seguir."],"focus":"BUTTON "}
+OK    Reserva: 'Seguir' sin elegir servicio (se ve y se anuncia el error)
+
+Pasos con falla: 0
