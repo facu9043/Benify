@@ -1,0 +1,2 @@
+ALTER TABLE "time_off" ADD COLUMN "created_by" text;--> statement-breakpoint
+ALTER TABLE "time_off" ADD CONSTRAINT "time_off_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;

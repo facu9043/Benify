@@ -6,16 +6,15 @@ import { invalidatePublicPage } from "@/server/public-cache";
 import { createTimeOff, listTimeOff } from "@/server/repos/time-off";
 
 export const GET = route(async (request) => {
-  const { businessId, role, professionalId } = await requireMembership(request);
+  const { businessId, user, role, professionalId } = await requireMembership(request);
   const { from, to } = parseInput(timeOffQuerySchema, Object.fromEntries(new URL(request.url).searchParams));
-  return Response.json(await listTimeOff(businessId, from, to, role === "dueno" ? undefined : professionalId));
+  return Response.json(await listTimeOff(businessId, from, to, { userId: user.id, role, professionalId }));
 });
 
 export const POST = route(async (request) => {
-  const { businessId, role, professionalId } = await requireMembership(request);
+  const { businessId, user, role, professionalId } = await requireMembership(request);
   const input = parseInput(createTimeOffSchema, await readJson(request));
-  const ownOnly = role === "dueno" ? undefined : professionalId;
-  const created = await createTimeOff(businessId, input, ownOnly);
+  const created = await createTimeOff(businessId, input, { userId: user.id, role, professionalId });
   invalidatePublicPage(businessId);
   return Response.json(created, { status: 201 });
 });
