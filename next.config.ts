@@ -25,12 +25,13 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   experimental: { instantInsights: { validationLevel: "manual-warning" } },
   // `next dev` registra cada URL: las que llevan un token (invitación o gestión) quedan afuera.
-  logging: { incomingRequests: { ignore: [/\/api\/v1\/(invitations|manage)\//, /\/(invitacion|gestion)\//] } },
+  logging: { incomingRequests: { ignore: [/\/api\/v1\/(invitations|owner-invitations|manage)\//, /\/(invitacion|invitacion-negocio|gestion)\//] } },
   async headers() {
     // La regla posterior gana: el link de gestión no sale en el referer, ni se guarda, ni se indexa (I16).
     return [
       { source: "/:path*", headers: securityHeaders },
       { source: "/gestion/:path*", headers: privateLinkHeaders },
+      { source: "/invitacion-negocio/:path*", headers: privateLinkHeaders },
     ];
   },
   // D-45: lo que `src/proxy.ts` marcó como inexistente va a una dirección sin ruta, que responde 404. Las
@@ -38,8 +39,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        "/((?!(?:panel|ingresar|registro|favicon\\.ico)(?:/|\\.rsc|$))[^/]+)",
-        "/((?!(?:media|invitacion)/)[^/]+)/reservar",
+        "/((?!(?:admin|panel|ingresar|registro|favicon\\.ico)(?:/|\\.rsc|$))[^/]+)",
+        "/((?!(?:media|invitacion|invitacion-negocio)/)[^/]+)/reservar",
       ].map((source) => ({
         source,
         has: [{ type: "header" as const, key: "x-beni-slug-inexistente" }],

@@ -22,6 +22,10 @@ export const notFound = () => new ApiError(404, "NOT_FOUND", "No encontramos lo 
 export const noActiveBusiness = () => new ApiError(409, "NO_ACTIVE_BUSINESS", "Elegí un negocio para continuar.");
 export const ownerSuspended = () =>
   new ApiError(403, "OWNER_SUSPENDED", "Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.");
+export const ownerInvitationRequired = () =>
+  new ApiError(403, "OWNER_INVITATION_REQUIRED", "Para crear un negocio necesitás una invitación.");
+export const twoFactorRequired = () =>
+  new ApiError(403, "TWO_FACTOR_REQUIRED", "Configurá la verificación en dos pasos para continuar.");
 export const readOnly = () =>
   new ApiError(403, "READ_ONLY", "El negocio está suspendido: por ahora el panel es solo de lectura.");
 export const unsupportedMediaType = (message: string) => new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", message);

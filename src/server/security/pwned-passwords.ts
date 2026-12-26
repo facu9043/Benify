@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { BetterAuthPlugin } from "better-auth";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 
@@ -41,4 +42,24 @@ export function failOpenPwnedPasswords(timeoutMs = TIMEOUT_MS): BetterAuthPlugin
       };
     },
   };
+}
+
+/** La misma consulta por k-anonimato fuera de Better Auth (script de super-admin), también fail-open. */
+export async function isPasswordPwned(password: string, timeoutMs = TIMEOUT_MS): Promise<boolean> {
+  const hash = createHash("sha1").update(password).digest("hex").toUpperCase();
+  try {
+    const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`, {
+      headers: { "Add-Padding": "true" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    const suffix = hash.slice(5);
+    return (await response.text()).split("\n").some((line) => {
+      const [found, times] = line.trim().split(":");
+      return found === suffix && Number(times) > 0;
+    });
+  } catch {
+    console.warn("haveIBeenPwned no respondió; se acepta la contraseña sin verificar (D-26)");
+    return false;
+  }
 }

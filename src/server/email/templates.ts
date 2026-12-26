@@ -65,6 +65,32 @@ export const invitationEmail = (to: string, businessName: string, url: string) =
     { label: "Aceptar la invitación", url },
   );
 
+/** Un nombre con forma de dirección se volvería un link en el cliente de correo (RNF-INV-08). */
+const LOOKS_LIKE_LINK = /:\/\/|www\.|\/|@|\p{L}\.\p{L}{2,}/u;
+
+/** Invitación de dueño (spec "Email nuevo"). */
+export function ownerInvitationEmail(to: string, name: string | null, url: string, hasAccount: boolean): EmailMessage {
+  const greeting = name && !LOOKS_LIKE_LINK.test(name) ? `Hola ${name},` : "Hola,";
+  const body = hasAccount
+    ? "Te habilitamos para crear tu negocio en BENi. Tocá el botón e ingresá con tu contraseña de siempre."
+    : "Te invitamos a usar BENi para los turnos de tu negocio. Tocá el botón para crear tu cuenta.";
+  const footer = "El link vence en 24 horas y se puede usar una sola vez. Si no lo esperabas, ignorá este mensaje.";
+  const label = "Aceptar la invitación";
+  const html = [
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<p>${escapeHtml(body)}</p>`,
+    `<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0a0a0a;color:#ffffff;text-decoration:none">${label}</a></p>`,
+    `<p>Si el botón no funciona, copiá esta dirección en tu navegador:<br>${escapeHtml(url)}</p>`,
+    `<p>${escapeHtml(footer)}</p>`,
+  ].join("\n");
+  return {
+    to,
+    subject: "Te invitaron a BENi",
+    html,
+    text: [greeting, body, `${label}: ${url}`, footer].join("\n\n"),
+  };
+}
+
 export interface BookingEmailData {
   businessName: string;
   serviceName: string;

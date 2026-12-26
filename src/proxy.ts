@@ -14,15 +14,15 @@ import { slugExists, slugIsKnown } from "@/server/services/slug-exists";
  * manda a una dirección sin ruta: Next responde 404 con `app/not-found.tsx`. No se usa `NextResponse.rewrite`: exige URL absoluta y, con
  * el servidor en 127.0.0.1, Next la toma por externa y el pedido entra en bucle.
  *
- * Quedan afuera solo las direcciones que atiende otra ruta: `/panel`, `/ingresar`, `/registro`,
- * `favicon.ico`, `/media/*` e `/invitacion/*`. Lo que tiene más segmentos no coincide con el matcher.
+ * Quedan afuera solo las direcciones que atiende otra ruta: `/panel`, `/ingresar`, `/registro`, `/admin`,
+ * `favicon.ico`, `/media/*`, `/invitacion/*` e `/invitacion-negocio/*`. Lo que tiene más segmentos no coincide con el matcher.
  * Al agregar un archivo o una ruta de un segmento (p. ej. `robots.ts`), excluirlo acá y en
  * `next.config.ts` (una prueba exige que las dos listas sean iguales).
  */
 export const config = {
   matcher: [
-    "/((?!(?:panel|ingresar|registro|favicon\\.ico)(?:/|\\.rsc|$))[^/]+)",
-    "/((?!(?:media|invitacion)/)[^/]+)/reservar",
+    "/((?!(?:admin|panel|ingresar|registro|favicon\\.ico)(?:/|\\.rsc|$))[^/]+)",
+    "/((?!(?:media|invitacion|invitacion-negocio)/)[^/]+)/reservar",
   ],
 };
 

@@ -1,13 +1,19 @@
 import type { MembershipRole } from "@/contracts/business";
 import { uuidSchema } from "@/contracts/common";
 import { auth } from "../auth";
+import { describeError } from "../log";
+import { writeAudit } from "../repos/audit";
 import { findMembership } from "../repos/membership";
-import { forbidden, noActiveBusiness, notFound, readOnly, unauthenticated } from "./errors";
+import { clientIp } from "../security/client-ip";
+import { enforceRateLimit } from "../security/rate-limit";
+import { ApiError, forbidden, noActiveBusiness, notFound, readOnly, twoFactorRequired, unauthenticated } from "./errors";
 
 export interface SessionContext {
   sessionId: string;
   activeBusinessId: string | null;
   user: { id: string; name: string; email: string; emailVerified: boolean };
+  isSuperAdmin: boolean;
+  twoFactorEnabled: boolean;
 }
 
 export interface MembershipContext extends SessionContext {
@@ -24,7 +30,49 @@ export async function requireSession(request: Request): Promise<SessionContext> 
     sessionId: data.session.id,
     activeBusinessId: data.session.activeBusinessId ?? null,
     user: { id, name, email, emailVerified },
+    isSuperAdmin: data.user.isSuperAdmin,
+    twoFactorEnabled: Boolean(data.user.twoFactorEnabled),
   };
+}
+
+export interface AdminContext {
+  userId: string;
+  ip: string;
+}
+
+/** Tope de registros de rechazos: la auditoría no se puede purgar y los puede provocar cualquiera. */
+const DENIED_PER_HOUR = 20;
+
+async function recordDeniedAdmin(request: Request, userId: string | null) {
+  try {
+    const ip = clientIp(request);
+    await enforceRateLimit(`admin-denied:${ip}`, DENIED_PER_HOUR, 60 * 60);
+    await writeAudit({
+      actorUserId: userId ?? "anonimo",
+      action: "admin.access_denied",
+      targetTable: "admin_api",
+      targetId: `${request.method} ${new URL(request.url).pathname}`.slice(0, 200),
+      ip,
+    });
+  } catch (error) {
+    if (!(error instanceof ApiError)) console.error(`[admin] no se pudo registrar un rechazo | ${describeError(error)}`);
+  }
+}
+
+/**
+ * Super-admin con 2FA (contrato de invitaciones §5). Para cualquier otro, la API no existe (404,
+ * CA-03.4). La sesión tiene que haber nacido al verificar el segundo factor: una anterior, creada
+ * solo con contraseña, no sirve (CA-03.5).
+ */
+export async function requireSuperAdmin(request: Request): Promise<AdminContext> {
+  const data = await auth.api.getSession({ headers: request.headers });
+  if (!data?.user.isSuperAdmin) {
+    await recordDeniedAdmin(request, data?.user.id ?? null);
+    throw notFound();
+  }
+  if (!data.user.twoFactorEnabled) throw twoFactorRequired();
+  if (!data.session.twoFactorVerified) throw unauthenticated();
+  return { userId: data.user.id, ip: clientIp(request) };
 }
 
 /**
