@@ -44,6 +44,8 @@ Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110
 
 - QA, etapa 6 y pantallas 4–5 (2026-12-26, `etapa-6/frontend`): etapa 6 **Rechazada** (QA-E6-01 Media, contraste del texto de error; además QA-E6-02 y 03 Baja), pantallas 4–5 **Aprobadas**; la guía `PROBAR-EN-TU-PC.md` necesita correcciones (QA-G-01 a 04). Informe: `docs/qa/etapa-6.md`. Procesos, todos parados: `next start` en 127.0.0.1:3131 (PID 10384) y 3132 (PID 17768), E2E en 3130 (lo cierra Playwright) y, solo para validar la guía, `npm run dev` en 127.0.0.1:3100 (PIDs 2388>13060>14468). `beni-fe-db-1` (5435) y `beni-fe-db-test-1` (5436) detenidos y borrados, volúmenes conservados; base `beni_qa` creada y borrada; datos de prueba borrados por id.
 
+- Backend, correcciones de QA etapa 6 (2026-12-26, `etapa-6/frontend`): QA-E6-02 (la página se invalida al guardar), QA-E6-03 (teléfonos con formato en los emails; se actualizaron 2 aserciones de `qa-etapa-6.spec.ts` y 1 de `publico.test.ts` que pedían el formato viejo) y QA-G-04 (`devIndicators: false` e `instantInsights.validationLevel: "manual-warning"`). lint, typecheck, 241 unit, 394 db, build; E2E 189 ok, 123 omitidas, 3 fallan (QA-E6-01, Frontend). Evidencia: `docs/evidencia/etapa-6-backend-qa.txt`. Procesos, todos parados: `next dev` en 127.0.0.1:3100 (PIDs 16256, 4924, 18344), E2E en 3130 (lo cierra Playwright), `beni-fe-db-1` (5435) y `beni-fe-db-test-1` (5436) detenidos y borrados, volúmenes conservados; en el volumen queda la base `beni_qa` (migrada y con seed).
+
 ## Abierto para el Director
 - SEG-E45-12: ¿un dueño suspendido puede crear otro negocio?
 - ¿El profesional puede borrar bloqueos de su agenda creados por el dueño?

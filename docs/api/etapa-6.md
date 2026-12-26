@@ -33,7 +33,7 @@ Comunes:
 - El negocio se resuelve por slug (minúsculas). No existe → `404 NOT_FOUND` (sin distinguir "no publicado").
 - Bloqueos de reserva: `onlineBookingEnabled=false`, `publishedAt` null o `subscription.status='suspendida'` (pregunta K) → `GET` de la página responde con `bookingOpen:false` y `bookingClosedReason: "paused" | "unavailable"`; `availability` y `POST appointments` → `423 BOOKING_UNAVAILABLE`. El fin de prueba NO bloquea.
 - Rate limit por IP (con la IP confiable de D-36): `GET` 120/min, `POST appointments` 10/10 min por IP y 5/10 min por teléfono+negocio. Excedido → `429` con `Retry-After`.
-- Cache: `GET /public/{slug}` puede cachearse 60 s; `availability` `no-store`.
+- Cache: los datos de la página pública (`/{slug}` y `/{slug}/reservar`) se cachean hasta 60 s en el servidor y **se invalida al guardar** (HU-COL-02): marca, datos, logo y portada, servicios, profesionales, horarios, bloqueos, pausa y cada reserva nueva. La siguiente carga ya ve el cambio. La respuesta JSON de `GET /public/{slug}` sigue mandando `Cache-Control: public, max-age=60` (la página no la usa; una copia en el navegador o en un intermediario no se puede invalidar). `availability` es `no-store`.
 
 ### `GET /api/v1/public/{slug}`
 ```json

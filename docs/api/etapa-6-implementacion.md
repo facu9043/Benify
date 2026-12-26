@@ -45,6 +45,7 @@ Orden de los controles del `POST`: `Content-Type`, límite por IP, slug, reserva
 
 ## 404 de la página pública (D-45, D-48)
 - El Proxy responde 404 para slugs inexistentes. Con la IP confiable, a partir del 404 número 61 en un minuto responde **429** (texto plano, `Retry-After`, `no-store`) sin consultar la base. Los negocios que ya están en caché siguen respondiendo; uno que no está en caché también recibe 429 desde esa IP hasta que venza la ventana. Sin IP confiable no se limita.
+- Caché de la página (`src/app/[slug]/datos.ts`): tag `pagina-publica:{businessId}`. Las mutaciones llaman a `invalidatePublicPage` (`src/server/public-cache.ts`, `revalidateTag` con `expire: 0`); una prueba unitaria exige que toda ruta que guarda lo haga o esté exceptuada. Lo que se cambie fuera de la API (p. ej. suspender una suscripción en la base) tarda hasta 60 s. La invalidación es por proceso: con varias instancias hace falta un manejador de caché compartido.
 - Caché de slugs: positivos (60 s) y negativos (10 s) separados, LRU, 5000 entradas cada uno. Caché y contador son en memoria, por proceso.
 
 ## Notificaciones
