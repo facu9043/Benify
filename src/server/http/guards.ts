@@ -42,11 +42,17 @@ export interface AdminContext {
 
 /** Tope de registros de rechazos: la auditoría no se puede purgar y los puede provocar cualquiera. */
 const DENIED_PER_HOUR = 20;
+/** Entre todas las IP (D-64). Pasado este tope se sigue rechazando, pero no se anota el detalle. */
+const DENIED_TOTAL_PER_HOUR = 200;
+/** La sesión se renueva sola: para administrar vale 12 h desde que se ingresó (D-64). */
+const ADMIN_SESSION_MAX_MS = 12 * 60 * 60 * 1000;
 
 async function recordDeniedAdmin(request: Request, userId: string | null) {
   try {
     const ip = clientIp(request);
     await enforceRateLimit(`admin-denied:${ip}`, DENIED_PER_HOUR, 60 * 60);
+    // Va después: lo que una IP ya tiene frenado no gasta el tope de todos.
+    await enforceRateLimit("admin-denied-global", DENIED_TOTAL_PER_HOUR, 60 * 60);
     await writeAudit({
       actorUserId: userId ?? "anonimo",
       action: "admin.access_denied",
@@ -62,7 +68,7 @@ async function recordDeniedAdmin(request: Request, userId: string | null) {
 /**
  * Super-admin con 2FA (contrato de invitaciones §5). Para cualquier otro, la API no existe (404,
  * CA-03.4). La sesión tiene que haber nacido al verificar el segundo factor: una anterior, creada
- * solo con contraseña, no sirve (CA-03.5).
+ * solo con contraseña, no sirve (CA-03.5). Con más de 12 h hay que volver a ingresar.
  */
 export async function requireSuperAdmin(request: Request): Promise<AdminContext> {
   const data = await auth.api.getSession({ headers: request.headers });
@@ -71,7 +77,8 @@ export async function requireSuperAdmin(request: Request): Promise<AdminContext>
     throw notFound();
   }
   if (!data.user.twoFactorEnabled) throw twoFactorRequired();
-  if (!data.session.twoFactorVerified) throw unauthenticated();
+  const expired = Date.now() - data.session.createdAt.getTime() >= ADMIN_SESSION_MAX_MS;
+  if (!data.session.twoFactorVerified || expired) throw unauthenticated();
   return { userId: data.user.id, ip: clientIp(request) };
 }
 
