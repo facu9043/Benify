@@ -31,7 +31,7 @@ afterAll(async () => {
 });
 
 describe("migración 0010", () => {
-  it("habilita a dueños y a cuentas sin negocio; no a quien solo es profesional", async () => {
+  it("habilita a dueños y a cuentas sin negocio; no a quien solo es profesional ni al super-admin", async () => {
     const files = readdirSync("drizzle").filter((f) => f.endsWith(".sql")).sort();
     const target = files.findIndex((f) => f.startsWith("0010_"));
     for (const file of files.slice(0, target)) await run(sql, file);
@@ -42,6 +42,7 @@ describe("migración 0010", () => {
     for (const id of ["duenio", "profesional", "sin-negocio", "ambos"]) {
       await sql`insert into "user" (id, name, email) values (${id}, ${id}, ${`${id}@example.com`})`;
     }
+    await sql`insert into "user" (id, name, email, is_super_admin) values ('admin', 'admin', 'admin@example.com', true)`;
     for (const [userId, role] of [["duenio", "dueno"], ["profesional", "profesional"], ["ambos", "profesional"]] as const) {
       await sql`insert into membership (business_id, user_id, role, professional_id)
         values (${business!.id}, ${userId}, ${role}, ${await professional()})`;
@@ -52,6 +53,7 @@ describe("migración 0010", () => {
     await run(sql, files[target]!);
     const rows = await sql`select id, can_own_business from "user" order by id`;
     expect(Object.fromEntries(rows.map((r) => [r.id, r.can_own_business]))).toEqual({
+      admin: false,
       ambos: true,
       duenio: true,
       profesional: false,

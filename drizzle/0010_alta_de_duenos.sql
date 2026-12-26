@@ -47,7 +47,8 @@ CREATE INDEX "access_request_created_idx" ON "access_request" USING btree ("crea
 CREATE UNIQUE INDEX "owner_invitation_pending_email_uidx" ON "owner_invitation" USING btree ("email") WHERE "owner_invitation"."status" = 'pendiente';--> statement-breakpoint
 CREATE INDEX "owner_invitation_accepted_user_idx" ON "owner_invitation" USING btree ("accepted_user_id");--> statement-breakpoint
 -- Backfill (CA-14.2 / PA-9): conservan el alta las cuentas que ya eran dueñas y las que no tenían
--- ningún negocio. Quien solo era profesional queda sin habilitación.
+-- ningún negocio. Quien solo era profesional, y el super-admin (D-64), quedan sin habilitación.
 UPDATE "user" u SET "can_own_business" = true
-WHERE EXISTS (SELECT 1 FROM "membership" m WHERE m."user_id" = u."id" AND m."role" = 'dueno')
-   OR NOT EXISTS (SELECT 1 FROM "membership" m WHERE m."user_id" = u."id");
+WHERE NOT u."is_super_admin"
+  AND (EXISTS (SELECT 1 FROM "membership" m WHERE m."user_id" = u."id" AND m."role" = 'dueno')
+    OR NOT EXISTS (SELECT 1 FROM "membership" m WHERE m."user_id" = u."id"));

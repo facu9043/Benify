@@ -37,7 +37,7 @@ export async function listMemberships(userId: string) {
 /**
  * Por qué no puede crear un negocio, o null. Es la única definición de la regla: la usan el alta
  * (`POST /panel/business`) y `GET /panel/me`. DIR-01: con un negocio suspendido no puede crear otro.
- * CA-01.6: hace falta la habilitación de dueño.
+ * CA-01.6: hace falta la habilitación de dueño. El super-admin nunca es dueño (D-64), la tenga o no.
  */
 export async function createBlockedReason(userId: string): Promise<"suspended" | "invitation_required" | null> {
   const suspended = await db
@@ -47,8 +47,11 @@ export async function createBlockedReason(userId: string): Promise<"suspended" |
     .where(and(eq(membership.userId, userId), eq(membership.role, "dueno"), eq(subscription.status, "suspendida")))
     .limit(1);
   if (suspended.length > 0) return "suspended";
-  const [account] = await db.select({ canOwnBusiness: user.canOwnBusiness }).from(user).where(eq(user.id, userId));
-  return account?.canOwnBusiness ? null : "invitation_required";
+  const [account] = await db
+    .select({ canOwnBusiness: user.canOwnBusiness, isSuperAdmin: user.isSuperAdmin })
+    .from(user)
+    .where(eq(user.id, userId));
+  return account?.canOwnBusiness && !account.isSuperAdmin ? null : "invitation_required";
 }
 
 export async function setActiveBusiness(sessionId: string, userId: string, businessId: string) {
