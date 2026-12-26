@@ -1,0 +1,250 @@
+# BENi — Contrato de la etapa 7: emails del turno y gestión por link
+
+Dueño: Líder Técnico (2026-12-26). Estado: BORRADOR para revisión de Backend y Frontend (sección 9).
+
+Este contrato complementa:
+- `docs/api/README.md`, `modelo-de-datos.md`, `etapa-4-5.md` y `etapa-6.md`.
+
+Specs que cubre (`docs/specs/v1.md`):
+- HU-EML-01..06 y HU-GES-01..04.
+- CL-09, CL-10 y CL-11.
+- Respuestas P4, P8, P10, P12, P24, P27 y P29.
+- H y K (§8.2).
+
+Decisiones que aplica: D-51 a D-56 y DIR-01 a DIR-04 (`docs/DECISIONES.md`).
+
+Maquetas aprobadas: `docs/design/maquetas/gestion.html` (estados `turno`, `cancelar`, `cancelado`, `reprogramar`, `reprogramado`, `fuera-de-plazo`) y `docs/design/direccion-de-arte.md` (talón, §6).
+
+Fuera de alcance:
+- Pagos.
+- Cancelación desde el panel (etapa 8; esta etapa deja la función de servicio lista, §5).
+- Proveedor de email real: se usa el adaptador `outbox` (D-27).
+- Cuentas de cliente final: DIR-05, bloqueado por el Director.
+- Captcha o verificación de teléfono (SEG-E6-05, decisión del Director pendiente).
+
+## 0. Decisiones del Director previas a la etapa 7 (rama `etapa-7/decisiones`)
+
+1. **DIR-01, negocio suspendido.** `POST /api/v1/panel/business` responde `403 OWNER_SUSPENDED` si el usuario es `dueno` de algún negocio con `subscription.status = 'suspendida'`.
+   - Mensaje: "Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro."
+   - `GET /api/v1/panel/me` agrega `canCreateBusiness: boolean`.
+   - La pantalla de alta (y cualquier botón "Crear otro negocio") muestra ese mensaje en lugar del formulario.
+   - La regla vive en un solo lugar (servicio o guard) y la usan el POST y `me`.
+2. **DIR-02, bloqueos.**
+   - `time_off.created_by` es `text` null con FK a `user`. Los bloqueos viejos quedan en `null`.
+   - Al crear, se guarda el usuario de la sesión.
+   - El profesional puede borrar solo si `created_by` es él y el bloqueo es de su agenda. Con `null`, o si lo creó otro, recibe `403 FORBIDDEN`.
+   - El dueño puede borrar todos.
+   - Los listados de bloqueos agregan `canDelete: boolean`, calculado en el servidor con la misma función que usa el DELETE. La pantalla usa solo `canDelete` y deja de calcularlo.
+   - Texto cuando no se puede borrar: "Lo cargó el negocio".
+3. **DIR-03, teléfonos.** Solo números argentinos.
+   - Un número que empieza con `+` y no es `+54`, o con `00` y no es `0054`, se rechaza con "Por ahora solo aceptamos teléfonos de Argentina."
+   - Aplica en los campos de teléfono del cliente, del negocio y de WhatsApp, en servidor y pantalla.
+   - Se actualiza `docs/specs/telefonos.md` con CA-TEL-12.
+4. **DIR-04, íconos por rubro.** Hay uno por cada rubro de la lista cerrada (decisión 22).
+   - Los elige Frontend de lucide-react, verificando que existan en la versión instalada.
+   - El mapeo vive en un solo módulo de `src/ui/` y se documenta en `docs/design/direccion-de-arte.md`.
+   - Se usa donde hoy está la tijera fija: página pública, reserva y gestión.
+
+## 1. Datos (migración nueva)
+
+- **`appointment.professional_auto boolean not null default false`** (D-56). Vale `true` cuando la reserva fue con "cualquiera".
+- **`notification`:**
+  - Agregar al enum `notification_kind` los valores `aviso_negocio_reprogramacion` y `reprogramacion` (si ya existe, no se toca).
+  - Agregar `next_attempt_at timestamptz null` (o reutilizar `scheduled_for` como próximo intento; lo decide Backend y lo documenta).
+  - Agregar `cancel_reason text null`, con valores como `tope_destinatario` y `turno_cambiado`.
+  - Índice `(status, scheduled_for)`; ya existe.
+- **`manage_token`:** ya existe (`token_hash` bytea de 32 bytes, `expires_at`, `revoked_at`, `last_used_at`).
+  - Agregar el índice `(appointment_id) WHERE revoked_at IS NULL` si hace falta.
+- **`appointment_change`:** ya existe. Registra cada reprogramación con `changed_by = 'cliente'`.
+- **`time_off.created_by`:** ver §0.2.
+
+## 2. Tokens de gestión (D-51, D-52)
+
+- Se generan con `crypto.randomBytes(32)` en base64url (43 caracteres) y se guarda solo `sha256(token)`.
+- Vencen en `ends_at + 7 días`.
+- Se emite un token:
+  - al confirmar la reserva, para la pantalla de confirmación y el email de confirmación (el mismo token);
+  - al enviar cada recordatorio;
+  - al reprogramar, para la respuesta y el email de reprogramación.
+- Si el envío de un email falla, el token que se emitió para ese email se revoca.
+- Al cancelar o reprogramar se revocan TODOS los tokens vigentes del turno. Al reprogramar se emite uno nuevo.
+- El reintento idempotente de `POST /public/{slug}/appointments` devuelve `manageUrl: null` (D-52).
+- `manageUrl` es una ruta relativa: `/gestion/{token}`. Los emails usan la URL absoluta con `BETTER_AUTH_URL` como base (o `APP_URL` si Backend la agrega).
+- Un token se considera inválido cuando no existe, está revocado o venció.
+  - En todos esos casos la respuesta es la misma, `404 NOT_FOUND` con "Este link no es válido".
+  - El tiempo de respuesta es parecido en todos los casos: siempre se hace la búsqueda por hash.
+- El token no se loguea nunca: el logger redacta `/gestion/...` y `/api/v1/manage/...`.
+  - `/gestion/*` responde con `Referrer-Policy: no-referrer`, `Cache-Control: no-store` y `X-Robots-Tag: noindex`.
+  - La página no carga recursos de terceros.
+- `gestion` ya es un slug reservado. El proxy de D-45 no debe tocar `/gestion/*`.
+
+## 3. API de gestión (sin sesión)
+
+Comunes:
+- Formato del token: `^[A-Za-z0-9_-]{43}$`. Si no lo cumple, `404 NOT_FOUND`, igual que un token inválido.
+- Rate limit:
+  - 60 pedidos por minuto por IP en los GET;
+  - 30 por minuto por IP en las acciones;
+  - 10 acciones por hora por token (D-54).
+  - Si se excede, `429` con `Retry-After`.
+- Mutaciones: `Content-Type: application/json` (si no, 415) y chequeo de Origin, como en el resto de la API.
+- `Cache-Control: no-store` en todas.
+- "Ahora" es el reloj del servidor. Las fechas se expresan en ISO UTC y la pantalla las muestra en hora argentina.
+
+### `GET /api/v1/manage/{token}`
+```json
+{
+  "business": { "slug": "...", "name": "...", "category": "barberia", "address": null,
+                "phone": "+541145551234", "whatsapp": "+5491155550000",
+                "brand": "#...", "brandForeground": "#ffffff", "brandStrong": "#...", "logoUrl": null },
+  "appointment": {
+    "status": "confirmado" | "cancelado_por_cliente" | "cancelado_por_negocio" | "asistio" | "no_asistio",
+    "clientName": "Martín",
+    "service": { "id": "...", "name": "...", "durationMin": 30, "priceCents": 800000, "showPrice": true },
+    "professional": { "id": "...", "displayName": "..." },
+    "professionalAuto": false,
+    "startsAt": "...", "endsAt": "...",
+    "cancelDeadline": "...",
+    "cancelledBy": null | "cliente" | "negocio"
+  },
+  "actions": { "cancel": true, "reschedule": true },
+  "reason": null | "deadline_passed" | "finished" | "cancelled" | "unavailable"
+}
+```
+- No incluye el teléfono ni el email del cliente, ni el id del turno, ni datos de otros clientes.
+- `cancelDeadline` = `startsAt − business.cancel_limit_hours`.
+- `actions.cancel` es `true` solo si el turno está `confirmado` y "ahora" es anterior a `cancelDeadline`.
+- `actions.reschedule` exige lo mismo que `cancel`, y además que las reservas online no estén pausadas y que el negocio no esté `suspendida` ni sin publicar (D-55). En ese caso `reason` vale `unavailable`.
+- `reason` explica por qué no hay acciones:
+  - `deadline_passed`: el turno es futuro, pero ya pasó el límite (HU-GES-02, P10). La pantalla muestra teléfono y WhatsApp.
+  - `finished`: ya pasó `endsAt` (HU-GES-04, "el turno ya fue realizado").
+  - `cancelled`: el turno está cancelado; la pantalla ofrece reservar de nuevo.
+- Que el negocio esté pausado o suspendido no oculta el turno.
+
+### `GET /api/v1/manage/{token}/availability?from=YYYY-MM-DD&days=1..14`
+- Usa el mismo motor y las mismas reglas que `GET /public/{slug}/availability`, con el servicio del turno. El formato de respuesta es el mismo.
+- Con `professionalAuto = true` muestra "cualquiera". Si no, muestra solo el profesional del turno.
+- El propio turno no cuenta como ocupado: se puede mover dentro de su mismo rango.
+- Si `actions.reschedule` es `false`, responde `409 ACTION_NOT_ALLOWED` con `reason`.
+
+### `POST /api/v1/manage/{token}/cancel`
+- Body: `{ "reason": string | null }`, motivo opcional de hasta 200 caracteres sin caracteres de control (D-43).
+- Si se puede cancelar:
+  - el turno pasa a `cancelado_por_cliente`, con `cancelled_at`, `cancelled_by = 'cliente'` y `cancel_reason`;
+  - se libera el hueco y se revocan los tokens;
+  - se cancelan los recordatorios pendientes;
+  - se encolan `cancelacion` (al cliente, si tiene email) y `aviso_negocio_cancelacion`;
+  - todo en una transacción y responde `200` con el mismo cuerpo que el GET.
+- Si ya estaba cancelado por el cliente, responde `200` con el estado actual, sin emails nuevos (HU-GES-02, idempotente). Como el token se revoca al cancelar, este caso se resuelve dentro de la misma transacción o por la carrera de dos pedidos: Backend define cómo y lo prueba.
+- Fuera de plazo, terminado o cancelado por el negocio: `409 ACTION_NOT_ALLOWED` con `{ reason }`.
+- El token inválido después de cancelar es esperable: la pantalla ya muestra el estado `cancelado` con la respuesta del POST.
+
+### `POST /api/v1/manage/{token}/reschedule`
+- Body: `{ "startsAt": ISO, "professionalId": uuid | "any" }`.
+  - `"any"` solo vale con `professionalAuto`.
+  - Si no, `professionalId` tiene que ser el del turno; otro valor da `422`.
+- Valida igual que una reserva:
+  - grilla;
+  - anticipación mínima y máxima;
+  - horario;
+  - bloqueos;
+  - `maxFuturePerPhone`, sin contar este turno.
+- Es atómico, con un solo `UPDATE` de `starts_at`, `ends_at`, `occupied_until` y `professional_id` en una transacción.
+  - Si hay solapamiento (`23P01`), responde `409 SLOT_TAKEN` con la disponibilidad del día, igual que en la etapa 6, y el turno original queda intacto (HU-GES-03).
+- Si sale bien:
+  - registra el cambio en `appointment_change`;
+  - revoca los tokens y emite uno nuevo;
+  - cancela el recordatorio viejo y agenda uno nuevo;
+  - encola `reprogramacion` (al cliente) y `aviso_negocio_reprogramacion`;
+  - responde `200` con el cuerpo del GET más `manageUrl` nuevo.
+- No hay límite de reprogramaciones (P24); solo aplica el rate limit por token.
+- Fuera de plazo, cancelado, pausado o suspendido: `409 ACTION_NOT_ALLOWED` con `reason`.
+
+## 4. Emails (HU-EML-01..06)
+
+Contenido:
+- Plantillas en `src/server/email/templates.ts`, extendiendo las que ya existen. Cada una tiene versión HTML y texto plano.
+- Llevan nombre y logo del negocio, hora argentina, el pie "Enviado por BENi", teléfonos con `formatArPhone` y el color de marca con contraste (HU-COL-01).
+- Remitente: nombre del negocio por BENi. "Responder a" es el email del negocio (P29); en el adaptador outbox se guardan como campos.
+
+| kind | A quién | Cuándo | Contenido extra |
+|---|---|---|---|
+| `confirmacion` | `appointment.client_email` | Al confirmar (ya existe) | Se agregan el link de gestión y el límite de cancelación |
+| `recordatorio` | `client_email` | `startsAt − reminder_hours_before` (P4) | Link de gestión nuevo |
+| `cancelacion` | `client_email` | Cancela el cliente (en la etapa 8, también el negocio) | Quién canceló y link a `/{slug}` |
+| `reprogramacion` | `client_email` | Al reprogramar | Fecha anterior y nueva, link nuevo |
+| `aviso_negocio_nueva`, `aviso_negocio_cancelacion`, `aviso_negocio_reprogramacion` | `businessRecipients` (ya existe: contacto o dueño, más el profesional con login) | Acción del cliente | Nombre y teléfono del cliente, servicio, fecha, tipo de evento. Sin link de gestión |
+
+Reglas:
+- **Recordatorio:**
+  - Se crea al confirmar o reprogramar solo si `reminder_enabled` está activo, hay email y `startsAt − horas` es posterior a "ahora". Si no, no hay recordatorio, y queda documentado.
+  - Al enviarlo, se vuelve a verificar que el turno siga `confirmado`, que el `startsAt` sea el mismo para el que se agendó y que sea futuro. Si no, pasa a `cancelado` con motivo `turno_cambiado`.
+  - Si el negocio cambia sus horas de recordatorio, eso no reprograma los recordatorios ya agendados. Queda documentado.
+- **Idempotencia:** `dedupe_key` por evento.
+  - `confirmacion:{appointmentId}`
+  - `recordatorio:{appointmentId}:{startsAtISO}`
+  - `cancelacion:{appointmentId}`
+  - `reprogramacion:{appointmentId}:{changeId}`
+  - `aviso_*:{appointmentId}:{evento}:{destinatario}`
+- **Tope por destinatario (D-54):** máximo 10 emails al cliente por dirección y negocio en 24 h. Los que lo superan quedan `cancelado` con motivo `tope_destinatario` y no se envían. Los avisos al negocio no cuentan.
+- **Envío inmediato:** los emails que no son recordatorio se intentan enviar al terminar la operación, fuera de la transacción. La reserva o la acción nunca falla por un email (HU-EML-06).
+- **Reintentos (D-53):** hasta 3 intentos, con 1, 5 y 30 minutos de espera. Después queda `fallido` con `last_error` (sin datos personales).
+- **Cron:** `POST /api/cron/notifications` con `Authorization: Bearer CRON_SECRET`.
+  - Toma los pendientes vencidos con `FOR UPDATE SKIP LOCKED`, en lotes de 50.
+  - Responde `{ processed, sent, failed, skipped }`.
+  - En local, `npm run cron:local` lo llama cada 60 s.
+- **Métrica:** el encolado de los emails inmediatos tarda menos de 1 minuto (HU-EML-01..05). Se mide en tests desde la acción hasta la fila `pendiente` o `enviado`.
+
+## 5. Servicio reutilizable para la etapa 8
+
+`cancelAppointment(businessId, appointmentId, by: 'cliente' | 'negocio', reason)`:
+- Concentra la lógica de cancelación: estado, tokens, recordatorios y emails.
+- Desde el link se llama con `'cliente'`.
+- En la etapa 8, el panel la llama con `'negocio'`, que envía `cancelacion` al cliente y no manda aviso al negocio.
+
+## 6. Pantallas (Frontend)
+
+- **`/gestion/[token]`:** implementa todos los estados de la maqueta `gestion.html` con el color del negocio y el talón.
+  - turno;
+  - cancelar, con confirmación y motivo opcional;
+  - cancelado, con "Reservar de nuevo" que lleva a `/{slug}`;
+  - reprogramar, con el selector de horarios de la reserva reutilizado;
+  - reprogramado;
+  - fuera de plazo, con teléfono y WhatsApp (WhatsApp solo si es celular);
+  - realizado;
+  - no válido: "Este link no es válido", sin color de marca;
+  - error de red;
+  - horario tomado (409).
+- **Confirmación de la reserva (etapa 6):**
+  - Si la respuesta trae `manageUrl`, muestra "Ver, cancelar o reprogramar tu turno".
+  - Sin email del cliente, ese link aparece destacado y con botón para copiarlo (HU-EML-06).
+  - Si `manageUrl` es `null` (reintento, D-52): "Tu turno está confirmado. Si dejaste tu email, ahí tenés el link para gestionarlo."
+- **Requisitos comunes:**
+  - celular primero, campos de 16 px y objetivos de 44 px;
+  - axe sin violaciones serias;
+  - el texto rojo siempre sobre paper;
+  - teclado completo.
+- No cargar recursos de terceros en `/gestion`.
+
+## 7. Pruebas mínimas
+
+- **Backend:**
+  - tokens: formato, hash, vencimiento, revocación y la misma respuesta para inválido o vencido;
+  - cancelar: dentro y fuera de plazo, doble cancelación sin emails duplicados, carrera de dos cancelaciones;
+  - reprogramar: atómico y carrera con una reserva al mismo hueco, con 1 éxito y el turno original intacto;
+  - `professional_auto`;
+  - recordatorio: se agenda, se omite cuando corresponde, se anula al reprogramar o cancelar, se vuelve a verificar al enviar;
+  - reintentos, `fallido` y tope por destinatario;
+  - cron con dos instancias en paralelo sin envíos duplicados;
+  - DIR-01..03;
+  - el token no aparece en logs.
+- **Frontend:** E2E en celular emulado y escritorio, con todos los estados de §6 y la reserva → email en outbox → link → reprogramar → cancelar.
+- **Evidencia versionada** en `docs/evidencia/etapa-7-*.txt`.
+
+## 8. Preguntas para el Director (no bloquean, el contrato usa la propuesta)
+
+- D-55: ¿con reservas pausadas el cliente puede reprogramar? Propuesta: no; solo cancelar.
+- Textos nuevos visibles: el mensaje de DIR-01 y el de DIR-03.
+
+## 9. Revisión del contrato
+(Backend y Frontend anotan acá sus observaciones antes de construir; el Líder decide y actualiza el contrato.)
