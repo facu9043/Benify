@@ -351,7 +351,7 @@ B = bloquea dibujar o probar un estado; I = importante; M = menor. Los textos nu
 | `404` | no válido | Página de BENi sin marca ni datos del negocio: "Este link no es válido". Texto a aprobar: "Puede que haya vencido o que esté incompleto. Si te llegó más de un email, usá el link del más reciente." Sin botón a ningún negocio |
 | `cancelled` + `cancelado_por_cliente` | cancelado | Insignia "Cancelado por vos" y el talón tachado o atenuado. Si viene del POST de esta visita: "Listo, cancelamos tu turno" (maqueta). Si se vuelve a abrir el link: "Este turno está cancelado" (texto a aprobar). "Reservar otro turno", o contacto según F6 |
 | `cancelled` + `cancelado_por_negocio` | cancelado por el negocio (no está en la maqueta) | Insignia "Cancelado por el negocio". Texto a aprobar: "{Negocio} canceló este turno. Si querés, reservá otro horario o escribiles." Contacto y "Reservar otro turno" (F6) |
-| `finished` | realizado (no está en la maqueta) | Talón de solo lectura con la insignia "Turno realizado" y sin acciones. Texto a aprobar: "Este turno ya pasó. ¡Gracias por venir!" no sirve con `no_vino` (F8), así que se propone "Este turno ya pasó." y "Reservar otro turno" |
+| `finished` | realizado (no está en la maqueta) | Talón de solo lectura con la insignia "Turno realizado" y sin acciones. Texto a aprobar: "Este turno ya pasó." (no "Gracias por venir": puede ser un `no_vino`, F8), y "Reservar otro turno" (F6) |
 | `deadline_passed` | fuera de plazo | Como la maqueta, pero el título depende del día: "Tu turno es hoy a las 17:00", "mañana" o "el jueves 14 a las 17:00". También cubre el turno en curso (I10) |
 | `unavailable` (cancelar sí, reprogramar no) | turno sin reprogramar (no está en la maqueta) | El talón con solo "Cancelar turno", y un aviso informativo (texto a aprobar): "Por ahora no se puede cambiar el horario desde acá. Si necesitás otro día, comunicate con el negocio." Con contacto. No dice por qué (D-55: no revelar la suspensión) |
 | `null` | turno | Como la maqueta |
@@ -399,4 +399,4 @@ B = bloquea dibujar o probar un estado; I = importante; M = menor. Los textos nu
 - **F16 (M). Cabecera.** La maqueta enlaza a `/{slug}` desde el nombre del negocio. Va con `rel="noreferrer"`, además de la `Referrer-Policy` de I16, para que el token no salga en el referer ni dentro de BENi.
 
 **Lo que no cambia**
-`actions` y `reason` alcanzan para decidir los botones sin calcular plazos en la pantalla. Cuando la pantalla se queda abierta mucho tiempo, F9/`ACTION_NOT_ALLOWED` se resuelve volviendo a pedir el GET.
+`actions` y `reason` alcanzan para decidir los botones sin calcular plazos en la pantalla. Cuando la pantalla se queda abierta mucho tiempo, el `409 ACTION_NOT_ALLOWED` se resuelve volviendo a pedir el GET (tabla de estados).
