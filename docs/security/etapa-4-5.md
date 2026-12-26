@@ -271,3 +271,73 @@ Herramientas:
 - `.next/` del worktree se regeneró con `npm run build`.
 - Datos: 11 usuarios y 2 negocios de prueba borrados por id; 23 emails de prueba y las imágenes de prueba borradas de `.data/`. Los contadores de rate limit se limpiaron (detalle en runtime 22).
 - No se tocaron los contenedores `supabase_*` ni el checkout principal.
+
+---
+
+## Re-auditoría (2026-12-26, commits `e9c145d..0d48abf`)
+
+Correcciones de Backend: `ab595b1`, `f8d8047`, `1b6683e`, `151ef11`, `38229c3`, `7907b74` y `0d48abf`. También se revisaron D-36, D-37 y la pregunta K.
+Evidencia: `docs/evidencia/etapa-4-5-seg-reaudit.txt` (secciones R1 a R9).
+Entorno: `npm run db:migrate` (6 migraciones), `npm run build` y `next start` en 127.0.0.1:3120 con `TRUSTED_IP_HEADER=x-real-ip` (NODE_ENV=production). Las cuentas `seg.r.*` y los negocios `seg-reaud-k` y `k2` se borraron por id.
+
+### Veredicto final (solo sobre el alcance de las etapas 4–5): **Apto con reservas**
+
+Los cinco hallazgos están corregidos y verificados en ejecución, y SEG-E45-09 también. La pregunta K funciona en todas las rutas de escritura del panel y resiste los intentos de evasión.
+
+Las reservas son:
+- **SEG-E45-12 (Baja, nuevo):** un dueño suspendido puede dar de alta otro negocio con una prueba nueva de 30 días.
+- **Antes de desplegar:** elegir y probar en un preview el encabezado de IP del proveedor (parte residual de SEG-E45-01).
+
+Nada de esto bloquea la integración de las etapas 4–5.
+
+### Estado de los hallazgos
+
+| ID | Estado | Evidencia |
+|---|---|---|
+| SEG-E45-01 | **Corregido** (el arranque); queda pendiente el despliegue | R1: `next start` con la variable vacía o con espacios sale con `exit=1` y el puerto no queda escuchando. R4: con la variable definida, cada IP tiene su propio contador (con la misma IP da 429 al 6.º intento; con otra IP, 401) y `X-Forwarded-For` sigue ignorado. **Pendiente antes de desplegar**: en local `x-real-ip` lo manda cualquiera (es lo esperado sin proxy); en Vercel hay que fijar en DECISIONES.md el encabezado que el proveedor sobrescribe y probarlo en un preview con dos IP. En serverless, `process.exit(1)` en `register()` deja cada instancia fallando: es fail-closed y aceptable. |
+| SEG-E45-02 | **Corregido** | R7: en la carrera de dos registros (`422,200`) el log solo dice `[auth] Failed to create user \| postgres 23505 user_email_unique`. En todo el log hay 0 apariciones de `seg.r.`, nombres, `params`, `detail`, `insert into`, `reset-password` y `Bearer`. Con `onAPIError.throw` los errores esperados siguen con su código: 401, 403 por origen o `callbackURL`, 404 (R3). |
+| SEG-E45-03 | **Corregido** | R6: 0 filas con `reset-password:<token>` y 0 filas que contengan el token; el `identifier` tiene 43 caracteres (hash). El reseteo da 200 y el reuso da 400 `INVALID_TOKEN`. |
+| SEG-E45-04 | **Corregido** | R2: el registro rechaza con 400 `INVALID_NAME` un nombre vacío, solo espacios, de 81 caracteres, numérico, ausente o de 1.000.000 caracteres, y no crea el usuario. Recorta espacios: 78 caracteres guardados. `update-user` rechaza 81, 1.000.000 y vacío; acepta 80; sin `name` también responde 200. |
+| SEG-E45-05 | **Corregido** | R5: 13 fallos sobre V dan 401 ×10 y luego 429 `TOO_MANY_ATTEMPTS`, con **un solo** email "Bloqueamos…" y enlace a `/ingresar/restablecer`. Un email inexistente tiene la misma secuencia de respuestas y no recibe ningún email. El reseteo destraba enseguida (R6). |
+| SEG-E45-09 (Info) | **Corregido** | R5: ninguna fila con el SHA-256 simple y una fila con `HMAC(BETTER_AUTH_SECRET, "login-attempt:"+email)`. La migración 0005 vacía `login_attempt`, cuyas filas son transitorias. |
+| SEG-E45-06, 07, 08, 10 (Info) | Sin cambios | Siguen informativos. No bloquean. |
+
+### Pregunta K: negocio `suspendida` en solo lectura (R8)
+
+Qué se verificó:
+- **Lecturas:** las 7 lecturas del dueño dan 200.
+- **Escrituras del dueño:** las 15 mutaciones JSON y las 2 subidas multipart (logo y foto) dan `403 READ_ONLY`.
+- **Profesional:** al crear y al borrar su propio bloqueo recibe `READ_ONLY`; sus lecturas dan 200.
+- **Sin efectos:** la huella md5 de las filas del negocio y la lista de archivos de `uploads` no cambiaron.
+
+Intentos de evasión, todos sin efecto:
+- `X-HTTP-Method-Override: GET`, `X-Method-Override: GET`, `X-HTTP-Method: GET`, `?_method=GET` y `PATCH` con override `HEAD`: `403 READ_ONLY`. Next no interpreta esos encabezados y `requireMembership` decide por `request.method`.
+- `HEAD`: Next lo resuelve con el handler `GET`, que solo lee (200); en rutas sin `GET` da 405.
+- `OPTIONS`: 204 automático de Next, sin pasar por los handlers.
+- Métodos en minúsculas (`patch`, `delete`) o no estándar (`PROPFIND`): el servidor responde 400 antes de llegar a la ruta. Control: `PATCH` en mayúsculas da `READ_ONLY`.
+- `findMembership` hace `leftJoin` con `subscription`, que tiene `business_id` único. Un negocio sin fila de suscripción no se trataría como suspendido; hoy no se pueden crear negocios así: el alta y el seed crean la suscripción.
+
+**Opinión sobre los dos casos que se dejaron abiertos a propósito:**
+1. **`POST /panel/business/brand/preview` suspendido**: **riesgo nulo, aceptable.** Solo calcula: la marca guardada no cambió (R8). Exige rol de dueño y `Origin` propio, y el JSON está limitado a 64 KB.
+2. **`POST /invitations/{token}/accept` suspendido**: **riesgo bajo, aceptable** (C aceptó y quedó como profesional en solo lectura: su intento de escribir dio `READ_ONLY`).
+   - **Por qué es aceptable:** el dueño no puede crear invitaciones mientras está suspendido (`READ_ONLY`), así que la aceptación solo completa algo que autorizó antes de la suspensión. Lo que gana el invitado es ver la agenda que el dueño ya decidió compartir.
+   - **Recomendación para la etapa 9:** que la acción de suspender anule las invitaciones pendientes del negocio (Backend). Sirve sobre todo cuando se suspende por abuso.
+
+### SEG-E45-12 — Un dueño con el negocio suspendido puede abrir otro negocio con una prueba nueva
+- **Severidad**: Baja. Hoy no hay pagos y la suspensión es manual (etapa 9). Pero si se suspende por falta de pago o por abuso, alcanza con crear otro negocio para seguir recibiendo reservas.
+- **Estado**: Confirmado (R8: `dueño suspendido crea OTRO negocio: 201`, con la suscripción nueva en `prueba` y `trial_ends_at` a 30 días). D-35 lo limita a 3 negocios cada 24 h.
+- **Ubicación**: `src/app/api/v1/panel/business/route.ts:8-28`. `POST` usa `requireSession`, no `requireMembership`, así que la regla de solo lectura no lo alcanza.
+- **Recomendación**: es una decisión de producto (Director/PO) que implementa Backend. Propuesta: si el usuario es dueño de algún negocio `suspendida`, el alta responde `403 READ_ONLY`, o se crea sin días de prueba. Agregar una prueba.
+- **Referencia**: OWASP API6:2023 (acceso sin restricciones a flujos de negocio sensibles); CWE-840.
+
+### SEG-E45-13 (Info) — El aviso de bloqueo también consume la cuota de emails
+- Cada bloqueo manda un email (uno por bloqueo de 15 min y por cuenta). A eso se suman los reseteos (3 cada 15 min por IP) y los avisos de "ya tenés cuenta" (3 por minuto por IP).
+- Una sola IP puede generar del orden de cientos de emails por día. Con Resend Free (100 por día, `docs/STACK.md`) eso puede agotar el envío de verificaciones y reseteos de todos.
+- Recomendación (Backend, antes de conectar Resend): un tope diario de emails por destinatario y uno global, con alerta.
+
+### Procesos de la re-auditoría
+- `beni-wt-db-1` (5433): levantado, `db:migrate`, después `docker compose stop` + `rm`. El volumen se conserva.
+- `next start` en 3120: PID 7336 (hijo de 13688), parado. Los arranques de prueba en 3121 salieron solos con exit 1.
+- `.next/` regenerado por el build.
+- Datos y archivos de prueba borrados por id; detalle en R9. Solo se borraron filas de `rate_limit` con las IP de prueba: no se vació ninguna tabla.
+- No se tocaron `supabase_*` ni el checkout principal.

@@ -1,0 +1,199 @@
+Re-auditoría de Seguridad etapas 4-5, 2026-12-26. Rama etapa-4-5/api, HEAD 0d48abf. npm run db:migrate (6 migraciones) + npm run build.
+App: next start -p 3120 -H 127.0.0.1, BETTER_AUTH_URL=http://localhost:3120, NODE_ENV=production, TRUSTED_IP_HEADER=x-real-ip (de .env.local). Base beni-wt-db-1 (5433).
+Cuentas seg.r.*@example.com y negocios seg-reaud-k/k2, borrados por id al final. Tokens, cookies y secretos redactados.
+
+## R1. SEG-E45-01: arranque en producción
+--- TRUSTED_IP_HEADER=''
+exit=1
+▲ Next.js 16.5.3
+- Local:         http://127.0.0.1:3121
+- Network:       http://127.0.0.1:3121
+✓ Ready in 286ms
+✓ Running next.config.ts took 54ms
+Falta TRUSTED_IP_HEADER: en producción la app no arranca sin el encabezado con la IP real del cliente que garantiza el proveedor (ver .env.example).
+puerto 3121 escuchando: 0
+--- TRUSTED_IP_HEADER='   '
+exit=1
+▲ Next.js 16.5.3
+- Local:         http://127.0.0.1:3121
+- Network:       http://127.0.0.1:3121
+✓ Ready in 289ms
+✓ Running next.config.ts took 54ms
+Falta TRUSTED_IP_HEADER: en producción la app no arranca sin el encabezado con la IP real del cliente que garantiza el proveedor (ver .env.example).
+puerto 3121 escuchando: 0
+
+## R2. SEG-E45-04: largo del nombre
+sign-up name vacío: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+sign-up name solo espacios: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+sign-up name 81 caracteres: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+sign-up name número: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+sign-up name sin name: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+sign-up name 1.000.000 caracteres: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+alta a: 200 nombre guardado (largo): 78
+alta p: 200 nombre guardado (largo): 8
+alta c: 200 nombre guardado (largo): 8
+alta v: 200 nombre guardado (largo): 8
+usuario seg.r.nombre creado: 0
+logins: a=true p=true c=true v=true
+update-user name 81: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+update-user name 1.000.000: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+update-user name vacío: 400 {"code":"INVALID_NAME","message":"El nombre tiene que tener entre 1 y 80 caracteres."}
+update-user name 80: 200 {"status":true}
+nombre de C tras las pruebas (largo): 80
+update-user sin name: 200
+## R3. Respuestas de error de Better Auth con onAPIError.throw
+clave incorrecta: 401 {"message":"Invalid email or password","code":"INVALID_EMAIL_OR_PASSWORD"}
+Origin ajeno: 403 {"message":"Invalid origin","code":"INVALID_ORIGIN"}
+callbackURL externo: 403 {"message":"Invalid callbackURL","code":"INVALID_CALLBACK_URL"}
+get-session sin cookie: 200 null
+ruta inexistente de auth: 404
+## R4. Límite por IP con TRUSTED_IP_HEADER=x-real-ip (en local cualquier cliente lo puede enviar)
+misma x-real-ip, X-Forwarded-For rotado: 401 401 401 401 401 429 429
+otra x-real-ip enseguida: 401
+sin x-real-ip (sin IP confiable): 401
+## R5. SEG-E45-05 y 09: bloqueo, aviso por email y clave HMAC
+V, 13 fallos: 1:401 2:401 3:401 4:401 5:401 6:401 7:401 8:401 9:401 10:401 11:429L 12:429L 13:429L | emails de bloqueo recibidos: 1
+asunto: Bloqueamos por un rato el ingreso a tu cuenta de BENi | enlace: http://localhost:3120/ingresar/restablecer
+email inexistente, 11 fallos: 1:401 2:401 3:401 4:401 5:401 6:401 7:401 8:401 9:401 10:401 11:429L | emails enviados a ese email: 0
+tiempos (ms) del 10.º intento: inexistente 188
+login_attempt: fila con clave SHA-256 simple: 0 | con HMAC(secreto): 1 | notified_at: t
+V con la clave correcta (bloqueada): 429 {"code":"TOO_MANY_ATTEMPTS","message":"Demasiados intentos. Probá de nuevo más tarde."}
+## R6. SEG-E45-03: token de reseteo hasheado
+pedido: 200
+largo del token: 24
+filas con identifier = 'reset-password:<token>' (en claro): 0 | filas que contienen el token en algún campo: 0 | filas de reseteo de V: 1 (identifier de 43 caracteres)
+reseteo: 200 {"status":true}
+reuso: 400 {"message":"Invalid token","code":"INVALID_TOKEN"}
+V entra enseguida con la clave nueva (bloqueo limpio): 200
+## R7. SEG-E45-02: log ante dos altas simultáneas del mismo email
+respuestas: 422,200
+--- log del servidor (re-auditoría) completo hasta acá, sin códigos de color
+▲ Next.js 16.5.3
+- Local:         http://127.0.0.1:3120
+- Network:       http://127.0.0.1:3120
+✓ Ready in 279ms
+✓ Running next.config.ts took 55ms
+[auth] Rate limiting could not determine a client IP and is falling back to a single shared per-path bucket. Ensure your runtime forwards a trusted client IP header, then set `advanced.ipAddress.ipAddressHeaders` or `advanced.ipAddress.trustedProxies` so the address can be resolved.
+[auth] Invalid password
+[auth] Invalid origin: https://evil.example
+[auth] Invalid callbackURL: https://evil.example/
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] Invalid password
+[auth] Invalid password
+[auth] Invalid password
+[auth] Invalid password
+[auth] Invalid password
+[auth] Invalid password
+[auth] Invalid password
+[auth] Invalid password
+[auth] Invalid password
+[auth] Invalid password
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] User not found
+[auth] Failed to create user | postgres 23505 user_email_unique
+--- búsqueda de datos sensibles en el log
+'seg.r.': 0
+'Seg Reaud': 0
+'Seg-Reaud': 0
+'params': 0
+'detail': 0
+'insert into': 0
+'reset-password': 0
+'Bearer': 0
+## R8. Pregunta K: negocio suspendido en solo lectura
+P acepta (antes de suspender): 200
+logo antes de suspender: 200
+suscripción del negocio de prueba: suspendida
+--- lecturas del dueño
+GET /api/v1/panel/business: 200
+GET /api/v1/panel/services: 200
+GET /api/v1/panel/professionals: 200
+GET /api/v1/panel/professionals/{pro2}/schedule: 200
+GET /api/v1/panel/time-off?from=2027-01-01&to=2027-12-31: 200
+GET /api/v1/panel/me: 200
+GET /api/v1/panel/business/slug-check?slug=algo-libre: 200
+--- escrituras del dueño
+PATCH /api/v1/panel/business: 403 READ_ONLY
+PUT /api/v1/panel/business/brand: 403 READ_ONLY
+DELETE /api/v1/panel/business/images/logo: 403 READ_ONLY
+POST /api/v1/panel/services: 403 READ_ONLY
+PATCH /api/v1/panel/services/{svc}: 403 READ_ONLY
+DELETE /api/v1/panel/services/{svc}: 403 READ_ONLY
+PUT /api/v1/panel/services/{svc}/professionals: 403 READ_ONLY
+POST /api/v1/panel/professionals: 403 READ_ONLY
+PATCH /api/v1/panel/professionals/{pro2}: 403 READ_ONLY
+PUT /api/v1/panel/professionals/{pro2}/services: 403 READ_ONLY
+PUT /api/v1/panel/professionals/{pro2}/schedule: 403 READ_ONLY
+DELETE /api/v1/panel/professionals/{pro2}/photo: 403 READ_ONLY
+POST /api/v1/panel/professionals/{pro3}/invite: 403 READ_ONLY
+POST /api/v1/panel/time-off: 403 READ_ONLY
+DELETE /api/v1/panel/time-off/{to}: 403 READ_ONLY
+PUT logo (multipart): {"error":{"code":"READ_ONLY","message":"
+PUT foto pro2 (multipart): {"error":{"code":"READ_ONLY","message":"
+--- profesional P
+P POST time-off propio: READ_ONLY
+P DELETE time-off propio: READ_ONLY
+P GET time-off: 200
+--- intentos de evasión
+POST + X-HTTP-Method-Override: GET: 403 READ_ONLY
+POST + X-Method-Override: GET: 403 READ_ONLY
+POST ?_method=GET: 403 READ_ONLY
+PATCH + X-HTTP-Method-Override: HEAD: 403 READ_ONLY
+DELETE + X-HTTP-Method: GET: 403 READ_ONLY
+HEAD /api/v1/panel/services: 200 allow: null
+HEAD /api/v1/panel/time-off/{to}: 405 allow: null
+HEAD /api/v1/panel/business: 200 allow: null
+OPTIONS /api/v1/panel/services: 204 allow: GET, HEAD, OPTIONS, POST
+OPTIONS /api/v1/panel/time-off/{to}: 204 allow: DELETE, OPTIONS
+OPTIONS /api/v1/panel/business: 204 allow: GET, HEAD, OPTIONS, PATCH, POST
+huella de datos del negocio tras todas las escrituras y evasiones: antes 46555089a63dd27c459a0c9dc739448d después 46555089a63dd27c459a0c9dc739448d (sin cambios)
+archivos en uploads del negocio sin cambios: true
+--- rutas fuera de requireMembership
+brand/preview (writes:false): 200 | ¿cambió la marca guardada?: #0a0a0a
+C acepta invitación a pro3 del negocio suspendido: 200 {"businessId":"048041b7-18b4-4190-a2e8-b0e2a6019bd2","role":"profesional","professionalId":"03136426-8258-432a-a192-
+huella del negocio tras evasiones (sin contar la membresía de C): 3 membresías
+PUT active-business al negocio suspendido: 200
+dueño suspendido crea OTRO negocio: 201 estado de la suscripción nueva: prueba trial_ends_at+30d
+C ahora es miembro: ["profesional"]
+C (nuevo profesional) intenta escribir: 403 READ_ONLY
+--- métodos no estándar con curl (sesión del dueño, Origin propio)
+patch /panel/business -> 400 
+delete /panel/business -> 400 
+Delete /panel/business -> 400 
+PROPFIND /panel/business -> 400 
+MERGE /panel/business -> 400 
+delete (minúsculas) /panel/time-off/{to} -> 400 
+descripción y bloqueo siguen iguales: NULL / 1
+control PATCH (mayúsculas, mismo curl) -> {"id":"823f00e1-d3e8-4397-bf53-569cf332779b","slug":"seg-reaud-k2","name":"Seg Reaud K2","category":"unas","description"
+(nota: las pruebas anteriores de métodos corrieron con el negocio activo K2, no suspendido, creado justo antes; se repiten con el suspendido)
+PUT active-business al suspendido: 200
+PATCH /panel/business (suspendido) -> {"error":{"code":"READ_ONLY","message":"El negocio está suspendido: por ahora el panel es
+patch /panel/business (suspendido) ->  400
+Patch /panel/business (suspendido) ->  400
+PROPFIND /panel/business (suspendido) ->  400
+delete /panel/time-off/{to} (suspendido) ->  400
+sin cambios: descripción=NULL bloqueo_existe=1
+--- log del servidor al final (líneas nuevas desde R7)
+búsqueda: seg.r.=0 params=0 detail=0
+
+## R9. Limpieza
+- next start 3120: PID 7336 (hijo de 13688) parado con taskkill /T; puerto libre. Las pruebas de arranque en 3121 terminaron solas (exit 1).
+- Base, en una transacción y por id: 5 usuarios seg.r.* y 2 negocios seg-reaud-k/k2 con sus filas; login_attempt por HMAC de esos emails (3);
+  rate_limit solo de las claves con las IP de prueba 198.51.100.x y 203.0.113.5x (56); app_rate_limit con los ids de esos usuarios (4).
+  Quedan los 5 usuarios be-* y los 5 negocios previos.
+- Archivos: uploads de los 2 negocios de prueba y 9 emails a seg.r.* en .data/outbox.
+- Contenedor beni-wt-db-1: docker compose stop + rm; volúmenes beni-wt_* conservados.
