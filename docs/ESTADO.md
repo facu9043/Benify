@@ -52,6 +52,9 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Procesos (2026-12-26): `next start` en 3101 (PID 14372) y 3106 (PID 7484), parados; app de E2E en 3105 (la cierra Playwright). `beni-wt-db-1` (5433, base propia `beni_be_inv`, borrada) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 - Procesos B12/B13 (2026-12-26): `next start` en 3101 (PID 14456), parado. `beni-wt-db-1` (5433, base propia `beni_be_b12`, borrada) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
+- Frontend (2026-12-26): pantallas hechas y probadas: Solicitar acceso, `/invitacion-negocio/[token]`, `/ingresar` con 2FA, bloqueo y precarga en `/panel/alta`, y `/admin` (2FA, Pedidos de acceso, Invitaciones). El alta de profesional manda `invitationToken` (B12). Evidencia: `docs/evidencia/invitaciones-frontend.txt`; capturas `docs/design/capturas-app/inv-*.png`. Sin QR: no hay librería en el proyecto, se muestra la clave para escribirla a mano (decisión pendiente). Falta Seguridad y QA.
+- Procesos de Frontend (2026-12-26): `next dev` en 127.0.0.1:3110 (PID 12828 y 13340) y `next start` en 3111 (PID 20924), parados. `beni-wt-db-1` (5433, base `beni`) parado y eliminado, volumen conservado. No quedó nada levantado. No se tocó el 3100 ni el 5435.
+
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.
 - Revisión del contrato en `docs/api/etapa-7.md` §9: espera decisiones del Líder (B1 a B9).

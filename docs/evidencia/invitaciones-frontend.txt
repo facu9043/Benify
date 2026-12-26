@@ -1,0 +1,140 @@
+Invitaciones de duenos, parte Frontend. Rama invitaciones/duenos, 2026-12-26.
+Entorno: Postgres 16 local (beni-wt-db-1, 5433, base beni). Emails al outbox. haveIBeenPwned con el doble sin red (tests/e2e/support/hibp-stub.mjs).
+
+===== npm run lint =====
+> beni@0.1.0 lint
+> eslint
+exit 0
+
+===== npm run typecheck =====
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+Generating route types...
+✓ Types generated successfully
+exit 0
+
+===== npm run test =====
+> beni@0.1.0 test
+> vitest run --project unit
+◇ injected env (17) from .env.local
+◇ injected env (0) from .env.local
+◇ injected env (0) from .env.local
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+ Test Files  18 passed (18)
+      Tests  269 passed (269)
+   Start at  16:06:42
+   Duration  1.21s (import 65%, tests 19%, transform 11%, worker 5%)
+exit 0
+
+===== npm run build =====
+├ ƒ /api/v1/manage/[token]
+├ ƒ /api/v1/manage/[token]/availability
+├ ƒ /api/v1/manage/[token]/cancel
+├ ƒ /api/v1/manage/[token]/reschedule
+├ ƒ /api/v1/owner-invitations/[token]
+├ ƒ /api/v1/owner-invitations/[token]/accept
+├ ƒ /api/v1/owner-invitations/[token]/activate
+├ ƒ /api/v1/panel/active-business
+├ ƒ /api/v1/panel/business
+├ ƒ /api/v1/panel/business/brand
+├ ƒ /api/v1/panel/business/brand/preview
+├ ƒ /api/v1/panel/business/images/[kind]
+├ ƒ /api/v1/panel/business/slug-check
+├ ƒ /api/v1/panel/me
+├ ƒ /api/v1/panel/professionals
+├ ƒ /api/v1/panel/professionals/[id]
+├ ƒ /api/v1/panel/professionals/[id]/invite
+├ ƒ /api/v1/panel/professionals/[id]/photo
+├ ƒ /api/v1/panel/professionals/[id]/schedule
+├ ƒ /api/v1/panel/professionals/[id]/services
+├ ƒ /api/v1/panel/services
+├ ƒ /api/v1/panel/services/[id]
+├ ƒ /api/v1/panel/services/[id]/professionals
+├ ƒ /api/v1/panel/time-off
+├ ƒ /api/v1/panel/time-off/[id]
+├ ƒ /api/v1/public/[slug]
+├ ƒ /api/v1/public/[slug]/appointments
+├ ƒ /api/v1/public/[slug]/availability
+├   /gestion/[token]
+│ └ ◐ /gestion/[token]
+├ ○ /ingresar
+├ ○ /ingresar/restablecer
+├   /invitacion-negocio/[token]
+│ └ ◐ /invitacion-negocio/[token]
+├   /invitacion/[token]
+│ └ ◐ /invitacion/[token]
+├ ƒ /media/[...key]
+├ ○ /panel
+├ ○ /panel/agenda
+├ ○ /panel/alta
+├ ○ /panel/bloqueos
+├ ○ /panel/clientes
+├ ○ /panel/configuracion
+├ ○ /panel/elegir
+├ ○ /panel/equipo
+├   /panel/equipo/[id]
+│ └ ◐ /panel/equipo/[id]
+├ ○ /panel/horarios
+├ ○ /panel/mas
+├ ○ /panel/pagina
+├ ○ /panel/servicios
+├   /panel/servicios/[id]
+│ └ ◐ /panel/servicios/[id]
+├ ○ /panel/servicios/nuevo
+├ ○ /registro
+└ ○ /registro/revisa-tu-email
+ƒ Proxy (Middleware)
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+exit 0
+
+
+===== Cabeceras en next start (127.0.0.1:3111, build de produccion) =====
+--- GET /invitacion-negocio/token-inventado
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+X-Robots-Tag: noindex
+--- GET /registro
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+--- GET /admin
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+--- GET /admin/invitaciones
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+
+===== E2E de Frontend nuevas: invitaciones.spec.ts (next start 3111; 1280 y 375; CAPTURAS=1) =====
+Running 16 tests using 1 worker
+  ok  1 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (21.3s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (14.9s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:328:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (7.8s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:511:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (2.1s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:557:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.4s)
+  ok  6 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:583:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (4.5s)
+  ok  7 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:635:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.3s)
+  ok  8 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:684:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (906ms)
+  ok  9 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (22.5s)
+  ok 10 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (15.7s)
+  ok 11 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:328:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (9.3s)
+  ok 12 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:511:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (2.2s)
+  ok 13 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:557:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.6s)
+  ok 14 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:583:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (5.1s)
+  ok 15 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:635:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.4s)
+  ok 16 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:684:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (1.0s)
+  16 passed (2.0m)
+
+===== Resto de las E2E de Frontend (cuenta, decisiones, gestion, pantallas-dueno, recorrido, reserva, siguiente; next start 3111; sin capturas) =====
+  -  30 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:26:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -  31 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:63:1 › restablecer la contraseña desde el link del email
+  -  32 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:93:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  -  56 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:60:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+  -  57 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:74:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+  -  58 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:84:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+  6 skipped
+  52 passed (3.2m)

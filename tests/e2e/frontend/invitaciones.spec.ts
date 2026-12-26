@@ -80,6 +80,7 @@ async function capturar(page: Page, nombre: string, info: TestInfo) {
   if (!CAPTURAS) return;
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const png = await page.screenshot({ fullPage: true, animations: "disabled", caret: "hide" });
   await sharp(png)
     .png({ palette: true, quality: 85, compressionLevel: 9, effort: 8 })
