@@ -10,7 +10,6 @@ interface DemoBusiness {
   category: "barberia" | "unas";
   description: string;
   brandColor: string;
-  brandContrast: string;
   professionals: string[];
   services: { name: string; durationMin: number; priceCents: number }[];
 }
@@ -22,7 +21,6 @@ const DEMOS: DemoBusiness[] = [
     category: "barberia",
     description: "Negocio ficticio de demostracion.",
     brandColor: "#1d4ed8",
-    brandContrast: "6.70",
     professionals: ["Profesional Demo Uno", "Profesional Demo Dos"],
     services: [
       { name: "Corte", durationMin: 30, priceCents: 800000 },
@@ -36,7 +34,6 @@ const DEMOS: DemoBusiness[] = [
     category: "unas",
     description: "Negocio ficticio de demostracion.",
     brandColor: "#be185d",
-    brandContrast: "6.04",
     professionals: ["Profesional Demo Tres"],
     services: [
       { name: "Esmaltado semipermanente", durationMin: 60, priceCents: 1000000 },
@@ -46,11 +43,22 @@ const DEMOS: DemoBusiness[] = [
 ];
 
 async function main() {
-  const { and, eq } = await import("drizzle-orm");
+  const { eq } = await import("drizzle-orm");
   const { db, sql } = await import("../src/server/db/client");
   const s = await import("../src/server/db/schema");
+  const { computeBrandColors } = await import("../src/domain/brand-color");
 
   try {
+    const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+    const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+    const [existingAdmin] = adminEmail
+      ? await db.select({ isSuperAdmin: s.user.isSuperAdmin }).from(s.user).where(eq(s.user.email, adminEmail))
+      : [];
+    // SEG-E2-05: alguien pudo registrar ese email antes; nunca se le dan permisos a una cuenta existente.
+    if (existingAdmin && !existingAdmin.isSuperAdmin) {
+      throw new Error("SEED_ADMIN_EMAIL ya existe y no es super-admin: no se modifica. Usá otro email.");
+    }
+
     let [plan] = await db.select().from(s.plan).where(eq(s.plan.name, "BENi")).limit(1);
     if (!plan) {
       [plan] = await db
@@ -75,6 +83,7 @@ async function main() {
         continue;
       }
       const now = new Date();
+      const colors = computeBrandColors(demo.brandColor);
       const [biz] = await db
         .insert(s.business)
         .values({
@@ -82,10 +91,10 @@ async function main() {
           name: demo.name,
           category: demo.category,
           description: demo.description,
-          brandColor: demo.brandColor,
-          brandForeground: "#ffffff",
-          brandStrong: demo.brandColor,
-          brandContrast: demo.brandContrast,
+          brandColor: colors.brandColor,
+          brandForeground: colors.brandForeground,
+          brandStrong: colors.brandStrong,
+          brandContrast: colors.contrast.foregroundOnBrand.toFixed(2),
           publishedAt: now,
         })
         .returning();
@@ -140,24 +149,18 @@ async function main() {
       console.log(`${demo.slug}: creado`);
     }
 
-    const adminEmail = process.env.SEED_ADMIN_EMAIL;
-    const adminPassword = process.env.SEED_ADMIN_PASSWORD;
     if (adminEmail && adminPassword) {
-      const [found] = await db
-        .select({ id: s.user.id })
-        .from(s.user)
-        .where(eq(s.user.email, adminEmail.toLowerCase()))
-        .limit(1);
-      if (!found) {
+      if (!existingAdmin) {
         const { auth } = await import("../src/server/auth");
-        await auth.api.signUpEmail({
+        const created = await auth.api.signUpEmail({
           body: { email: adminEmail, password: adminPassword, name: "Super Admin Demo" },
         });
+        // Por id: si el alta devolvió un usuario sintético (email ya tomado), no coincide con ninguno.
+        await db
+          .update(s.user)
+          .set({ isSuperAdmin: true, emailVerified: true })
+          .where(eq(s.user.id, created.user.id));
       }
-      await db
-        .update(s.user)
-        .set({ isSuperAdmin: true })
-        .where(and(eq(s.user.email, adminEmail.toLowerCase())));
       console.log("super-admin de demo listo");
     } else {
       console.log("SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no definidos: no se crea super-admin");
