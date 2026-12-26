@@ -1,0 +1,95 @@
+# Seguridad, invitaciones de dueños: script admin:crear, regresión, dependencias y secretos (2026-12-26)
+
+## Script npm run admin:crear sin terminal interactiva (DATABASE_URL_OWNER = beni_seg_inv)
+### stdin por tuberia (sin terminal)
+Este comando es interactivo: ejecutalo en una terminal (PowerShell o Windows Terminal).
+exit=1
+### con argumento
+Este comando no recibe argumentos: pregunta todo en pantalla.
+exit=1
+### stdin desde /dev/null
+Este comando es interactivo: ejecutalo en una terminal (PowerShell o Windows Terminal).
+exit=1
+### super-admins en la base (no se creo ninguno nuevo por el script)
+0
+
+## Regresión en ejecución sobre 3120 (t9-regresion.mjs)
+=== 7.1 Ingreso de cuenta existente (backfill) y alta de negocio
+login cuenta previa habilitada: 200
+alta de negocio: {"status":201,"body":"{\"id\":\"c1832144-5e75-4a89-97bd-5c596e925876\",\"slug\":\"seg-inv-libre-my4tdy3c\",\"name\":\"Seg Libre\",\"category\":\"barberia\",\"description\":null,\"address\":null,\"phone\":\"+5491100006100\",\"whatsapp\":null,\"instagram\":null,\"contactEm","ms":76}
+login cuenta previa solo profesional: 200
+alta de negocio (solo profesional, sin habilitacion): {"status":403,"body":"{\"error\":{\"code\":\"OWNER_INVITATION_REQUIRED\",\"message\":\"Para crear un negocio necesitás una invitación.\"}}","ms":10}
+=== 7.2 Recuperacion de contrasena: existente / invitado sin aceptar / inexistente (CA-14.4)
+existente: {"status":200,"body":"{\"status\":true,\"message\":\"If this email exists in our system, check your email for the reset link\"}","ms":68}
+invitado sin aceptar: {"status":200,"body":"{\"status\":true,\"message\":\"If this email exists in our system, check your email for the reset link\"}","ms":34}
+inexistente: {"status":200,"body":"{\"status\":true,\"message\":\"If this email exists in our system, check your email for the reset link\"}","ms":36}
+cuenta creada para el invitado por el reseteo: 0
+=== 7.3 Invitacion de profesional de punta a punta (dueno invita por API)
+crear profesional: 201
+invitar: {"status":201,"body":"{\"email\":\"seg-inv-pro-e2e-my4tdy3c@example.com\",\"expiresAt\":\"2027-01-02T19:30:35.410Z\"}","ms":71}
+token en email: true
+preview: 200
+sign-up con token: 200
+email de verificacion: true
+verificar: 302
+login: 200
+aceptar invitacion de profesional: {"status":200,"body":"{\"businessId\":\"a8e6626c-b27b-4ba2-9b2d-7f181ca79c48\",\"role\":\"profesional\",\"professionalId\":\"a05dffb2-b30f-4f52-894c-76619d8bc1f4\"}","ms":67}
+habilitacion de dueno del profesional (debe ser false): {"can_own_business":false}
+=== 7.4 Reserva publica y gestion por link (demo-barberia)
+reserva: 201
+gestion GET: 200
+gestion cancelar: {"status":200,"body":"{\"business\":{\"slug\":\"demo-barberia\",\"name\":\"Barberia Demo\",\"category\":\"barberia\",\"address\":\"Calle Ficticia 100, Ciudad Demo\",\"phone\":\"+5491100000001\",\"whatsapp\":\"+5491100000001\",\"brand\":{\"brandColor\":\"#1d4ed8\",\"brandFore","ms":241}
+
+## Regresión: npm run test:db (beni-wt-db-test-1, 5434)
+ Test Files  20 passed (20)
+      Tests  493 passed (493)
+   Duration  298.05s (tests 91%, import 8%)
+Archivos: tests/integration/*.test.ts (18) y tests/db/*.test.ts (incluye backfill-duenos.test.ts)
+
+### git diff etapa-7/gestion..HEAD -- package.json package-lock.json (stat)
+ package.json | 1 +
+ 1 file changed, 1 insertion(+)
+
+### dependencias en package.json (diff)
++    "admin:crear": "tsx scripts/crear-admin.ts",
+
+### npm audit (2026-12-26)
+# npm audit report
+
+esbuild  <=0.24.2
+Severity: moderate
+esbuild enables any website to send any requests to the development server and read the response - https://github.com/advisories/GHSA-67mh-4wv8-2f99
+fix available via `npm audit fix --force`
+Will install drizzle-kit@0.18.1, which is a breaking change
+node_modules/@esbuild-kit/core-utils/node_modules/esbuild
+  @esbuild-kit/core-utils  *
+  Depends on vulnerable versions of esbuild
+  node_modules/@esbuild-kit/core-utils
+    @esbuild-kit/esm-loader  *
+    Depends on vulnerable versions of @esbuild-kit/core-utils
+    node_modules/@esbuild-kit/esm-loader
+      drizzle-kit  0.19.0 - 1.0.0-beta.1-fd8bfcc
+      Depends on vulnerable versions of @esbuild-kit/esm-loader
+      node_modules/drizzle-kit
+
+4 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+### npm audit --omit=dev
+
+4 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+### Busqueda de secretos en el diff etapa-7/gestion..HEAD (sin binarios)
+1875:+    if (password.length < 10) problems.password = "Usá 10 caracteres o más.";
+1876:+    else if (password.length > 128) problems.password = "Usá 128 caracteres o menos.";
+4781:+      throw validationError({ password: "La contraseña tiene que tener entre 10 y 128 caracteres." });
+5857:+  for (const extra of [{}, { invitationToken: "inventado" }, { isSuperAdmin: true, canOwnBusiness: true, emailVerified: true }]) {
+(fin)
+
+### Archivos .env versionados
+.env.example

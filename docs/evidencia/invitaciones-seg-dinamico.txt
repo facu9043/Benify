@@ -1,0 +1,295 @@
+# Seguridad, invitaciones de dueños: pruebas dinámicas (2026-12-26)
+Entorno: rama invitaciones/duenos (HEAD ce2bbb5), next build + next start en 127.0.0.1:3120 (PID 10312),
+BETTER_AUTH_URL=http://127.0.0.1:3120, TRUSTED_IP_HEADER=x-real-ip, EMAIL_DRIVER=outbox, base propia beni_seg_inv en beni-wt-db-1 (5433).
+Cada Actor usa una IP 10.x propia (x-real-ip) salvo donde se indica. Tokens y tokens de sesión reemplazados por <token>.
+Scripts: docs/evidencia/invitaciones-seg-scripts.txt. La base beni_seg_inv se borró al terminar.
+
+## Backfill de can_own_business (migración hasta 0009, filas de prueba, luego 0010)
+INSERT 0 1
+INSERT 0 6
+INSERT 0 3
+       id        
+-----------------
+ seg-bf-admin
+ seg-bf-dueno
+ seg-bf-libre
+ seg-bf-mixto
+ seg-bf-pro
+ seg-bf-sinverif
+(6 rows)
+
+       id        | email_verified | is_super_admin | can_own_business 
+-----------------+----------------+----------------+------------------
+ seg-bf-admin    | t              | t              | t
+ seg-bf-dueno    | t              | f              | t
+ seg-bf-libre    | t              | f              | t
+ seg-bf-mixto    | t              | f              | t
+ seg-bf-pro      | t              | f              | f
+ seg-bf-sinverif | f              | f              | t
+(6 rows)
+
+
+## 1. Cierre del registro (t1-registro.mjs)
+=== 1.1 Sign-up directo sin invitacion: email nuevo / existente / existente en mayusculas / campos extra
+nuevo: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":247}
+existenteDueno: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":52}
+existenteMayus: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":36}
+existenteSinVerificar: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":37}
+extras: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":58}
+extrasExistente: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":36}
+tokenBasura: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":40}
+tokenNoString: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":33}
+usuarios creados con esos emails: []
+=== 1.2 Email mal formado / no string (sigue a la validacion de Better Auth)
+malformado: {"status":400,"body":"{\"message\":\"[body.email] Invalid email address\",\"code\":\"VALIDATION_ERROR\"}","ms":48}
+numero: {"status":400,"body":"{\"message\":\"[body.email] Invalid input: expected string, received number\",\"code\":\"VALIDATION_ERROR\"}","ms":41}
+array: {"status":400,"body":"{\"message\":\"[body.email] Invalid input: expected string, received array\",\"code\":\"VALIDATION_ERROR\"}","ms":37}
+con espacios: {"status":400,"body":"{\"message\":\"[body.email] Invalid email address\",\"code\":\"VALIDATION_ERROR\"}","ms":36}
+=== 1.3 Profesional (B12): token propio, ajeno, vencido, aceptado; sin token con email invitado
+sin token, email invitado: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":40}
+token ajeno (de B) con email A: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":38}
+token de A con email no invitado: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":29}
+token de A con email existente: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":37}
+token vencido: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":37}
+token aceptado: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}","ms":37}
+token propio (email en mayusculas + campos extra): {"status":200,"body":"{\"token\":null,\"user\":{\"name\":\"Seg Reg\",\"email\":\"seg-inv-pro-a@example.com\",\"emailVerified\":false,\"image\":null,\"createdAt\":\"2026-12-26T19:18:57.799Z\",\"updatedAt\":\"2026-12-26T19:18:57.799Z\",\"twoFactorEnabled\":false,\"canOwnBusiness\":false,\"isSuperAdmin\":false,\"id\":\"<id>\"}}"}
+cuenta A en la base: [{"email":"seg-inv-pro-a@example.com","email_verified":false,"can_own_business":false,"is_super_admin":false}]
+A puede ingresar sin verificar: {"status":403,"body":"{\"message\":\"Email not verified\",\"code\":\"EMAIL_NOT_VERIFIED\"}"}
+token propio otra vez (cuenta ya creada): {"status":200,"body":"{\"token\":null,\"user\":{\"name\":\"Seg Reg\",\"email\":\"seg-inv-pro-a@example.com\",\"emailVerified\":false,\"image\":null,\"createdAt\":\"2026-12-26T19:18:59.082Z\",\"updatedAt\":\"2026-12-26T19:18:59.082Z\",\"twoFactorEnabled\":false,\"canOwnBusiness\":false,\"isSuperAdmin\":false,\"id\":\"xzpmI5nvIcs1lVMBp19syZ5E03lDgLm7\"}}","ms":859}
+=== 1.4 Rate limit de sign-up (3/min por IP): misma IP 5 veces
+estados: [403,403,403,429,429]
+emails en el outbox desde el inicio de la prueba: [{"p":"seg-inv-pro-a","n":["Confirmá tu email en BENi","Ya tenés una cuenta en BENi"]}]
+
+## 1b. Otras vías de Better Auth 1.7.31 (t2-vias.mjs, t2b.mjs)
+=== 1.5 Otras vias de crear cuentas o cambiar email/permisos (Better Auth 1.7.31)
+sign-in/social google: {"status":404,"body":"{\"message\":\"Provider not found\",\"code\":\"PROVIDER_NOT_FOUND\"}"}
+sign-in/social con idToken: {"status":404,"body":"{\"message\":\"Provider not found\",\"code\":\"PROVIDER_NOT_FOUND\"}"}
+callback/google: {"status":302,"body":""}
+POST /sign-in/magic-link: {"status":404,"body":""}
+POST /sign-in/anonymous: {"status":404,"body":""}
+POST /email-otp/send-verification-otp: {"status":404,"body":""}
+POST /sign-in/email-otp: {"status":404,"body":""}
+POST /admin/create-user: {"status":404,"body":""}
+POST /sign-up/phone-number: {"status":404,"body":""}
+POST /phone-number/send-otp: {"status":404,"body":""}
+login: 200
+change-email: {"status":400,"body":"{\"message\":\"Change email is disabled\",\"code\":\"CHANGE_EMAIL_DISABLED\"}"}
+update-user email: {"status":400,"body":"{\"message\":\"Email can not be updated\",\"code\":\"EMAIL_CAN_NOT_BE_UPDATED\"}"}
+update-user isSuperAdmin=true: {"status":400,"body":"{\"message\":\"isSuperAdmin is not allowed to be set\",\"code\":\"FIELD_NOT_ALLOWED\"}"}
+update-user canOwnBusiness=true: {"status":400,"body":"{\"message\":\"canOwnBusiness is not allowed to be set\",\"code\":\"FIELD_NOT_ALLOWED\"}"}
+update-user emailVerified=true: {"status":200,"body":"{\"status\":true}"}
+update-user twoFactorEnabled=true: {"status":400,"body":"{\"message\":\"twoFactorEnabled is not allowed to be set\",\"code\":\"FIELD_NOT_ALLOWED\"}"}
+update-user snake can_own_business: {"status":200,"body":"{\"status\":true}"}
+update-session twoFactorVerified: {"status":400,"body":"{\"message\":\"twoFactorVerified is not allowed to be set\",\"code\":\"FIELD_NOT_ALLOWED\"}"}
+update-session activeBusinessId: {"status":400,"body":"{\"message\":\"activeBusinessId is not allowed to be set\",\"code\":\"FIELD_NOT_ALLOWED\"}"}
+update-session two_factor_verified: {"status":400,"body":"{\"message\":\"No fields to update\"}"}
+link-social: {"status":404,"body":"{\"message\":\"Provider not found\",\"code\":\"PROVIDER_NOT_FOUND\"}"}
+estado final de la cuenta: [{"email":"seg-inv-vias@example.com","email_verified":true,"can_own_business":false,"is_super_admin":false,"two_factor_enabled":false}]
+sesiones con two_factor_verified: [{"n":0}]
+alta de negocio sin habilitacion: {"status":403,"body":"{\"error\":{\"code\":\"OWNER_INVITATION_REQUIRED\",\"message\":\"Para crear un negocio necesitás una invitación.\"}}"}
+me: {"status":200,"body":"{\"user\":{\"id\":\"seg-inv-ae96d254-df2c-4858-8c5a-235054ab8395\",\"name\":\"Seg\",\"email\":\"seg-inv-vias@example.com\",\"emailVerified\":true,\"isSuperAdmin\":false,\"twoFactorEnabled\":false},\"memberships\":[],\"activeBusinessId\":null,\"canCreateBusiness\":false,\"createBlockedReason\":\"invitation_required\",\"ownerInvita"}
+update-user emailVerified=false: {"status":400,"body":"{\"message\":\"No fields to update\"}"}
+email_verified en la base despues: [{"email_verified":true}]
+
+## 3. Invitaciones de dueño (t3-invit.mjs)
+=== 3.1 Token: formato, entropia, hash en la base, email
+alta: {"status":201,"body":"{\"id\":\"9fd2071c-4098-4764-a9da-e99b225e339a\",\"email\":\"seg-inv-own1@example.com\",\"hasAccount\":false,\"expiresAt\":\"2026-12-27T16:20:09.042-03:00\"}"}
+token: largo y alfabeto: {"len":43,"base64url":true,"bytes":32}
+fila: email normalizado, hash = sha256(token), token en claro en alguna columna: {"email":"seg-inv-own1@example.com","hashOk":true,"tokenEnClaro":false,"expiraEnHoras":24}
+5 tokens nuevos distintos: 5
+email: asunto y link: {"subject":"Te invitaron a BENi","html":"<a href=\"http://127.0.0.1:3120/invitacion-negocio/<token>\" style=\"display:inline-block;padding:12px 20px;border-radius:8px;background:#0a0a0a;color:#ffffff;text-decoration:none\">","nombreEscapado":true}
+=== 3.2 Preview (no consume) y 404 uniforme
+preview vigente: {"status":200,"body":"{\"email\":\"seg-inv-own1@example.com\",\"name\":\"Juan <b>Seg</b>\",\"hasAccount\":false,\"businessName\":null,\"category\":null}","cache":"no-store","referrer":"strict-origin-when-cross-origin"}
+tras 10 aperturas sigue pendiente: pendiente
+inexistente: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}","ms":194}
+corto: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}","ms":198}
+largo: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}","ms":200}
+mayus: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}","ms":201}
+traversal: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}","ms":215}
+inyeccion: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}","ms":200}
+hashComoToken: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}","ms":184}
+=== 3.3 Activar: email inyectado en el body, campos extra
+activate: {"status":200,"body":"{\"next\":\"/panel/alta\"}","setCookie":["better-auth.session_token; Path=/; Expires=Sat, 02 Jan 2027 19:20:15 GMT; Max-Age=604800; HttpOnly; SameSite=lax"]}
+cuentas: [{"email":"seg-inv-own1@example.com","email_verified":true,"can_own_business":true,"is_super_admin":false}]
+invitacion: [{"status":"aceptada","con_usuario":true}]
+link reutilizado: preview: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+link reutilizado: activate: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+link reutilizado: accept con la sesion del mismo email: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+emails de verificacion al activado (esperado 0): 0
+=== 3.4 Borde de 24 h
+23h59m: preview: 200
+24h01m: preview: 404
+24h01m: activate: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+23h59m: activate: {"status":200,"body":"{\"next\":\"/panel/alta\"}"}
+=== 3.5 Cancelada y reemplazada por reenvio
+cancelar: 204
+cancelada: preview: 404
+cancelada: activate: 404
+reenviar: {"status":200,"body":"{\"id\":\"c96e5618-d65e-4bd9-a681-4aeedbb79f9d\",\"email\":\"seg-inv-reenvio@example.com\",\"hasAccount\":false,\"expiresAt\":\"2026-12-27T16:20:19.771-03:00\"}"}
+token viejo tras reenvio: 404
+token nuevo: 200
+3 reenvios mas (tope 3/h): [200,200,429,429]
+=== 3.6 Doble activacion simultanea (10 en paralelo, IPs distintas)
+estados: [200,404,404,404,404,404,404,404,404,404]
+cuentas creadas: 1
+auditoria accept: 1
+=== 3.7 Accept: otra sesion, mismo email, super-admin, cuenta sin verificar, CSRF
+preview hasAccount: {"email":"seg-inv-acc@example.com","name":null,"hasAccount":true,"businessName":null,"category":null}
+activate con cuenta existente: {"status":409,"body":"{\"error\":{\"code\":\"ACCOUNT_EXISTS\",\"message\":\"Ya tenés una cuenta con este email. Ingresá para aceptar la invitación.\"}}"}
+accept sin sesion: {"status":401,"body":"{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Iniciá sesión para continuar.\"}}"}
+accept con otra sesion: {"status":403,"body":"{\"error\":{\"code\":\"INVITATION_EMAIL_MISMATCH\",\"message\":\"Esta invitación es para otro email.\"}}"}
+otra cuenta sigue sin habilitar: {"can_own_business":false}
+accept del super-admin: {"status":403,"body":"{\"error\":{\"code\":\"INVITATION_EMAIL_MISMATCH\",\"message\":\"Esta invitación es para otro email.\"}}"}
+accept sin Origin: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+accept Origin ajeno: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+accept con body text/plain: {"status":200,"body":"{\"next\":\"/panel/alta\"}"}
+accept mismo email: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+cuenta habilitada: {"can_own_business":true,"email_verified":true}
+activate sin Origin: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+activate Origin ajeno: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+=== 3.8 Cuenta existente sin verificar (creada por invitacion de profesional, seg-inv-pro-a)
+preview hasAccount: true
+activate: {"status":409,"body":"{\"error\":{\"code\":\"ACCOUNT_EXISTS\",\"message\":\"Ya tenés una cuenta con este email. Ingresá para aceptar la invitación.\"}}"}
+login sin verificar: {"status":403,"body":"{\"message\":\"Email not verified\",\"code\":\"EMAIL_NOT_VERIFIED\"}"}
+accept sin sesion: 401
+invitacion sigue pendiente: pendiente
+=== 3.9 Contrasena corta / filtrada / nombre con control en activate
+corta: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"password\":\"La contraseña tiene que tener al menos 10 caracteres.\"}}}"}
+filtrada: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"password\":\"Esa contraseña apareció en filtraciones conocidas. Elegí otra.\"}}}"}
+nombre con control: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"name\":\"El texto tiene caracteres no permitidos\"}}}"}
+sigue pendiente: pendiente
+=== 3.10 Rate limit de activate (10/15 min por IP)
+estados: [404,404,404,404,404,404,404,404,404,404,429,429]
+
+## 3b. Cuenta sin verificar creada por un tercero (t11-sinverif.mjs)
+=== 3.11 Cuenta sin verificar con contrasena de un tercero (seg-inv-pro-a, clave PASS) y el camino de la victima
+reenviar verificacion (B15): 200
+la victima abre el link de verificacion: 302
+email_verified: {"email_verified":true,"can_own_business":false}
+el tercero ingresa con la contrasena que eligio al crear la cuenta: {"status":200}
+el tercero ve /me: true
+
+## 3c. Carreras activar/cancelar/reenviar y super-admin (t13-carreras.mjs)
+=== 3.12 Activar y cancelar a la vez (6 rondas)
+ronda: {"activate":404,"cancel":204,"invitacion":"cancelada","cuenta":"no"}
+ronda: {"activate":404,"cancel":204,"invitacion":"cancelada","cuenta":"no"}
+ronda: {"activate":404,"cancel":204,"invitacion":"cancelada","cuenta":"no"}
+ronda: {"activate":404,"cancel":204,"invitacion":"cancelada","cuenta":"no"}
+ronda: {"activate":404,"cancel":204,"invitacion":"cancelada","cuenta":"no"}
+ronda: {"activate":404,"cancel":204,"invitacion":"cancelada","cuenta":"no"}
+=== 3.13 Activar y reenviar a la vez (3 rondas)
+ronda: {"activate":200,"resend":409,"invitacion":"aceptada","cuentas":1}
+ronda: {"activate":200,"resend":409,"invitacion":"aceptada","cuentas":1}
+ronda: {"activate":200,"resend":409,"invitacion":"aceptada","cuentas":1}
+=== 3.14 Invitacion al email del propio super-admin y accept
+crear: {"status":201,"hasAccount":true}
+accept del super-admin con su email: {"error":{"code":"FORBIDDEN","message":"La cuenta de administración no puede ser dueña de un negocio."}}
+super-admin sigue sin habilitar: {"can_own_business":false}
+
+## 4. Solicitar acceso (t5-pedidos.mjs)
+=== 4.1 Respuesta identica: nuevo, repetido, de un dueno, trampa (y headers)
+nuevo: {"status":202,"body":"{}","len":null,"headers":"cache-control,connection,content-encoding,content-security-policy,content-type,keep-alive,permissions-policy,referrer-policy,strict-transport-security,transfer-encoding,vary,x-content-type-options,x-frame-options"}
+repetido: {"status":202,"body":"{}","len":null,"headers":"cache-control,connection,content-encoding,content-security-policy,content-type,keep-alive,permissions-policy,referrer-policy,strict-transport-security,transfer-encoding,vary,x-content-type-options,x-frame-options"}
+dueno: {"status":202,"body":"{}","len":null,"headers":"cache-control,connection,content-encoding,content-security-policy,content-type,keep-alive,permissions-policy,referrer-policy,strict-transport-security,transfer-encoding,vary,x-content-type-options,x-frame-options"}
+trampa: {"status":202,"body":"{}","len":null,"headers":"cache-control,connection,content-encoding,content-security-policy,content-type,keep-alive,permissions-policy,referrer-policy,strict-transport-security,transfer-encoding,vary,x-content-type-options,x-frame-options"}
+guardados: [{"email":"seg-inv-ped-1@example.com","name":"Seg Pedido"}]
+=== 4.2 Tiempos (15 por caso, IP distinta cada uno, contador global reiniciado entre tandas)
+nuevo: {"n":15,"min":402,"p50":415,"p90":418,"max":418,"avg":412}
+repetido: {"n":15,"min":405,"p50":416,"p90":417,"max":418,"avg":414}
+dueno: {"n":15,"min":403,"p50":416,"p90":418,"max":418,"avg":413}
+trampa: {"n":15,"min":402,"p50":414,"p90":418,"max":418,"avg":411}
+=== 4.3 Limite por IP (5/h): 7 desde la misma IP
+estados: ["202","202","202","202","202","429(RA=3598)","429(RA=3598)"]
+sin x-real-ip (todos comparten 'desconocida'): 202
+=== 4.4 100 pedidos simultaneos, IP distinta cada uno
+estados: {"202":30,"429":70}
+guardados: 30
+cuerpo 429: {"error":{"code":"TOO_MANY_REQUESTS","message":"Estamos recibiendo muchos pedidos. Probá de nuevo en un rato."}}
+--- Abuso del tope: con el tope lleno, un pedido legitimo desde otra IP
+legitimo: {"status":429,"retryAfter":"3597","body":"{\"error\":{\"code\":\"TOO_MANY_REQUESTS\",\"message\":\"Estamos recibiendo muchos pedidos. Probá de nuevo en un rato.\"}}"}
+--- Cuantas IPs hacen falta para llenarlo: 6 IPs x 5 pedidos (desde cero)
+aceptados: 30
+legitimo despues: 429
+--- Con la trampa (no se guarda nada) tambien se llena: 30 pedidos con website
+legitimo despues de 30 trampas: 429
+=== 4.5 Validacion, CSRF y emails
+campo extra: {"error":{"code":"VALIDATION_ERROR","message":"Revisá los datos ingresados.","fields":{"status":"Campo no permitido"}}}
+control chars: {"error":{"code":"VALIDATION_ERROR","message":"Revisá los datos ingresados.","fields":{"name":"El texto tiene caracteres no permitidos"}}}
+sin Origin: 403
+Origin ajeno: 403
+text/plain: 415
+emails enviados a direcciones de pedidos durante la prueba: []
+
+## 5. Super-admin, 2FA, IDOR, CSRF, auditoría de rechazos (t4-admin.mjs, t4b-backup.mjs)
+=== 5.1 requireSuperAdmin
+sin sesion GET /api/v1/admin/access-requests: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+sin sesion GET /api/v1/admin/owner-invitations: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+sin sesion POST /api/v1/admin/owner-invitations: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+dueno GET /api/v1/admin/access-requests: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+dueno GET /api/v1/admin/owner-invitations: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+dueno POST /api/v1/admin/owner-invitations: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+profesional GET /api/v1/admin/access-requests: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+profesional GET /api/v1/admin/owner-invitations: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+profesional POST /api/v1/admin/owner-invitations: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+login super-admin sin 2FA: {"redirect":false,"token":"<token-de-sesion>","user":{"name":"Seg Prueba","email":"seg-inv-g-admin@example.com","emailVerified":true,"image":null,"createdAt":"2026-12-26T19:21:08.180Z","updatedAt":"2026-12-26T19:21:08.180Z","twoFactorEnabled":false,"canOwnBusiness":false,"isSuperAdmin":true,"id":"seg-inv-d113ec61-0e38-4ea9-8517-59176675449f"}}
+super-admin sin 2FA GET /api/v1/admin/access-requests: {"status":403,"body":"{\"error\":{\"code\":\"TWO_FACTOR_REQUIRED\",\"message\":\"Configurá la verificación en dos pasos para continuar.\"}}"}
+super-admin sin 2FA GET /api/v1/admin/owner-invitations: {"status":403,"body":"{\"error\":{\"code\":\"TWO_FACTOR_REQUIRED\",\"message\":\"Configurá la verificación en dos pasos para continuar.\"}}"}
+super-admin sin 2FA POST /api/v1/admin/owner-invitations: {"status":403,"body":"{\"error\":{\"code\":\"TWO_FACTOR_REQUIRED\",\"message\":\"Configurá la verificación en dos pasos para continuar.\"}}"}
+-- enrolamiento (enable + verify-totp) en la sesion de sa; s0 = copia de la sesion previa, solo contrasena
+enable: {"status":200,"backupCodes":10}
+super-admin con 2FA habilitado y aun sin verificar codigo GET /api/v1/admin/access-requests: {"status":403,"body":"{\"error\":{\"code\":\"TWO_FACTOR_REQUIRED\",\"message\":\"Configurá la verificación en dos pasos para continuar.\"}}"}
+super-admin con 2FA habilitado y aun sin verificar codigo GET /api/v1/admin/owner-invitations: {"status":403,"body":"{\"error\":{\"code\":\"TWO_FACTOR_REQUIRED\",\"message\":\"Configurá la verificación en dos pasos para continuar.\"}}"}
+super-admin con 2FA habilitado y aun sin verificar codigo POST /api/v1/admin/owner-invitations: {"status":403,"body":"{\"error\":{\"code\":\"TWO_FACTOR_REQUIRED\",\"message\":\"Configurá la verificación en dos pasos para continuar.\"}}"}
+verify-totp (con trustDevice:true): {"status":200,"cookies":["better-auth.session_token"]}
+super-admin con sesion del 2FA GET /api/v1/admin/access-requests: {"status":200,"body":"{\"counts\":{\"nuevo\":0,\"invitado\":0,\"descartado\":0},\"items\":[]}"}
+super-admin con sesion del 2FA GET /api/v1/admin/owner-invitations: {"status":200,"body":"{\"items\":[{\"id\":\"2a70ade4-dea0-4b3d-86ab-c433cb2933bb\",\"email\":\"seg-inv-weak@example.com\",\"name\":null,\"status\":\"pendiente\",\"sendStatus\":\"enviado\",\"lastSentAt\":\"2026-12-26T16:20:24.594-03:00\",\"expiresAt\":\"2026-12-27T16:20:24.594-03:00\",\"createdAt\":\"20"}
+super-admin con sesion del 2FA POST /api/v1/admin/owner-invitations: {"status":201,"body":"{\"id\":\"d6264088-b8cb-45dc-a183-6f8afb43795f\",\"email\":\"seg-inv-x@example.com\",\"hasAccount\":false,\"expiresAt\":\"2026-12-27T16:21:08.859-03:00\"}"}
+sesion previa solo con contrasena (s0) GET /api/v1/admin/access-requests: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+sesion previa solo con contrasena (s0) GET /api/v1/admin/owner-invitations: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+sesion previa solo con contrasena (s0) POST /api/v1/admin/owner-invitations: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+s0 sigue sirviendo para /me: 401
+s0 intenta update-session: {"status":401,"body":"{\"message\":\"Unauthorized\",\"code\":\"UNAUTHORIZED\"}"}
+s0 intenta disable sin contrasena: {"status":400,"body":"{\"message\":\"[body.password] Invalid input: expected string, received undefined\",\"code\":\"VALIDATION_ERROR\"}"}
+=== 5.2 Nuevo ingreso: pide 2FA (trustDevice ignorado)
+sign-in: {"status":200,"body":"{\"twoFactorRedirect\":true,\"twoFactorMethods\":[\"totp\"]}"}
+admin con la cookie del desafio: 404
+=== 5.3 Cinco codigos errados (IPs distintas, espaciados por el limite 3/10s) y luego el correcto
+intentos errados: ["401 INVALID_CODE","401 INVALID_CODE","401 INVALID_CODE","401 INVALID_CODE","401 INVALID_CODE","429 ACCOUNT_TEMPORARILY_LOCKED"]
+codigo correcto tras 5 fallos: {"status":429,"body":"{\"message\":\"Too many failed verification attempts. Your account is temporarily locked. Please try again later.\",\"code\":\"ACCOUNT_TEMPORARILY_LOCKED\"}"}
+bloqueo tambien para un desafio nuevo (otra sesion de ingreso): {"status":429,"body":"{\"message\":\"Too many failed verification attempts. Your account is temporarily locked. Please try again later.\",\"code\":\"ACCOUNT_TEMPORARILY_LOCKED\"}"}
+estado de bloqueo en la base: [{"column_name":"id"},{"column_name":"secret"},{"column_name":"backup_codes"},{"column_name":"user_id"},{"column_name":"verified"},{"column_name":"failed_verification_count"},{"column_name":"locked_until"}]
+reset bloqueo: column "failed_attempts" of relation "two_factor" does not exist
+=== 5.4 Codigos de respaldo: uno sirve una vez
+respaldo 1ra vez: {"status":429}
+sesion del respaldo vale para admin: 404
+mismo respaldo 2da vez: {"status":429,"body":"{\"message\":\"Too many failed verification attempts. Your account is temporarily locked. Please try again later.\",\"code\":\"ACCOUNT_TEMPORARILY_LOCKED\"}"}
+trust-device cookie en algun momento: []
+=== 5.5 Sesiones marcadas two_factor_verified de esta cuenta
+sesiones: [{"two_factor_verified":true,"n":1}]
+=== 5.6 IDOR / ids en acciones de super-admin
+super-admin /api/v1/admin/owner-invitations/00000000-0000-4000-8000-000000000000/resend: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+super-admin /api/v1/admin/owner-invitations/not-a-uuid/resend: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+super-admin /api/v1/admin/access-requests/00000000-0000-4000-8000-000000000000/invite: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+dueno cancela invitacion real: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+profesional reenvia invitacion real: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+s0 (sin 2FA) reenvia invitacion real: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+invitacion real sigue pendiente: pendiente
+=== 5.7 CSRF/Origin en acciones de super-admin
+POST admin sin Origin: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+POST admin Origin ajeno: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+POST admin text/plain: {"status":415,"body":"{\"error\":{\"code\":\"UNSUPPORTED_MEDIA_TYPE\",\"message\":\"El pedido tiene que ser application/json.\"}}"}
+POST admin form: {"status":415,"body":"{\"error\":{\"code\":\"UNSUPPORTED_MEDIA_TYPE\",\"message\":\"El pedido tiene que ser application/json.\"}}"}
+cookie de sesion SameSite: 1
+=== 5.8 Auditoria de rechazos (tope 20/h por IP)
+rechazos registrados para la IP tras 25 intentos: 20
+ejemplo: [{"actor_user_id":"anonimo","action":"admin.access_denied","target_table":"admin_api","target_id":"GET /api/v1/admin/access-requests","ip":"10.99.9.9"},{"actor_user_id":"anonimo","action":"admin.access_denied","target_table":"admin_api","target_id":"GET /api/v1/admin/access-requests","ip":"10.99.9.9"}]
+=== 5.4 (repetida con una cuenta nueva) Codigos de respaldo: uno sirve una vez
+sign-in: {"twoFactorRedirect":true,"twoFactorMethods":["totp"]}
+respaldo 1ra vez: {"status":200}
+sesion del respaldo vale para admin: 200
+mismo respaldo 2da vez: {"status":401,"body":"{\"message\":\"Invalid backup code\",\"code\":\"INVALID_BACKUP_CODE\"}"}
+verify-otp (metodo no configurado): {"status":400,"body":"{\"message\":\"OTP has expired\",\"code\":\"OTP_HAS_EXPIRED\"}"}
+send-otp (metodo no configurado): {"status":400,"body":"{\"message\":\"otp isn't configured\",\"code\":\"OTP_NOT_CONFIGURED\"}"}
+verify-totp correcto con trustDevice:true: {"status":200,"cookies":["better-auth.session_token"]}
+nuevo ingreso con las cookies de trust (si hubiera): {"twoFactorRedirect":true,"twoFactorMethods":["totp"]}
+backup codes en la base (cifrados?): {"inicio":"75b5d9c480e4","largo":334,"s":"579f08"}

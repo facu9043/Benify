@@ -1,0 +1,165 @@
+# Seguridad, invitaciones de dueños: navegador real, cabeceras, caché, logs y auditoría (2026-12-26)
+Mismo entorno que invitaciones-seg-dinamico.txt. Navegador: Chromium 1260 del Playwright del repo (headless).
+
+## Navegador real (t10-navegador.mjs)
+=== B1 Solicitar acceso por pantalla con datos maliciosos
+texto tras enviar: Solicitar acceso | BENi funciona por invitación. Dejá tus datos y, si te habilitamos, te llega un email para crear tu cuenta. | Recibimos tu pedido. Si te habilit
+guardado tal cual: [{"name":"Seg <img src=x onerror=\"window.__xss='nombre'\"> my4tfnxn","business_name":"\"><svg onload=\"window.__xss='negocio'\"> my4tfnxn"}]
+=== B2 Super-admin ingresa por pantalla con TOTP y ve el pedido
+fila visible: 1
+texto de la fila: Seg <img src=x onerror="window.__xss='nombre'"> my4tfnxn | seg-inv-nav-my4tfnxn@example.com | "><svg onload="window.__xss='negocio'"> my4tfnxn | Barbería · sáb 26 dic 2026, 16:31 | Estado: | Nuevo | Invitar | a Seg <img src=x onerror="window.__xss='nombre'"> my4tfnxn | Descartar | el pedido de Seg <
+img/svg inyectados en el DOM: 0
+window.__xss: null
+dialogos: []
+email: saludo (texto): Hola Seg <img src=x onerror="window.__xss='nombre'"> my4tfnxn,
+email: html, primer parrafo: <p>Hola Seg &lt;img src=x onerror=&quot;window.__xss=&#39;nombre&#39;&quot;&gt; my4tfnxn,</p>
+email: html con etiqueta cruda del atacante: false
+=== B3 El invitado abre el link y activa (referer y almacenamiento)
+meta referrer: no-referrer
+llego a: /panel/alta
+document.referrer en /panel/alta: 
+pedidos con referer que contenga el token: []
+storage con el token o la contrasena: {"token":false,"password":false}
+cookies: [{"name":"better-auth.session_token","httpOnly":true,"sameSite":"Lax","secure":false}]
+historial: link visto otra vez: Esta invitación venció o ya se usó.
+=== B4 Dueno sin permiso en /admin (pantalla)
+titulo del documento y h1: {"title":"Pedidos de acceso · BENi","h1":"No encontramos esta página"}
+fetch a la API de admin desde la sesion del dueno: 404
+
+## Cabeceras con next start (curl -D -) y caché de /admin y /registro (t6-cache.mjs)
+### GET /invitacion-negocio/<token>
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Cache-Control: no-store
+X-Robots-Tag: noindex
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+bytes=3274 noindex_meta=1 referrer_meta=<meta name="referrer" content="no-referrer"/>
+### GET /admin
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+Cache-Control: s-maxage=31536000
+bytes=8726 noindex_meta=1 referrer_meta=
+### GET /admin/invitaciones
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+Cache-Control: s-maxage=31536000
+bytes=9243 noindex_meta=1 referrer_meta=
+### GET /registro
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+Cache-Control: s-maxage=31536000
+bytes=10984 noindex_meta=0 referrer_meta=
+### GET /ingresar
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+Cache-Control: s-maxage=31536000
+bytes=10715 noindex_meta=0 referrer_meta=
+### GET /api/v1/owner-invitations/<token>
+HTTP/1.1 404 Not Found
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+cache-control: no-store
+bytes=73 noindex_meta=0 referrer_meta=
+### GET /api/v1/admin/access-requests
+HTTP/1.1 404 Not Found
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+cache-control: no-store
+bytes=73 noindex_meta=0 referrer_meta=
+### GET /invitacion-negocio/abc
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Cache-Control: no-store
+X-Robots-Tag: noindex
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+bytes=3274 noindex_meta=1 referrer_meta=<meta name="referrer" content="no-referrer"/>
+/admin: {"anon":[200,"s-maxage=31536000","2760e55a8927908c"],"admin":[200,"s-maxage=31536000","2760e55a8927908c"],"identicos":true,"adminContieneEmail":false,"adminContieneDatos":false}
+/admin (RSC): {"anon":[307,null,"e3b0c44298fc1c14"],"admin":[307,null,"e3b0c44298fc1c14"],"identicos":true,"adminContieneEmail":false,"adminContieneDatos":false}
+/admin/invitaciones: {"anon":[200,"s-maxage=31536000","dac4697971e107ed"],"admin":[200,"s-maxage=31536000","dac4697971e107ed"],"identicos":true,"adminContieneEmail":false,"adminContieneDatos":false}
+/admin/invitaciones (RSC): {"anon":[307,null,"e3b0c44298fc1c14"],"admin":[307,null,"e3b0c44298fc1c14"],"identicos":true,"adminContieneEmail":false,"adminContieneDatos":false}
+/registro: {"anon":[200,"s-maxage=31536000","09157377804f9b3a"],"admin":[200,"s-maxage=31536000","09157377804f9b3a"],"identicos":true,"adminContieneEmail":false,"adminContieneDatos":false}
+/registro (RSC): {"anon":[307,null,"e3b0c44298fc1c14"],"admin":[307,null,"e3b0c44298fc1c14"],"identicos":true,"adminContieneEmail":false,"adminContieneDatos":false}
+pagina de invitacion: recursos externos: []
+pagina de invitacion: token en el HTML: false
+pagina /admin: recursos externos: []
+
+## Auditoría (admin_audit_log) al final de la sesión
+admin.access_denied|38
+owner_invitation.accept|4
+owner_invitation.cancel|1
+owner_invitation.create|15
+owner_invitation.resend|3
+28
+owner_invitation.create||{"email": "seg-inv-own1@example.com", "status": "pendiente"}
+owner_invitation.create||{"email": "seg-inv-ent0@example.com", "status": "pendiente"}
+owner_invitation.create||{"email": "seg-inv-ent1@example.com", "status": "pendiente"}
+owner_invitation.create||{"email": "seg-inv-ent2@example.com", "status": "pendiente"}
+owner_invitation.create||{"email": "seg-inv-ent3@example.com", "status": "pendiente"}
+f|f|t
+admin_audit_log_no_update_delete
+admin_audit_log_no_truncate
+0|0|0|0
+(columnas: con_hash | con_link | con_password | con_cadena43_no_id)
+
+## Log completo del servidor (stdout+stderr de next start, toda la sesión)
+▲ Next.js 16.5.3
+- Local:         http://127.0.0.1:3120
+- Network:       http://127.0.0.1:3120
+✓ Ready in 242ms
+✓ Running next.config.ts took 45ms
+[auth] Provider not found. Make sure to add the provider in your auth config
+[auth] Provider not found. Make sure to add the provider in your auth config
+[auth] Failed to parse state | 
+[auth] Change email is disabled.
+[auth] Provider not found. Make sure to add the provider in your auth config
+[auth] send otp isn't configured. Please configure the send otp function on otp options.
+[auth] Reset Password: User not found
+[auth] Reset Password: User not found
+[auth] Reset Password: User not found
+[auth] Reset Password: User not found
+[auth] Reset Password: User not found
+[auth] Reset Password: User not found
