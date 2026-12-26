@@ -20,7 +20,7 @@ import type { AvailabilityDto, PublicAppointmentDto, PublicBusinessDto, SlotTake
 import { phoneErrorMessage } from "@/domain/phone";
 import { toZonedIso, zonedTime } from "@/domain/time";
 import { api, ApiError, waitText } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Icono } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Formulario, Icono } from "@/ui/components";
 import { formatDuration, formatPrice, TIME_ZONE } from "@/ui/format";
 import { BotonesContacto, LogoNegocio, Talon, TalonCerrado } from "@/ui/publica-componentes";
 import { diaMostrado, Horas, SelectorHorario, type CargaHorarios } from "@/ui/horarios";
@@ -429,7 +429,7 @@ function PasoServicio({
     <>
       <Titulo tituloRef={tituloRef}>¿Qué te querés hacer?</Titulo>
       <p className="paso__bajada">Elegí un servicio. Después vemos día y hora.</p>
-      <form onSubmit={enviar} noValidate>
+      <Formulario onSubmit={enviar}>
         <fieldset className="opciones" aria-describedby={error ? "servicio-error" : undefined}>
           <legend className="sr-only">Servicio</legend>
           {servicios.map((servicio) => (
@@ -472,7 +472,7 @@ function PasoServicio({
             Seguir
           </button>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -505,8 +505,7 @@ function PasoProfesional({
       <Volver onClick={() => irA(hrefReserva(negocio.slug, {}))}>Servicio</Volver>
       <Titulo tituloRef={tituloRef}>¿Con quién?</Titulo>
       <p className="paso__bajada">Si te da igual, te mostramos todos los horarios libres.</p>
-      <form
-        noValidate
+      <Formulario
         onSubmit={(event) => {
           event.preventDefault();
           if (!elegido) setError(true);
@@ -567,7 +566,7 @@ function PasoProfesional({
             Seguir
           </button>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -624,8 +623,7 @@ function PasoHorario({
     <>
       <Volver onClick={() => irA(hrefReserva(negocio.slug, multiples ? { servicio: estado.servicio!.id } : {}))}>{volverA}</Volver>
       <Titulo tituloRef={tituloRef}>¿Qué día te queda bien?</Titulo>
-      <form
-        noValidate
+      <Formulario
         onSubmit={(event) => {
           event.preventDefault();
           if (!dia || !hora) setFalta(true);
@@ -667,7 +665,7 @@ function PasoHorario({
             </>
           }
         />
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -871,20 +869,11 @@ function PasoDatos({
   const dia = estado.dia!;
   const hora = estado.hora!;
   const [errores, setErrores] = useState<Errores>({});
-  const formRef = useRef<HTMLFormElement>(null);
-  const envio = useEnvio({ negocio, onTomado, onCerrado, onListo, onCampos: (e) => enfocarErrores(e) });
+  const envio = useEnvio({ negocio, onTomado, onCerrado, onListo, onCampos: setErrores });
 
   const disponibilidad = carga?.estado === "ok" ? carga.datos : null;
   const slot = disponibilidad?.days.find((d) => d.date === dia)?.slots.find((s) => horaDe(s.startsAt) === hora) ?? null;
   const yaNoEsta = disponibilidad !== null && slot === null;
-
-  function enfocarErrores(nuevos: Errores) {
-    setErrores(nuevos);
-    const primero = (["nombre", "telefono", "email", "comentario", "privacidad"] as const).find((c) => nuevos[c]);
-    if (primero) {
-      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${primero}"]`)?.focus());
-    }
-  }
 
   const cambiar = (campo: keyof Datos) => (valor: string | boolean) => {
     setDatos((previos) => ({ ...previos, [campo]: valor }));
@@ -895,10 +884,10 @@ function PasoDatos({
     event?.preventDefault();
     const nuevos = validar(datos);
     if (Object.keys(nuevos).length > 0) {
-      enfocarErrores(nuevos);
+      setErrores(nuevos);
       return;
     }
-    void envio.enviar(cuerpoReserva(estado, dia, hora, datos, slot?.startsAt), dia, hora);
+    return envio.enviar(cuerpoReserva(estado, dia, hora, datos, slot?.startsAt), dia, hora);
   };
 
   const pro = nombreProfesional(estado);
@@ -937,7 +926,7 @@ function PasoDatos({
         </div>
       ) : null}
 
-      <form ref={formRef} className="flex flex-col gap-4" noValidate onSubmit={enviar}>
+      <Formulario className="flex flex-col gap-4" onSubmit={enviar}>
         <Campo label="Nombre y apellido" error={errores.nombre}>
           {(props) => (
             <input
@@ -1048,7 +1037,7 @@ function PasoDatos({
             Si se ocupa el horario mientras confirmás, te avisamos y no perdés lo que escribiste.
           </p>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -1102,9 +1091,8 @@ function PasoTomado({
           Alguien reservó el {diaLargo(tomado.dia)} a las {tomado.hora} hace un momento. Elegí otro: tus datos quedaron guardados.
         </p>
       </Aviso>
-      <form
+      <Formulario
         className="mt-5"
-        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (!slot) {
@@ -1165,7 +1153,7 @@ function PasoTomado({
             Elegir otro día
           </button>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }

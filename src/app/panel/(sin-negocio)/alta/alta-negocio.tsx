@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { businessCategories, createBusinessSchema, type BusinessDto, type MeDto, type SlugCheckDto } from "@/contracts/business";
 import { parseSlug } from "@/domain/slug";
 import { api, ApiError, generalMessage } from "@/ui/api";
-import { Aviso, AvisoAltaBloqueada, BotonEnvio, type CreateBlockedReason, Campo, Cargando, ErrorCarga, Icono, MensajeError } from "@/ui/components";
+import { Aviso, AvisoAltaBloqueada, BotonEnvio, Campo, Cargando, ErrorCarga, Formulario, GrupoCampos, Icono, MensajeError, type CreateBlockedReason } from "@/ui/components";
 import { slugify } from "@/ui/format";
 import { signOut } from "../../_componentes/panel-shell";
 import { CATEGORY_LABELS } from "@/ui/labels";
@@ -184,7 +184,7 @@ export function AltaNegocio() {
       <p className="t-caption">Hola, {me.user.name.split(" ")[0]}</p>
       <h1 className="text-heading-sm mt-2">Contanos de tu negocio</h1>
       <p className="t-muted mt-1">Con esto armamos tu página de turnos. Lo podés cambiar después, salvo la dirección.</p>
-      <form className="tarjeta mt-6 flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta mt-6 flex flex-col gap-5" onSubmit={onSubmit}>
         {general ? (
           <Aviso tipo="error" role="alert">
             {general}
@@ -244,8 +244,7 @@ export function AltaNegocio() {
           </div>
         ) : null}
 
-        <fieldset className="grupo-campos" aria-describedby={fields.category ? "rubro-error" : undefined}>
-          <legend>Rubro</legend>
+        <GrupoCampos legend="Rubro" error={fields.category}>
           <div className="opciones-chip">
             {businessCategories.map((value) => (
               <label key={value} className="opcion-chip">
@@ -257,12 +256,7 @@ export function AltaNegocio() {
               </label>
             ))}
           </div>
-          {fields.category ? (
-            <div className="mt-2">
-              <MensajeError id="rubro-error">{fields.category}</MensajeError>
-            </div>
-          ) : null}
-        </fieldset>
+        </GrupoCampos>
 
         <div className="flex flex-col gap-1">
           <p className="etiqueta">Contacto</p>
@@ -284,7 +278,7 @@ export function AltaNegocio() {
         <BotonEnvio pendiente={pending} textoPendiente="Creando tu página…" className="btn btn--tinta btn--grande mt-1">
           Crear mi negocio
         </BotonEnvio>
-      </form>
+      </Formulario>
       {me.memberships.length > 0 ? (
         <p className="mt-5 text-center">
           <Link className="enlace" href="/panel">

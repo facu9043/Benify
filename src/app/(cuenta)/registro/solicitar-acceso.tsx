@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { businessCategories } from "@/contracts/business";
 import { accessRequestSchema } from "@/contracts/owners";
 import { api, ApiError, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Icono, MensajeError } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Formulario, GrupoCampos, Icono } from "@/ui/components";
 import { CATEGORY_LABELS } from "@/ui/labels";
 import { check, serverFields, type Fields } from "@/ui/validate";
 
@@ -75,7 +75,7 @@ export function SolicitarAcceso() {
           </p>
         </div>
       ) : (
-        <form className="tarjeta campos-16 mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+        <Formulario className="tarjeta campos-16 mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
           {general ? (
             <Aviso tipo="error" role="alert">
               {general}
@@ -116,8 +116,7 @@ export function SolicitarAcceso() {
               />
             )}
           </Campo>
-          <fieldset className="grupo-campos" aria-describedby={fields.category ? "pedido-rubro-error" : undefined}>
-            <legend>Rubro</legend>
+          <GrupoCampos legend="Rubro" error={fields.category}>
             <div className="opciones-chip">
               {businessCategories.map((value) => (
                 <label key={value} className="opcion-chip">
@@ -135,12 +134,7 @@ export function SolicitarAcceso() {
                 </label>
               ))}
             </div>
-            {fields.category ? (
-              <div className="mt-2">
-                <MensajeError id="pedido-rubro-error">{fields.category}</MensajeError>
-              </div>
-            ) : null}
-          </fieldset>
+          </GrupoCampos>
           <div className="trampa" aria-hidden="true">
             <label htmlFor="pedido-website">No completes este campo</label>
             <input
@@ -157,7 +151,7 @@ export function SolicitarAcceso() {
             Enviar pedido
           </BotonEnvio>
           <p className="ayuda">Usamos estos datos solo para responder tu pedido de acceso.</p>
-        </form>
+        </Formulario>
       )}
       <p className="mt-5 text-center">
         ¿Ya tenés cuenta?{" "}

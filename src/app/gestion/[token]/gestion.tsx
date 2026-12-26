@@ -7,7 +7,7 @@ import type { ManageRescheduledDto, ManageViewDto } from "@/contracts/manage";
 import type { AvailabilityDto, SlotTakenBody } from "@/contracts/public";
 import { api, ApiError, waitText } from "@/ui/api";
 import { brandStyle } from "@/ui/brand";
-import { Aviso, BotonEnvio, Campo, Icono } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Formulario, Icono } from "@/ui/components";
 import { formatPrice } from "@/ui/format";
 import { diaMostrado, SelectorHorario, type CargaHorarios } from "@/ui/horarios";
 import { LinkParaGuardar } from "@/ui/link-gestion";
@@ -587,7 +587,7 @@ function Cancelar({
       <Volver onClick={onVolver} />
       <Titulo tituloRef={tituloRef}>¿Cancelás el turno del {cuando(turno.startsAt)}?</Titulo>
       <p className="paso__bajada">{servicioCon(vista)}. El horario queda libre para otra persona.</p>
-      <form className="flex flex-col gap-4" noValidate onSubmit={enviar}>
+      <Formulario className="flex flex-col gap-4" onSubmit={enviar}>
         <Campo label="Motivo" optional error={errorMotivo}>
           {(props) => (
             <textarea
@@ -618,7 +618,7 @@ function Cancelar({
             No, mantenerlo
           </button>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -743,7 +743,7 @@ function Reprogramar({
           <AvisoProblema problema={problema} segundos={espera.segundos} tituloRed="No pudimos cambiar el turno" turno={turno} onReintentar={() => enviar()} />
         </div>
       ) : null}
-      <form className="mt-4" noValidate onSubmit={enviar}>
+      <Formulario className="mt-4" onSubmit={enviar}>
         <SelectorHorario
           carga={carga}
           hoy={hoy}
@@ -781,7 +781,7 @@ function Reprogramar({
             </>
           }
         />
-      </form>
+      </Formulario>
     </>
   );
 }

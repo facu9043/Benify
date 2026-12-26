@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { createProfessionalSchema, type ProfessionalDto } from "@/contracts/professionals";
 import { api, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Estado, Icono } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Estado, Formulario, Icono } from "@/ui/components";
 import { useResource } from "@/ui/use-resource";
 import { check, serverFields } from "@/ui/validate";
 import { usePanel } from "../../_componentes/panel-context";
@@ -94,7 +94,7 @@ export function Equipo() {
             <h2 id="sumar" className="text-subheading font-semibold">
               Sumar a alguien
             </h2>
-            <form className="mt-4 flex flex-col gap-4" onSubmit={add} noValidate>
+            <Formulario className="mt-4 flex flex-col gap-4" onSubmit={add}>
               {general ? (
                 <Aviso tipo="error" role="alert">
                   {general}
@@ -107,7 +107,7 @@ export function Equipo() {
                 <Icono icon={UserPlus} />
                 Sumar al equipo
               </BotonEnvio>
-            </form>
+            </Formulario>
           </section>
         )}
       </div>

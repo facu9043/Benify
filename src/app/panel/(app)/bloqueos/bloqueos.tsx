@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { ProfessionalDto } from "@/contracts/professionals";
 import type { TimeOffDto } from "@/contracts/time-off";
 import { api, ApiError, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Estado, Icono, MensajeError, MensajeOk } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Estado, Formulario, Icono, MensajeError, MensajeOk } from "@/ui/components";
 import { addDays, businessDay } from "@/ui/format";
 import { TIME_OFF_LABELS } from "@/ui/labels";
 import { timeOptions } from "@/ui/time-options";
@@ -249,7 +249,7 @@ function Nuevo({
       <h2 id="nuevo-bloqueo" className="text-subheading font-semibold">
         Nuevo bloqueo
       </h2>
-      <form className="mt-4 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="mt-4 flex flex-col gap-4" onSubmit={onSubmit}>
         {general ? (
           <Aviso tipo="error" role="alert">
             {general}
@@ -332,7 +332,7 @@ function Nuevo({
         <BotonEnvio pendiente={pending} className="btn btn--tinta self-start">
           Bloquear
         </BotonEnvio>
-      </form>
+      </Formulario>
     </section>
   );
 }

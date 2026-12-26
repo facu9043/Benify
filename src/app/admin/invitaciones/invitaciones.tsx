@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { PendingInvitationDto, PendingInvitationListDto, SentInvitationDto } from "@/contracts/owners";
 import { inviteOwnerSchema, reasonSchema } from "@/contracts/owners";
 import { ApiError } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, Estado, Icono, MensajeOk } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, Estado, Formulario, Icono, MensajeOk } from "@/ui/components";
 import { check, type Fields } from "@/ui/validate";
 import {
   adminPost,
@@ -215,7 +215,7 @@ function InvitarPorEmail({ onCerrar, onTerminado }: { onCerrar: () => void; onTe
 
   return (
     <Dialogo titulo="Invitar por email" onCerrar={onCerrar}>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="flex flex-col gap-4" onSubmit={onSubmit}>
         <p>{INVITE_NOTE}</p>
         {general ? (
           <Aviso tipo="error" role="alert">
@@ -249,7 +249,7 @@ function InvitarPorEmail({ onCerrar, onTerminado }: { onCerrar: () => void; onTe
             Enviar invitación
           </BotonEnvio>
         </div>
-      </form>
+      </Formulario>
     </Dialogo>
   );
 }
@@ -290,7 +290,7 @@ function CancelarInvitacion({
 
   return (
     <Dialogo titulo="Cancelar la invitación" onCerrar={onCerrar}>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="flex flex-col gap-4" onSubmit={onSubmit}>
         <p>
           La invitación a <b className="font-medium break-all">{invitacion.email}</b> deja de funcionar en este momento. No
           le avisamos nada.
@@ -313,7 +313,7 @@ function CancelarInvitacion({
             Cancelar invitación
           </BotonEnvio>
         </div>
-      </form>
+      </Formulario>
     </Dialogo>
   );
 }

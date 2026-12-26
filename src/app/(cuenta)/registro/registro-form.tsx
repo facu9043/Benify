@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ApiError, generalMessage } from "@/ui/api";
 import { authApi, passwordProblem, rateLimitMessage, REGISTRO_EMAIL_KEY, verificationCallback } from "@/ui/auth";
-import { Aviso, BotonEnvio, Campo } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Formulario } from "@/ui/components";
 import { PasswordInput } from "@/ui/password-input";
 import type { Fields } from "@/ui/validate";
 
@@ -64,7 +64,7 @@ export function RegistroForm({ siguiente, invitationToken }: { siguiente: string
     <>
       <h1 className="text-heading-sm">Creá tu cuenta</h1>
       <p className="t-muted mt-1">Usá el mismo email al que te llegó la invitación.</p>
-      <form className="tarjeta campos-16 mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta campos-16 mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
         {general ? (
           <Aviso tipo="error" role="alert">
             {general}
@@ -96,7 +96,7 @@ export function RegistroForm({ siguiente, invitationToken }: { siguiente: string
         <BotonEnvio pendiente={pending} textoPendiente="Creando tu cuenta…" className="btn btn--tinta btn--grande mt-1">
           Crear mi cuenta
         </BotonEnvio>
-      </form>
+      </Formulario>
       <p className="mt-5 text-center">
         ¿Ya tenés cuenta?{" "}
         <Link className="enlace" href={`/ingresar?siguiente=${encodeURIComponent(siguiente)}`}>

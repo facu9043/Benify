@@ -4,7 +4,7 @@ import { Copy, Download, ExternalLink, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { ApiError, generalMessage } from "@/ui/api";
 import { authApi, groupSecret, rateLimitMessage, totpSecret, twoFactorProblem, type TwoFactorSetup } from "@/ui/auth";
-import { Aviso, BotonEnvio, Campo, Icono, MensajeOk } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Formulario, Icono, MensajeOk } from "@/ui/components";
 import { PasswordInput } from "@/ui/password-input";
 
 type Step = { kind: "password" } | { kind: "code"; setup: TwoFactorSetup; secret: string } | { kind: "codes"; codes: string[] };
@@ -77,7 +77,7 @@ function ConfirmarContrasena({ onEnabled }: { onEnabled: (setup: TwoFactorSetup,
   }
 
   return (
-    <form className="tarjeta flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+    <Formulario className="tarjeta flex flex-col gap-4" onSubmit={onSubmit}>
       {general ? (
         <Aviso tipo="error" role="alert">
           {general}
@@ -89,7 +89,7 @@ function ConfirmarContrasena({ onEnabled }: { onEnabled: (setup: TwoFactorSetup,
       <BotonEnvio pendiente={pending} textoPendiente="Preparando…" className="btn btn--tinta btn--grande">
         Continuar
       </BotonEnvio>
-    </form>
+    </Formulario>
   );
 }
 
@@ -115,7 +115,7 @@ function AgregarClave({ setup, secret, onVerified }: { setup: TwoFactorSetup; se
   }
 
   return (
-    <form className="tarjeta flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+    <Formulario className="tarjeta flex flex-col gap-5" onSubmit={onSubmit}>
       <ol className="pasos-numerados">
         <li>
           <div className="flex min-w-0 flex-col gap-3">
@@ -170,7 +170,7 @@ function AgregarClave({ setup, secret, onVerified }: { setup: TwoFactorSetup; se
       <BotonEnvio pendiente={pending} textoPendiente="Verificando…" className="btn btn--tinta btn--grande">
         Verificar y activar
       </BotonEnvio>
-    </form>
+    </Formulario>
   );
 }
 

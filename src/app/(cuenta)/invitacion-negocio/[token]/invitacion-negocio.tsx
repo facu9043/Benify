@@ -8,7 +8,7 @@ import type { MeDto } from "@/contracts/business";
 import type { OwnerInvitationPreviewDto } from "@/contracts/owners";
 import { api, ApiError, generalMessage } from "@/ui/api";
 import { authApi, PASSWORD_COMPROMISED_MESSAGE, rateLimitMessage } from "@/ui/auth";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Icono } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Formulario, Icono } from "@/ui/components";
 import { safeNextPath } from "@/ui/format";
 import { PasswordInput } from "@/ui/password-input";
 import type { Fields } from "@/ui/validate";
@@ -318,7 +318,7 @@ function Activar({
       <p className="t-muted mt-1">
         Después vas a cargar los datos de tu negocio. Tenés 30 días de prueba gratis desde que lo crees.
       </p>
-      <form className="tarjeta campos-16 mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta campos-16 mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
         {general ? (
           <Aviso tipo="error" role="alert">
             {general}
@@ -341,7 +341,7 @@ function Activar({
         <BotonEnvio pendiente={pending} textoPendiente="Activando…" className="btn btn--tinta btn--grande mt-1">
           Activar mi cuenta
         </BotonEnvio>
-      </form>
+      </Formulario>
     </>
   );
 }

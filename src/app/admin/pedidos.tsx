@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import type { AccessRequestDto, AccessRequestListDto, AccessRequestStatus, SentInvitationDto } from "@/contracts/owners";
 import { reasonSchema } from "@/contracts/owners";
 import { ApiError } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, Estado, Icono, MensajeOk } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, Estado, Formulario, Icono, MensajeOk } from "@/ui/components";
 import { CATEGORY_LABELS } from "@/ui/labels";
 import { check } from "@/ui/validate";
 import {
@@ -322,7 +322,7 @@ function DescartarPedido({
 
   return (
     <Dialogo titulo="Descartar el pedido" onCerrar={onCerrar}>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="flex flex-col gap-4" onSubmit={onSubmit}>
         <DatosPedido pedido={pedido} />
         <p>No le avisamos nada.</p>
         {general ? (
@@ -343,7 +343,7 @@ function DescartarPedido({
             Descartar pedido
           </BotonEnvio>
         </div>
-      </form>
+      </Formulario>
     </Dialogo>
   );
 }

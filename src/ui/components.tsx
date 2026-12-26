@@ -2,7 +2,7 @@
 
 import { CircleCheck, CircleX, RotateCw, TriangleAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useId, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type FormHTMLAttributes, type ReactNode } from "react";
 import { Icono } from "./icono";
 
 export { Icono } from "./icono";
@@ -47,6 +47,93 @@ export function Campo({
         </p>
       ) : null}
     </div>
+  );
+}
+
+const ENFOCABLE = "input:not([type=hidden]), select, textarea, button, [tabindex]:not([tabindex='-1'])";
+
+function destinoDeFoco(invalido: HTMLElement): HTMLElement | null {
+  if (invalido.matches(ENFOCABLE)) return invalido;
+  return invalido.querySelector<HTMLElement>("input:checked") ?? invalido.querySelector<HTMLElement>(ENFOCABLE);
+}
+
+export function anuncioDeErrores(cantidad: number): string {
+  return cantidad === 1 ? "Hay 1 campo para revisar." : `Hay ${cantidad} campos para revisar.`;
+}
+
+/**
+ * Formulario común (§5.3, QAI-02). Después de cada envío, cuando ya terminó el manejador (también si es async),
+ * mira si quedó algún `[aria-invalid="true"]`: lleva el foco al primero y lo anuncia en una región viva.
+ * `Campo` y `GrupoCampos` marcan los inválidos; el formulario no necesita saber cuáles son.
+ */
+export function Formulario({
+  onSubmit,
+  children,
+  ...props
+}: Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit" | "noValidate"> & {
+  onSubmit: (event: FormEvent<HTMLFormElement>) => unknown;
+}) {
+  const form = useRef<HTMLFormElement>(null);
+  const intento = useRef(0);
+  const [revision, setRevision] = useState(0);
+  const [anuncio, setAnuncio] = useState("");
+
+  useLayoutEffect(() => {
+    if (revision === 0 || revision !== intento.current) return;
+    const invalidos = form.current ? [...form.current.querySelectorAll<HTMLElement>('[aria-invalid="true"]')] : [];
+    if (invalidos.length === 0) return;
+    destinoDeFoco(invalidos[0]!)?.focus();
+    setAnuncio(anuncioDeErrores(invalidos.length));
+  }, [revision]);
+
+  function enviar(event: FormEvent<HTMLFormElement>) {
+    const actual = ++intento.current;
+    setAnuncio("");
+    void Promise.resolve(onSubmit(event)).finally(() => setRevision(actual));
+  }
+
+  return (
+    <form ref={form} {...props} onSubmit={enviar} noValidate>
+      <p role="status" className="sr-only">
+        {anuncio}
+      </p>
+      {children}
+    </form>
+  );
+}
+
+/** Grupo de opciones (radios o casillas) con leyenda y error; se marca inválido para que `Formulario` lo enfoque. */
+export function GrupoCampos({
+  legend,
+  error,
+  children,
+  className = "",
+  legendClassName,
+  disabled,
+}: {
+  legend: ReactNode;
+  error?: string | null;
+  children: ReactNode;
+  className?: string;
+  legendClassName?: string;
+  disabled?: boolean;
+}) {
+  const errorId = `${useId()}-error`;
+  return (
+    <fieldset
+      className={`grupo-campos ${className}`}
+      disabled={disabled}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
+    >
+      <legend className={legendClassName}>{legend}</legend>
+      {children}
+      {error ? (
+        <div className="mt-2">
+          <MensajeError id={errorId}>{error}</MensajeError>
+        </div>
+      ) : null}
+    </fieldset>
   );
 }
 

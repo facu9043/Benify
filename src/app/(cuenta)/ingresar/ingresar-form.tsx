@@ -12,7 +12,7 @@ import {
   twoFactorProblem,
   verificationCallback,
 } from "@/ui/auth";
-import { Aviso, BotonEnvio, Campo, MensajeOk } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Formulario, MensajeOk } from "@/ui/components";
 import { safeNextPath } from "@/ui/format";
 import { PasswordInput } from "@/ui/password-input";
 
@@ -127,7 +127,7 @@ export function IngresarForm() {
           </Aviso>
         ) : null}
       </div>
-      <form className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
         {problem?.kind === "credenciales" ? (
           <Aviso tipo="error" role="alert">
             El email o la contraseña no coinciden. Revisalos y probá de nuevo.
@@ -191,7 +191,7 @@ export function IngresarForm() {
         <BotonEnvio pendiente={pending} textoPendiente="Ingresando…" className="btn btn--tinta btn--grande">
           Ingresar
         </BotonEnvio>
-      </form>
+      </Formulario>
       {ownerInvitation && siguiente ? (
         <p className="mt-5 text-center">
           <Link className="enlace" href={siguiente.split("?")[0]!}>
@@ -258,7 +258,7 @@ function SegundoPaso({ onDone, onExpired }: { onDone: () => Promise<void>; onExp
           ? "Escribí uno de los códigos de respaldo que guardaste. Cada uno sirve una sola vez."
           : "Abrí tu app de autenticación y escribí el código de 6 números que muestra para BENi."}
       </p>
-      <form className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
         <Campo label={backup ? "Código de respaldo" : "Código de 6 números"} error={error}>
           {(f) => (
             <input
@@ -291,7 +291,7 @@ function SegundoPaso({ onDone, onExpired }: { onDone: () => Promise<void>; onExp
         >
           {backup ? "Usar el código de la app" : "Usar un código de respaldo"}
         </button>
-      </form>
+      </Formulario>
     </>
   );
 }
