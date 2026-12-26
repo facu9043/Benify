@@ -30,6 +30,12 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 ## Procesos levantados
 - Del Director, levantados por el coordinador, no por los agentes: `npm run dev` en 3100 y `beni-fe-db-1` en 5435.
 - Los agentes anotan acá lo que levantan y lo paran al terminar.
+- Backend (2026-12-26): `next start` en 127.0.0.1:3101 (PID 14412, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
+
+## Backend en `etapa-7/decisiones`
+- DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.
+- Revisión del contrato en `docs/api/etapa-7.md` §9: espera decisiones del Líder (B1 a B9).
+- Falta Frontend: mensaje de `OWNER_SUSPENDED` y `canCreateBusiness`, `canDelete`, `phoneErrorMessage` en la reserva. Dos E2E quedaron desactualizados (ver la evidencia).
 
 ## Pendiente bloqueado por el Director
 - **DIR-05, cuentas de cliente por invitación por email.** El Director va a explicar cómo funciona. Hasta entonces no se diseña nada y no se toca el registro abierto actual.
