@@ -3,20 +3,13 @@
 Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
 
 ## Paso actual
-**Etapa 7 y decisiones del Director DIR-01 a DIR-04.**
-- `main` está en `b6c8dc3`. El Director aprobó las etapas 4 a 6.
-- El contrato está en `docs/api/etapa-7.md`. Sigue en borrador hasta que lo revisen Backend y Frontend.
-
-Ramas, todas desde `main`, en el worktree `C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend`:
-1. `etapa-7/decisiones`: DIR-01 a DIR-04. Primero Backend, después Frontend.
-2. `etapa-7/gestion`: emails y link de gestión. Primero Backend, después Frontend.
-
-Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabilidades moderadas de npm, y QA. Seguridad: hecho, `docs/security/etapa-7.md` (Apto con reservas).
-
-**El checkout principal es del Director.** Es `BENi`, en la rama `integracion/v1`. Lo está usando para probar la app, con `npm run dev` en 127.0.0.1:3100 y `beni-fe-db-1` en 5435. Reglas mientras tanto:
-- No cambiar de rama ni editar archivos.
-- No parar ese servidor ni esa base.
-- No correr migraciones, seed ni pruebas contra el puerto 5435.
+**TRAMO CERRADO (2026-12-26): etapa 7 + DIR-01..04 + alta de dueños por invitación.** Esperando al Director.
+- `main` sigue en `b6c8dc3` (sin merges nuevos: requiere OK del Director).
+- `etapa-7/decisiones` ⊂ `etapa-7/gestion` ⊂ `invitaciones/duenos` (rama final a integrar; incluye todo).
+- Seguridad: etapa 7 "Apto con reservas" (`b5a19ee`); invitaciones "Apto con reservas" tras re-auditoría (`157077f`).
+- QA: etapa 7 y DIR-01..04 "Aprobado" (re-test `c0a5d4d`); invitaciones, formularios y guía "Aprobado" (re-test `d19b882`).
+- El worktree `BENi-wt-backend` queda en HEAD separado para liberar `invitaciones/duenos` y que el Director la use desde su checkout.
+- Pendiente menor: QAI-03 (Baja, preexistente, margen de la tarjeta "¿Quiénes lo hacen?").
 
 ## Puertos y bases
 | Agente | App | Postgres |

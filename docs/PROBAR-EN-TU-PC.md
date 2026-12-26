@@ -42,7 +42,7 @@ Ahora las cuentas de dueño se crean solo por invitación, y las invitaciones la
 ```
 npm run admin:crear
 ```
-Te pide email, nombre y la contraseña dos veces. Mientras la escribís no se ve nada en pantalla. No la mandes por el chat ni la guardes en un archivo.
+Te pide email, nombre y la contraseña dos veces. Usá un email que todavía no tenga cuenta en tu BENi local. Mientras la escribís no se ve nada en pantalla. No la mandes por el chat ni la guardes en un archivo.
 
 **Apenas termine, ingresá en http://127.0.0.1:3100/ingresar.** El primer ingreso te pide configurar la verificación en dos pasos con una app de autenticación del celular, por ejemplo Google Authenticator. Escribís a mano la clave que te muestra la pantalla; desde el celular también podés tocar "Abrir en la app". Guardá los códigos de respaldo: si perdés el celular, son la única forma de volver a entrar.
 
