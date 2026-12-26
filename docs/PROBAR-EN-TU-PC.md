@@ -42,9 +42,16 @@ Elegí un servicio, un día y una hora, completá tus datos (podés usar un tel�
 
 Una dirección que no existe, por ejemplo http://127.0.0.1:3100/no-existe, muestra "No encontramos este negocio".
 
+### Tu usuario de administración (una sola vez)
+Las cuentas ahora son solo por invitación. Primero creá la tuya, en la terminal:
+```
+npm run admin:crear
+```
+Te pide email, nombre y la contraseña dos veces (no se ve al escribirla; no la mandes por el chat). La primera vez que ingreses vas a configurar la verificación en dos pasos con una app de autenticación del celular; guardá los códigos de respaldo.
+
 ### Como dueño de un negocio
-1. Entrá a http://127.0.0.1:3100/registro y creá una cuenta con un email inventado, por ejemplo `yo@example.com`.
-2. El email de verificación no se manda de verdad: queda en la carpeta `C:\Users\facundo\Desktop\tiendas web\BENi\.data\outbox`. Abrí el archivo más nuevo con el Bloc de notas, buscá la línea que empieza con `"text"` y copiá el link desde `http://127.0.0.1:3100/` hasta antes de las comillas. Pegalo en el navegador. (No uses el link de la línea `"html"`: trae `&amp;` y no funciona.)
+1. Desde tu panel de administración, invitá un email inventado, por ejemplo `yo@example.com`.
+2. El email de invitación no se manda de verdad: queda en la carpeta `C:\Users\facundo\Desktop\tiendas web\BENi\.data\outbox`. Abrí el archivo más nuevo con el Bloc de notas, buscá la línea que empieza con `"text"` y copiá el link desde `http://127.0.0.1:3100/` hasta antes de las comillas. Pegalo en el navegador. (No uses el link de la línea `"html"`: trae `&amp;` y no funciona.)
 3. Ingresá y da de alta tu negocio. Después probá cargar servicios, el horario, bloqueos, el equipo y el color de tu página (en "Mi página y color").
 4. Abrí tu página pública en `http://127.0.0.1:3100/<la-direccion-que-elegiste>` y hacé una reserva.
 
@@ -63,5 +70,5 @@ La agenda del panel todavía dice "Próximamente": es de la etapa 8.
 - Cancelar o reprogramar un turno desde un link (etapa 7).
 - Recordatorios por email (etapa 7).
 - La agenda del dueño (etapa 8).
-- El panel de super-admin (etapa 9).
+- El resto del panel de super-admin: negocios, extensiones y auditoría (etapa 9).
 - Todo lo relacionado con pagos (postergado por decisión tuya).

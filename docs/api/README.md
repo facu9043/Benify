@@ -25,6 +25,13 @@ Modelo de datos: `docs/api/modelo-de-datos.md`. Specs: `docs/specs/v1.md`.
 | 401 | `UNAUTHENTICATED` | Sin sesión |
 | 403 | `FORBIDDEN` | Rol insuficiente (dentro de su propio negocio) |
 | 403 | `OWNER_SUSPENDED` | Alta de negocio siendo dueño de uno suspendido (DIR-01) |
+| 403 | `OWNER_INVITATION_REQUIRED` | Alta de negocio con una cuenta sin habilitación de dueño (CA-01.6) |
+| 403 | `INVITATION_EMAIL_MISMATCH` | Aceptar una invitación de dueño con la sesión de otro email |
+| 403 | `TWO_FACTOR_REQUIRED` | Super-admin sin la verificación en dos pasos configurada |
+| 409 | `ACCOUNT_EXISTS` | Activar una invitación cuyo email ya tiene cuenta: hay que ingresar y aceptar |
+| 409 | `INVITATION_EXISTS` · `ALREADY_OWNER` · `ALREADY_RESOLVED` · `NOT_PENDING` | Reglas del panel de invitaciones |
+| 429 | `TOO_MANY_REQUESTS` | Pedidos de acceso: tope global o por IP (`Retry-After`) |
+| 502 | `EMAIL_FAILED` | La invitación quedó guardada pero el email no salió |
 | 403 | `READ_ONLY` | Suscripción vencida/suspendida: panel solo lectura (HU-SUS-05) |
 | 404 | `NOT_FOUND` | No existe o es de otro negocio |
 | 409 | `SLOT_TAKEN` | Hueco ocupado (incluye violación de `appointment_no_overlap`) |
@@ -47,6 +54,8 @@ Modelo de datos: `docs/api/modelo-de-datos.md`. Specs: `docs/specs/v1.md`.
 | `GET /api/v1/public/{slug}/availability?serviceId=&professionalId=\|any&from=YYYY-MM-DD&days=1..14` | `{ timeZone, days: [{ date, slots: [{ startsAt, professionalIds[] }] }] }` | DIS-01..07 |
 | `POST /api/v1/public/{slug}/appointments` | Body `{ serviceId, professionalId \| "any", startsAt, client: { name, phone, email? }, comment?, acceptPrivacy: true }` → 201 `{ appointmentId, startsAt, professional: { id, displayName }, service, manageUrl }` (`manageUrl: null` en el reintento) | RES-03..05, DIS-06 |
 | `GET /api/v1/manage/{token}` | Turno del link de gestión, con `actions` y `reason`. Detalle en `etapa-7.md` y `etapa-7-implementacion.md` | GES-01 |
+| `POST /api/v1/access-requests` | "Solicitar acceso" (con `Origin`). Siempre `202 {}`. Detalle en `invitaciones-duenos-implementacion.md` | HU-INV-02 |
+| `GET /api/v1/owner-invitations/{token}`; `POST …/activate`; `POST …/accept` (con sesión) | Invitación de dueño | HU-INV-08..11 |
 | `GET /api/v1/invitations/{token}` | Vista previa de la invitación de un profesional (con o sin sesión): `{ businessName, role, professionalName, expiresAt, emailHint }`; 404, 410 `TOKEN_EXPIRED`, límite por IP. Detalle en `etapa-4-5.md` §4 | PRO |
 | `POST /api/v1/manage/{token}/cancel` | Cancela → 200 | GES-02 |
 | `POST /api/v1/manage/{token}/reschedule` | Body `{ startsAt, professionalId \| "any" }` → 200 con el turno, `manageUrl` y `emailSent` | GES-03 |
@@ -78,7 +87,9 @@ Roles: `dueno` todo; `profesional` solo lectura de su agenda y acciones sobre su
 
 ## Super-admin (sesión + `is_super_admin` + 2FA verificado)
 
-Toda mutación escribe `admin_audit_log` en la misma transacción (D-16).
+Toda mutación escribe `admin_audit_log` en la misma transacción (D-16). Sin ser super-admin: `404`.
+
+**Implementado** (ver `invitaciones-duenos-implementacion.md`): `/api/v1/admin/access-requests` (GET; `/{id}/invite`, `/{id}/discard`) y `/api/v1/admin/owner-invitations` (GET, POST; `/{id}/resend`, `/{id}/cancel`). El resto de la tabla es de la etapa 9.
 
 | Ruta | Métodos | Historias |
 |---|---|---|

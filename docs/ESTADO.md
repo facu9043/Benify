@@ -41,6 +41,15 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Frontend, QA-E7-01 (2026-12-26): `beni-wt-db-1` (5433, base propia `beni_fe_e7q`, borrada al terminar) parado y eliminado, volumen conservado. Apps de prueba en 3111 (E2E de Frontend) y 3130 (`npm run test:e2e`), levantadas y cerradas por Playwright. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 - QA, re-test etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 3284, parado). `beni-wt-db-1` (5433, base propia `beni_qa_r7`, borrada al terminar) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
+## Backend en `invitaciones/duenos` (alta de dueños por invitación)
+- Parte servidor hecha y probada (§1–§6 del contrato): `docs/evidencia/invitaciones-backend.txt`. Uso y ejemplos: `docs/api/invitaciones-duenos-implementacion.md`.
+- Revisión del contrato en `docs/api/invitaciones-duenos.md` §9 (Backend): B12 a B16 esperan decisión.
+- Falta Frontend (§7). Después, Seguridad y QA.
+- E2E pendientes de sus dueños: fallan las que crean cuentas por el registro abierto (detalle en la evidencia); helper nuevo `tests/e2e/support/owners.ts`.
+- La base de desarrollo necesita `npm run db:migrate` (migración 0010) antes de usar la rama.
+- DIR-05 ya no está bloqueada (lo de "Pendiente bloqueado por el Director" quedó viejo).
+- Procesos (2026-12-26): `next start` en 3101 (PID 14372) y 3106 (PID 7484), parados; app de E2E en 3105 (la cierra Playwright). `beni-wt-db-1` (5433, base propia `beni_be_inv`, borrada) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
+
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.
 - Revisión del contrato en `docs/api/etapa-7.md` §9: espera decisiones del Líder (B1 a B9).

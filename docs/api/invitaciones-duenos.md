@@ -199,3 +199,26 @@ Siguen el estilo aprobado del panel (neutro, `DESIGN.md`) y los textos de la spe
 
 ## 9. Revisión
 (Backend y Frontend anotan acá sus observaciones. El Líder decide.)
+
+### Backend (2026-12-26)
+Cada punto: observación → propuesta y estado. "Aplicado" mantiene el comportamiento de la spec.
+
+**Aplicado (desvíos y precisiones)**
+- **B1 (§3):** con solo `databaseHooks`, Better Auth 1.7.31 busca el email antes y responde distinto según exista (y dispara `onExistingUserSignUp`). → El rechazo está en `hooks.before` (403 `INVITATION_REQUIRED`, antes de buscar) y el hook de base queda como segunda barrera.
+- **B2 (§4, "todo es atómico"):** Better Auth escribe la cuenta por otra conexión. → La invitación queda bloqueada (`FOR UPDATE`, pool aparte para no trabarse) mientras se crea; la habilitación y el gasto del link van en esa transacción. Si algo falla queda una cuenta sin habilitar y la invitación vigente (entra por "ingresar y aceptar", CL-I12). Si falla solo abrir la sesión, `next: "/ingresar"`.
+- **B3 (§5, 2FA):** una sesión creada con contraseña antes de configurar el 2FA valdría como admin, y "confiar en este dispositivo" saltea el código. → `session.two_factor_verified` (sin marca: 401) y `trustDevice` forzado a false.
+- **B4 (§5, intentos):** la regla de rate limit cuenta pedidos por IP, no fallos. → Bloqueo por cuenta del plugin: 5 fallos seguidos, 10 min. Queda además su límite de 3 cada 10 s.
+- **B5 (§4):** los dos 429 del pedido usan `TOO_MANY_REQUESTS` y el mismo texto.
+- **B6 (§4 y matriz de la spec):** `accept` con la cuenta de super-admin responde 403 `FORBIDDEN`.
+- **B7 (§5):** invitar desde un pedido con email que falla deja el pedido `invitado` y la invitación "No se pudo enviar" (se reenvía desde Invitaciones).
+- **B8 (§1, §6):** `session.two_factor_verified` es columna nueva; `SEED_ADMIN_*` se quitaron.
+- **B9 (§7):** `/me` agrega `user.isSuperAdmin` y `user.twoFactorEnabled`.
+- **B10 (§2):** `admin` sale del matcher del proxy (si no, `/admin` daría 404 siempre). Hasta que exista la página, `/admin` responde 200 con "no encontrado".
+- **B11 (§5):** los rechazos de `/admin` se auditan con tope de 20 por hora por IP (la auditoría no se puede purgar).
+
+**Para decidir (no aplicado)**
+- **B12 (§3 b, seguridad):** la invitación de profesional se comprueba solo por email. Quien conozca el email invitado puede crear antes la cuenta (sin verificar) con su contraseña, y distinguir que ese email tiene una invitación (200 vs 403). → Que `/invitacion/[token]` mande el token en el alta y el servidor lo exija.
+- **B13 (§4, tope):** como cuenta los **guardados**, quien llene 29 puede averiguar con dos pedidos más si un email se guardó (o sea, si es de un dueño o repetido). → Contar los pedidos aceptados (con o sin guardado). Cambia cuándo salta el tope.
+- **B14 (CA-06.5, visible):** el aviso "ya tiene una cuenta" solo llega después de enviar (`hasAccount`). Si tiene que estar antes, hace falta una consulta previa. → Mostrarlo en la confirmación, o agregar el endpoint.
+- **B15 (CA-10.x, visible):** una cuenta existente sin verificar no puede ingresar a aceptar sin reenviar la verificación. → `/ingresar` ofrece reenviarla (`/api/auth/send-verification-email`).
+- **B16 (PA-7):** no se borran los pedidos descartados a los 12 meses; falta la decisión.

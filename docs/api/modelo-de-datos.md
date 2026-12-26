@@ -21,7 +21,12 @@ Las tablas `user`, `session`, `account`, `verification` (y `two_factor` del plug
 
 | Columna | Tipo | Regla |
 |---|---|---|
-| `is_super_admin` | boolean not null default false | Solo se activa por script/seed o SQL; nunca por API. |
+| `is_super_admin` | boolean not null default false | Solo se activa con `npm run admin:crear` o SQL; nunca por API. |
+| `can_own_business` | boolean not null default false | Habilitación de dueño (CA-01.6). La ponen la invitación aceptada y la migración 0010; nunca por API. |
+
+**Registro cerrado (D-61):** un hook de Better Auth solo deja crear usuarios al activar una invitación de dueño o si el email tiene una invitación de profesional vigente.
+
+`session.two_factor_verified boolean`: true solo en las sesiones creadas al verificar el segundo factor; el panel de super-admin la exige.
 
 `session` lleva un campo adicional `active_business_id uuid null` (negocio elegido cuando el usuario tiene varias membresías, decisión 14). El servidor valida en cada request que exista una membresía vigente para ese negocio.
 
@@ -170,6 +175,12 @@ Una sola promoción vigente por suscripción (propuesta E): índice único parci
 ### admin_audit_log (D-16)
 | id bigserial pk · actor_user_id · action text (p. ej. `subscription.extend`) · business_id null · target_table text · target_id text · before jsonb null · after jsonb null · ip text null · created_at |
 Solo inserción: el rol de base de la app no recibe `UPDATE`/`DELETE` sobre esta tabla cuando haya roles separados; mientras tanto la app no expone esas operaciones y un trigger rechaza `UPDATE` y `DELETE`.
+
+### access_request (pedidos de acceso)
+`id · name · email (minúsculas) · business_name · category · status (nuevo|invitado|descartado) · discard_reason · resolved_by · resolved_at · owner_invitation_id · created_at`. Único parcial `(email) WHERE status = 'nuevo'`. No es una cuenta.
+
+### owner_invitation (invitaciones de dueño)
+`id · email (minúsculas) · name · business_name · category · token_hash (SHA-256, único) · status (pendiente|aceptada|cancelada) · send_status (enviado|fallido) · expires_at · last_sent_at · created_by · created_at · accepted_at · accepted_user_id · cancelled_at · cancel_reason`. Único parcial `(email) WHERE status = 'pendiente'`. "Vencida" = pendiente con `expires_at` pasado.
 
 ## Índices mínimos
 - `appointment (business_id, starts_at)`, `appointment (professional_id, starts_at)`.
