@@ -24,7 +24,7 @@ Luego: Seguridad y QA sobre el backend.
 ## Procesos levantados
 Ninguno.
 
-Backend (2026-12-26), ya parados: contenedores `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434), removidos con volúmenes `beni-wt_*` conservados; `next start` en 3100 (PID 10784) y el servidor de Playwright en 3105. Docker Desktop estaba apagado, lo inició Backend y queda encendido (al arrancar levantó solo los contenedores `supabase_*` de otro proyecto; no se tocaron).
+Backend (2026-12-26), ya parados: contenedores `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434), removidos con volúmenes `beni-wt_*` conservados; `next start` en 3100 (PID 10784 y 17420) y el servidor de Playwright en 3105. Docker Desktop estaba apagado, lo inició Backend y queda encendido (al arrancar levantó solo los contenedores `supabase_*` de otro proyecto; no se tocaron).
 
 ## Backend etapas 4–5 (rama `etapa-4-5/api`)
 API implementada; referencia y diferencias con el contrato en `docs/api/etapa-4-5-implementacion.md`; evidencia en `docs/evidencia/etapa-4-5-backend.txt`.
