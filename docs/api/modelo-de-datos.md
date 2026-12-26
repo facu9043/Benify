@@ -97,6 +97,8 @@ Tramos del mismo profesional y día no se superponen: restricción de exclusión
 | id | uuid pk | |
 | business_id | uuid | |
 | client_id, professional_id, service_id | uuid | fk compuestas con `business_id` |
+| client_name | text not null | ≤ 80. Nombre usado en ESTE turno (D-47, CL-12); no se toma de la ficha para avisos ni reintentos |
+| client_email | text null | Email usado en este turno; ahí va la confirmación (y en la etapa 7, recordatorios y links). Migración 0007: los turnos anteriores copian los de su ficha. Una futura anonimización de la ficha tiene que limpiar también estas dos columnas |
 | starts_at, ends_at | timestamptz | `ends_at = starts_at + duración` |
 | occupied_until | timestamptz not null | `ends_at + buffer` vigente al reservar |
 | duration_min, price_cents | snapshot del servicio al reservar | |

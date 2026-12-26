@@ -38,6 +38,8 @@ Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110
 
 - Seguridad, auditoría de la etapa 6 (2026-12-26, `etapa-6/frontend`): usó y ya paró `beni-fe-db-1` (127.0.0.1:5435; detenido y borrado, volúmenes conservados) y `next start` en 127.0.0.1:3120 (PID 19312, hijo de 17732, parado con taskkill /T). Datos de prueba `seg.e6.*` y `seg-e6-*` borrados por id. Informe: `docs/security/etapa-6.md` (Apto con reservas; SEG-E6-01 Media se corrige antes de desplegar; SEG-E6-02 y 05 Media piden decisión de producto).
 
+- Backend, correcciones de Seguridad etapa 6 (2026-12-26, `etapa-6/frontend`): D-47 (migración 0007) y D-48, SEG-E6-02/03/06/08/09. lint, typecheck, 238 unit, 393 db, build; E2E de Frontend 28 ok (6 omitidas). E2E de QA sin modificar: 1 falla en `tests/e2e/flujo-dueno.spec.ts:407` (su INSERT no pone `client_name`, ahora NOT NULL; **a corregir por QA**); con esa línea ajustada solo para verificar, 135 ok (120 omitidas). Evidencia: `docs/evidencia/etapa-6-backend-seg.txt`. Pendiente: re-auditoría de Seguridad. Procesos, todos parados: `next start` en 127.0.0.1:3101 (PID 7856), E2E en 3130 (lo cierra Playwright), `beni-fe-db-1` (5435) y `beni-fe-db-test-1` (5436) detenidos y borrados, volúmenes conservados.
+
 ## Abierto para el Director
 - SEG-E45-12: ¿un dueño suspendido puede crear otro negocio?
 - ¿El profesional puede borrar bloqueos de su agenda creados por el dueño?

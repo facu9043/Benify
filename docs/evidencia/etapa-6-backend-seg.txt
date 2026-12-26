@@ -1,0 +1,112 @@
+# Etapa 6, correcciones de Seguridad (Backend). 2026-12-26, rama etapa-6/frontend
+
+## Backfill de la migración 0007 sobre filas existentes (base temporal be_backfill, borrada al final)
+NOTICE:  database "be_backfill" does not exist, skipping
+0007 aplicada
+ client_name | client_email  
+-------------+---------------
+ Con Email   | a@example.com
+ Sin Email   | 
+(2 rows)
+
+  column_name   | is_nullable 
+----------------+-------------
+ client_comment | YES
+ client_email   | YES
+ client_id      | NO
+ client_name    | NO
+(4 rows)
+
+
+## lint / typecheck / unit / db
+
+> beni@0.1.0 lint
+> eslint
+
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+
+
+ Test Files  14 passed (14)
+      Tests  238 passed (238)
+   Start at  07:09:23
+   Duration  928ms (import 63%, tests 20%, transform 12%, worker 4%)
+
+◇ injected env (0) from .env.local
+◇ injected env (0) from .env.local
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi
+
+◇ injected env (0) from .env.local
+
+ Test Files  15 passed (15)
+      Tests  393 passed (393)
+   Start at  07:09:25
+   Duration  125.50s (tests 86%, import 13%, transform 1%)
+
+
+## build
+├   /invitacion/[token]
+│ └ ◐ /invitacion/[token]
+├ ƒ /media/[...key]
+├ ○ /panel
+├ ○ /panel/agenda
+├ ○ /panel/alta
+├ ○ /panel/bloqueos
+├ ○ /panel/clientes
+├ ○ /panel/configuracion
+├ ○ /panel/elegir
+├ ○ /panel/equipo
+├   /panel/equipo/[id]
+│ └ ◐ /panel/equipo/[id]
+├ ○ /panel/horarios
+├ ○ /panel/mas
+├ ○ /panel/pagina
+├ ○ /panel/servicios
+├   /panel/servicios/[id]
+│ └ ◐ /panel/servicios/[id]
+├ ○ /panel/servicios/nuevo
+├ ○ /registro
+└ ○ /registro/revisa-tu-email
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+
+## E2E de QA sin modificar (E2E_DATABASE_URL 5435/beni, puerto 3130)
+  1) [escritorio] › tests\e2e\flujo-dueno.spec.ts:354:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-SRV-01/02/03: servicios (validaciones, precio 0, profesionales, orden, desactivar y borrar con historial) 
+    PostgresError: null value in column "client_name" of relation "appointment" violates not-null constraint
+  1 failed
+  120 skipped
+  5 did not run
+  129 passed (4.3m)
+
+## E2E de QA con la línea de flujo-dueno.spec.ts:407 ajustada SOLO para verificar (agrega client_name; revertida, no se commitea)
+  120 skipped
+  135 passed (4.4m)
+
+## E2E de Frontend (FE_BASE_URL=http://127.0.0.1:3101, next start del build)
+  6 skipped
+  28 passed (2.0m)
+
+## Proxy en next start: 70 slugs inexistentes desde la IP de prueba 198.51.100.77
+     60 404
+     10 429
+-- respuesta 429:
+HTTP/1.1 429 Too Many Requests
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+cache-control: no-store
+content-type: text/plain; charset=utf-8
+retry-after: 58
+Demasiados intentos, probá de nuevo en un rato.
+-- misma IP, negocio ya en caché: 200
+-- otra IP, inexistente: 404, texto: No encontramos este negocio
+-- marca falsificada sobre negocio real: 200
