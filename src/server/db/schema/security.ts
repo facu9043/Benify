@@ -9,12 +9,13 @@ export const rateLimit = pgTable("rate_limit", {
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
-// Bloqueo por cuenta. La clave es el SHA-256 del email, exista o no la cuenta.
+// Bloqueo por cuenta. La clave es el HMAC del email, exista o no la cuenta.
 export const loginAttempt = pgTable("login_attempt", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
 });
 
 export const appRateLimit = pgTable("app_rate_limit", {

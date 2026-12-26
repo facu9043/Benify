@@ -33,6 +33,17 @@ export const existingAccountEmail = (to: string) =>
     "Si fuiste vos, iniciá sesión; si no te acordás la contraseña, podés restablecerla.",
   ]);
 
+export const accountLockedEmail = (to: string, url: string) =>
+  compose(
+    to,
+    "Bloqueamos por un rato el ingreso a tu cuenta de BENi",
+    [
+      "Hubo demasiados intentos con una contraseña incorrecta, así que no vas a poder ingresar durante 15 minutos.",
+      "Si fuiste vos y no te acordás la contraseña, restablecela. Si no fuiste vos, también conviene cambiarla.",
+    ],
+    { label: "Restablecer mi contraseña", url },
+  );
+
 export const invitationEmail = (to: string, businessName: string, url: string) =>
   compose(
     to,
