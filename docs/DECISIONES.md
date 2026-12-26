@@ -61,3 +61,15 @@ Interpretación del Líder (no del Director; informada al Director): sin forma d
 | D-26 | 2026-12-26 | Si haveIBeenPwned no responde (timeout o error), el registro y el cambio de contraseña SIGUEN si cumplen el largo mínimo (fail-open); se registra un aviso en el log del servidor sin la contraseña ni su hash. | Un servicio externo caído no debe impedir que un negocio se registre; la verificación es una capa extra sobre el largo mínimo y el límite de intentos. | Fail-closed (bloquea registros cuando el servicio falla). | Vigente |
 | D-27 | 2026-12-26 | Emails y almacenamiento de imágenes con adaptadores intercambiables: en local, el email se guarda en una bandeja de salida (`.data/outbox/`, ignorada por git) y las imágenes en `.data/uploads/` servidas por una ruta de la app; Resend y Vercel Blob se conectan cuando haya cuentas. | Sin cuentas externas en esta etapa; el resto del código no depende del proveedor. | Conectar Resend/Blob ya (requiere cuentas). | Vigente |
 | D-28 | 2026-12-26 | Trabajo en paralelo: Frontend (dirección de arte) en el checkout principal, rama `etapa-3/direccion-de-arte`, temporales con prefijo `fe-`; Backend (API etapas 4–5) en el worktree `C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend`, rama `etapa-4-5/api`, temporales con prefijo `be-`, dependencias instaladas en el worktree. | Regla de frentes paralelos; no tocan los mismos archivos. | — | Vigente |
+
+## Etapas 4–5 (2026-12-26)
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-29 | 2026-12-26 | `brandStrong` debe llegar a ≥ 3:1 sobre `#ffffff` Y sobre canvas `#f5f5f5` (se calcula contra el más exigente, el canvas). | Frontend midió que `#a19500` da 2,83:1 sobre canvas: el foco y los bordes de la página pública (fondo gris) no cumplían. Corrige el contrato §2. | Calcular solo contra blanco. | Vigente |
+| D-30 | 2026-12-26 | `brandForeground`: si ni `#ffffff` ni `#0a0a0a` llegan a 4,5:1 (franja ~`#777777`), se usa `#000000`. | Matemáticamente imposible con `#0a0a0a` en esa franja (medido por Backend). | — | Vigente |
+| D-31 | 2026-12-26 | Slugs reservados: se suman `media` e `invitacion`. | Chocan con rutas de la app. | — | Vigente |
+| D-32 | 2026-12-26 | Largos de texto: rige el contrato y la base (nombre de negocio 80, descripción de negocio 500, descripción de servicio 300) sobre los valores de la spec. | Una sola fuente; diferencias menores. Se avisa al PO. | — | Vigente |
+| D-33 | 2026-12-26 | `published_at` se fija al crear el negocio (el alta ya exige email verificado). | Modelo: se publica cuando el dueño verificó su email. | Dejarlo en null. | Vigente |
+| D-34 | 2026-12-26 | haveIBeenPwned envuelto: timeout 3 s y fail-open (el plugin oficial es fail-closed). Bloqueo por cuenta propio con tabla `login_attempt`. | D-26; Better Auth no trae bloqueo por cuenta para email y contraseña. | — | Vigente |
+| D-35 | 2026-12-26 | Límite de altas de negocio: 3 por usuario cada 24 h. | Evitar el acaparamiento de slugs (riesgo informado por Backend). | Sin límite. | Vigente |
