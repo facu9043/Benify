@@ -14,6 +14,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // `next dev` registra cada URL: las que llevan el token de invitación quedan afuera.
+  logging: { incomingRequests: { ignore: [/\/api\/v1\/invitations\//, /\/invitacion\//] } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

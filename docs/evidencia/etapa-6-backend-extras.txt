@@ -1,0 +1,8 @@
+# Verificación del Líder sobre etapa-6/backend-extras (a749f39), 2026-12-26
+El agente Backend se cortó por límite de uso antes de correr la verificación; la corrió el Líder.
+npm test: 11 archivos, 179 pruebas OK
+npm run test:db: 14 archivos, 387 pruebas OK
+npm run typecheck: OK
+npm run build: Compiled successfully
+npm run lint: ver commit
+No verificado: punto 4 del encargo (seed sin turnos de prueba), test:e2e.

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
+import type { InvitationPreviewDto } from "@/contracts/professionals";
 import { db } from "../db/client";
 import { business, invitation, membership, professional, session } from "../db/schema";
 import { ApiError, forbidden, notFound, validationError } from "../http/errors";
@@ -8,6 +9,15 @@ export const INVITATION_DAYS = 7;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+const expired = () => new ApiError(410, "TOKEN_EXPIRED", "La invitación venció o ya se usó. Pedí una nueva.");
+const isSpent = (row: { acceptedAt: Date | null; expiresAt: Date }) => row.acceptedAt !== null || row.expiresAt <= new Date();
+
+/** `ana@example.com` -> `a***@example.com`; con un solo carácter antes de la arroba no muestra ninguno. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf("@");
+  return `${at > 1 ? email[0] : ""}***${email.slice(at)}`;
+}
 
 const alreadyLinked = () => validationError(undefined, "Ese profesional ya tiene una cuenta vinculada.");
 
@@ -46,6 +56,35 @@ export async function createInvitation(
   return { token, expiresAt, businessName };
 }
 
+/** Lo que ve quien abre el enlace, con o sin sesión: nunca el email completo ni ids. */
+export async function previewInvitation(token: string): Promise<InvitationPreviewDto> {
+  if (!TOKEN_PATTERN.test(token)) throw notFound();
+  const [found] = await db
+    .select({
+      businessName: business.name,
+      professionalName: professional.displayName,
+      email: invitation.email,
+      expiresAt: invitation.expiresAt,
+      acceptedAt: invitation.acceptedAt,
+    })
+    .from(invitation)
+    .innerJoin(business, eq(business.id, invitation.businessId))
+    .innerJoin(
+      professional,
+      and(eq(professional.businessId, invitation.businessId), eq(professional.id, invitation.professionalId)),
+    )
+    .where(eq(invitation.tokenHash, hashToken(token)));
+  if (!found) throw notFound();
+  if (isSpent(found)) throw expired();
+  return {
+    businessName: found.businessName,
+    role: "profesional",
+    professionalName: found.professionalName,
+    expiresAt: found.expiresAt.toISOString(),
+    emailHint: maskEmail(found.email),
+  };
+}
+
 /** El negocio sale del token; no hay businessId del cliente. */
 export async function acceptInvitation(
   token: string,
@@ -58,9 +97,7 @@ export async function acceptInvitation(
     if (!invitee.emailVerified || invitee.email.toLowerCase() !== found.email) {
       throw forbidden("Esta invitación es para otro email.");
     }
-    if (found.acceptedAt || found.expiresAt <= new Date()) {
-      throw new ApiError(410, "TOKEN_EXPIRED", "La invitación venció o ya se usó. Pedí una nueva.");
-    }
+    if (isSpent(found)) throw expired();
     const { businessId, professionalId } = found;
     await tx
       .select({ id: professional.id })

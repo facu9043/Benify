@@ -84,6 +84,7 @@ const ROUTES: Route[] = [
   define("POST services", services.POST, (t) => ({
     body: { name: "Intruso", durationMin: 30, priceCents: 1, professionalIds: [t.professionalId] },
   }), ownerById),
+  define("GET services/[id]", service.GET, (t) => id(t.serviceId), ownerById),
   define("PATCH services/[id]", service.PATCH, (t) => ({ ...id(t.serviceId), body: { name: "Robado" } }), ownerById),
   define("DELETE services/[id]", service.DELETE, (t) => id(t.serviceId), ownerById),
   define("PUT services/[id]/professionals", serviceProfessionals.PUT, (t) => ({
@@ -92,6 +93,7 @@ const ROUTES: Route[] = [
   }), ownerById),
   define("GET professionals", professionals.GET),
   define("POST professionals", professionals.POST, () => ({ body: { displayName: "Nuevo" } }), owner),
+  define("GET professionals/[id]", professional.GET, (t) => id(t.professionalId), ownerById),
   define("PATCH professionals/[id]", professional.PATCH, (t) => ({
     ...id(t.professionalId),
     body: { displayName: "Robado" },
@@ -128,8 +130,9 @@ const SESSION_ROUTES = [
 ];
 const SESSION_HANDLERS = [business.POST, slugCheck.GET, me.GET, activeBusiness.PUT, accept.POST];
 
-/** Sin sesión: el negocio sale del slug. Su aislamiento se prueba en publico.test.ts. */
+/** Sin sesión: el negocio sale del slug (publico.test.ts) o del token (invitacion.test.ts). */
 const PUBLIC_ROUTES = [
+  "GET invitations/[token]",
   "GET public/[slug]",
   "GET public/[slug]/availability",
   "POST public/[slug]/appointments",

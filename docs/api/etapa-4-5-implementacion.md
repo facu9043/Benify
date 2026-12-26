@@ -50,18 +50,21 @@ Rol: D = dueño, P = profesional, S = cualquier sesión. Además de 401/403/409 
 | PUT `/panel/business/brand` | D | `{ brandColor }` | 200 igual que preview | 400 |
 | PUT / DELETE `/panel/business/images/{logo,cover}` | D | multipart `file` | 200 `{ url }` / 204 | 400, 413, 415, 404 (otro `kind`) |
 | GET `/panel/services` | D, P (solo activos) | | 200 `ServiceDto[]` | |
+| GET `/panel/services/{id}` | D, P (activo y que él hace) | | 200 `ServiceDto` | 403, 404 |
 | POST `/panel/services` | D | ver `createServiceSchema` | 201 `ServiceDto` | 400, 404 (profesional ajeno) |
 | PATCH `/panel/services/{id}` | D | parcial | 200 `ServiceDto` | 400, 404 |
 | DELETE `/panel/services/{id}` | D | | 204, o 200 `{ deactivated: true }` | 404 |
 | PUT `/panel/services/{id}/professionals` | D | `{ professionalIds }` | 200 `ServiceDto` | 400, 404 |
 | GET `/panel/professionals` | D (todos), P (el propio) | | 200 `ProfessionalDto[]` | |
 | POST `/panel/professionals` | D | `{ displayName, active?, sortOrder? }` | 201 `ProfessionalDto` | 400 |
+| GET `/panel/professionals/{id}` | D, P (el propio) | | 200 `ProfessionalDto` | 403, 404 |
 | PATCH `/panel/professionals/{id}` | D | parcial | 200 `ProfessionalDto` | 400, 404 |
 | PUT / DELETE `/panel/professionals/{id}/photo` | D | multipart `file` | 200 `{ url }` / 204 | 400, 404, 413, 415 |
 | PUT `/panel/professionals/{id}/services` | D | `{ serviceIds }` | 200 `ProfessionalDto` | 400, 404 |
 | GET `/panel/professionals/{id}/schedule` | D, P (el propio; otro del negocio 403) | | 200 `{ weekly }` | 404 |
 | PUT `/panel/professionals/{id}/schedule` | D, P (el propio; otro del negocio 403) | `{ weekly }` | 200 `{ weekly }` | 400, 404 |
 | POST `/panel/professionals/{id}/invite` | D | `{ email }` | 201 `{ email, expiresAt }` | 400 (ya tiene cuenta), 404, 429 (10/h) |
+| GET `/invitations/{token}` | con o sin sesión | | 200 `InvitationPreviewDto` | 404, 410 `TOKEN_EXPIRED`, 429 (30/15 min por IP) |
 | POST `/invitations/{token}/accept` | S, email invitado | sin cuerpo | 200 `{ businessId, role, professionalId }` | 400 (ya es parte), 403 (otro email), 404, 410 `TOKEN_EXPIRED`, 429 (10/15 min) |
 | GET `/panel/time-off?from=&to=` | D (todos), P (propios y del negocio) | rango de hasta 366 días | 200 `TimeOffDto[]` | 400 |
 | POST `/panel/time-off` | D, P (solo su agenda) | rango, o `allDay` + `date` | 201 `TimeOffDto` | 400, 403, 404 |
@@ -87,7 +90,28 @@ Fuera de `/api/v1`:
 | `request-password-reset` | `{ email, redirectTo? }`: el enlace vuelve a `redirectTo` (por defecto `/ingresar/restablecer`) con `?token=`. Destino de otro origen: 403 `INVALID_REDIRECT_URL` |
 | Caracteres de control en cualquier texto (salvo contraseñas) | 400 `VALIDATION_ERROR` |
 
-La invitación enlaza a `/invitacion/{token}`: esa pantalla la tiene que construir Frontend y llamar a `accept`.
+La invitación enlaza a `/invitacion/{token}`: la pantalla puede pedir antes la vista previa y después llamar a `accept`.
+
+```
+GET /api/v1/invitations/{token}
+200 { "businessName": "Barbería Pulgar", "role": "profesional", "professionalName": "Lucía",
+      "expiresAt": "2027-01-02T15:00:00.000Z", "emailHint": "a***@example.com" }
+404 { "error": { "code": "NOT_FOUND", "message": "No encontramos lo que buscás." } }
+410 { "error": { "code": "TOKEN_EXPIRED", "message": "La invitación venció o ya se usó. Pedí una nueva." } }
+```
+- Con un solo carácter antes de la arroba, `emailHint` es `***@dominio`.
+- En `next dev`, `next.config.ts` (`logging.incomingRequests.ignore`) deja fuera de la consola las URLs de `/api/v1/invitations/…` y `/invitacion/…`. En producción los registros de acceso del proveedor se revisan al desplegar.
+
+```
+GET /api/v1/panel/services/{id}
+200 { "id": "uuid", "name": "Corte", "description": null, "durationMin": 30, "priceCents": 800000,
+      "active": true, "sortOrder": 0, "professionalIds": ["uuid"] }
+
+GET /api/v1/panel/professionals/{id}
+200 { "id": "uuid", "displayName": "Lucía", "photoUrl": null, "active": true, "sortOrder": 0,
+      "serviceIds": ["uuid"], "hasLogin": true }
+403 { "error": { "code": "FORBIDDEN", "message": "No tenés permiso para hacer esto." } }
+```
 
 ## Diferencias con el contrato
 

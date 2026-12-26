@@ -40,6 +40,16 @@ En local alcanza con `TRUSTED_IP_HEADER=x-real-ip` en `.env.local`. `npm run bui
 
 En un worktree, crear un archivo `.env` con `COMPOSE_PROJECT_NAME=beni-wt` para no compartir contenedores ni volumenes.
 
+Para que dos worktrees levanten cada uno su base a la vez, sumar en ese `.env` puertos libres:
+
+```
+COMPOSE_PROJECT_NAME=beni-otro
+DB_PORT=5435
+DB_TEST_PORT=5436
+```
+
+Sin definirlos son 5433 (dev) y 5434 (test). Docker Compose los lee de `.env` o del shell, no de `.env.local`: hay que poner el mismo puerto en `DATABASE_URL`, `DATABASE_URL_OWNER` y `TEST_DATABASE_URL` de `.env.local`. Las pruebas E2E usan `E2E_DATABASE_URL` (por defecto, el puerto 5433).
+
 ## Scripts
 
 | Comando | Para que |
