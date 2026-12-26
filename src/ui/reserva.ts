@@ -43,6 +43,10 @@ export function leerParams(search: URLSearchParams): ParamsReserva {
 export const serviciosReservables = (negocio: Pick<PublicBusinessDto, "services">) =>
   negocio.services.filter((s) => s.professionalIds.length > 0);
 
+/** Antes de elegir servicio: hay paso de profesional si algún servicio lo hace más de una persona. */
+export const conPasoProfesional = (negocio: Pick<PublicBusinessDto, "services">) =>
+  serviciosReservables(negocio).some((s) => s.professionalIds.length > 1);
+
 /**
  * Paso actual a partir de la URL. Un dato inválido o que ya no existe se descarta y se vuelve
  * al paso que le corresponde, así una URL vieja o editada a mano nunca rompe el flujo.
@@ -51,9 +55,10 @@ export function resolverPaso(
   negocio: Pick<PublicBusinessDto, "services" | "professionals">,
   params: ParamsReserva,
 ): EstadoReserva {
-  const servicio = serviciosReservables(negocio).find((s) => s.id === params.servicio) ?? null;
+  const reservables = serviciosReservables(negocio);
+  const servicio = reservables.find((s) => s.id === params.servicio) ?? null;
   const profesionales = servicio ? negocio.professionals.filter((p) => servicio.professionalIds.includes(p.id)) : [];
-  const unico = profesionales.length === 1;
+  const unico = servicio ? profesionales.length === 1 : !conPasoProfesional(negocio);
   const pasos: Paso[] = unico ? ["servicio", "horario", "datos"] : ["servicio", "profesional", "horario", "datos"];
   const base = { pasos, servicio, profesionales, profesional: null, dia: null, hora: null };
   if (!servicio) return { ...base, paso: "servicio" };

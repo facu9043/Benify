@@ -72,6 +72,8 @@ export async function idDeUsuario(actor: Actor): Promise<string> {
 
 /** Violaciones serias o críticas de axe (WCAG 2.x A/AA). */
 export async function revisarAxe(page: Page, pantalla: string) {
+  // A mitad de un fundido axe mide el contraste con la opacidad parcial: se espera a que terminen.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const graves = result.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
@@ -96,6 +98,7 @@ export async function objetivos44(page: Page, pantalla: string) {
     for (const el of nodes) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
+      if (el.closest("[aria-hidden=true]")) continue;
       if (el.matches("input[type=checkbox], input[type=radio]")) {
         const label = el.closest("label");
         const lr = label?.getBoundingClientRect();

@@ -30,6 +30,7 @@ import { formatDuration, formatPrice, TIME_ZONE } from "@/ui/format";
 import { BotonesContacto, LogoNegocio, Talon, TalonCerrado } from "@/ui/publica-componentes";
 import {
   CAMPOS_SERVIDOR,
+  conPasoProfesional,
   diaConMes,
   diaDe,
   diaLargo,
@@ -112,7 +113,7 @@ function useHoy() {
 export function ReservaCargando({ negocio }: { negocio: Negocio }) {
   return (
     <>
-      <Cabecera negocio={negocio} actual={1} total={4} resumen={<span>Todavía no elegiste nada</span>} />
+      <Cabecera negocio={negocio} actual={1} total={conPasoProfesional(negocio) ? 5 : 4} resumen={<span>Todavía no elegiste nada</span>} />
       <main className="paso" id="contenido">
         <div role="status" className="pila">
           <span className="sr-only">Cargando…</span>
