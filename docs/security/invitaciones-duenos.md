@@ -250,3 +250,171 @@ No hay hallazgos críticos ni altos. Las reservas son:
 3. **Frontend:** SEG-INV-04 (cabeceras privadas en `/ingresar` y `/registro`, o el destino fuera de la URL) y SEG-INV-06 (título).
 4. **Antes de desplegar:** SEG-INV-03 (guía del primer ingreso), más I15, la cookie `Secure` y el encabezado de IP.
 5. **Seguridad:** re-auditar cada corrección en ejecución cuando el Líder la informe.
+
+## Re-auditoría (2026-12-26, D-64)
+
+Alcance: las correcciones de D-64 en `invitaciones/duenos` (HEAD `0db6873`): Backend `ba84915` a `003435d`, Frontend `cdb299e` y `0db6873`, y la guía `f466e52` (SEG-INV-03).
+
+Entorno, solo local:
+- **App:** `next build` y `next start -H 127.0.0.1 -p 3120` (PID 13716, parado), con `TRUSTED_IP_HEADER=x-real-ip` y `EMAIL_DRIVER=outbox`.
+- **Base:** `beni-wt-db-1` (5433), base propia `beni_seg_reinv`. Se migró hasta la 0009, se cargaron filas para el backfill y después se aplicó la 0010 y el seed demo. Al terminar se borró.
+- **Pruebas de Backend:** `beni-wt-db-test-1` (5434).
+- **Navegador:** Chromium 1260 (`playwright-core` del repo), headless, sin mocks.
+- **Instalaciones:** ninguna.
+
+Evidencia: `docs/evidencia/invitaciones-seg-reaudit.txt`, con salidas y scripts.
+
+### Veredicto (solo sobre el alcance pedido): **Apto con reservas**
+
+No hay hallazgos críticos ni altos. La única reserva es **SEG-INV-01 (Media)**: está mitigado en parte pero sigue abierto. Con 30 pedidos por hora todavía se agota el tope global. En IPv6 alcanza con una sola conexión doméstica.
+
+| ID | Severidad original | Estado tras la re-auditoría |
+|---|---|---|
+| SEG-INV-01 | Media | **Parcialmente corregido: sigue abierto (Media)** |
+| SEG-INV-02 | Baja | **Cerrado** |
+| SEG-INV-03 | Informativa | **Cerrado** para el entorno local. Falta la guía de despliegue |
+| SEG-INV-04 | Informativa | **Cerrado** para `/ingresar` y `/registro`. El registro de URL del hosting sigue en I15 |
+| SEG-INV-05 | Informativa | **Cerrado** para el super-admin. Las cuentas sin verificar siguen habilitadas (no entró en D-64, sigue Informativa) |
+| SEG-INV-06 | Informativa | **Cerrado** para cuentas con sesión. Nuevo: SEG-INV-08 para quien no tiene sesión |
+| SEG-INV-07 | Informativa | **Cerrado** |
+| SEG-INV-08 (nuevo) | Informativa | Abierto |
+
+### Verificación de cada corrección
+
+**SEG-INV-01: tope de "Solicitar acceso" (evidencia §1)**
+
+Lo que se corrigió funciona:
+- **Límite por red:**
+  - Desde 10.201.1.10, seis pedidos dan 202 ×5 y 429.
+  - Otras dos IP de la misma /24 reciben 429, y una de otra /24 recibe 202.
+  - En IPv6, seis IP de la misma /64 dan 202 ×5 y 429. Se probaron escritas en mayúsculas, con ceros de más y completas.
+  - Una IPv4 escrita como IPv6 mapeada (`::ffff:10.202.5.x`, también en hexadecimal) comparte la clave `10.202.5.0/24`.
+  - Una IP con zona (`fe80::1%eth0`) se normaliza sin error.
+- **La trampa no cuenta:**
+  - 40 trampas desde 40 /24 dan `202 {}`, con el contador global en 0. Cinco trampas con emails propios no guardan ninguna fila.
+  - Un pedido legítimo posterior da 202 y se guarda.
+  - La trampa sí gasta el cupo de su red, y eso está bien.
+- **No reabre el oráculo de B13:** trampa y normal salen con las mismas cabeceras. Los tiempos son p50 de 415 ms en el normal y 416 ms en la trampa, con un máximo de 418 en los dos.
+- **Atomicidad:** 100 pedidos simultáneos desde 100 /24 dan 30 × 202 y 70 × 429.
+
+Lo que sigue abierto, **costo actual de agotar el tope**:
+- **IPv6:** 6 /64 de **una sola /48** (`2001:db8:bb:0..5::/64`) × 5 pedidos = 30 pedidos, todos 202.
+  - Después, una víctima IPv4 y una IPv6 de otras redes reciben `429` con `Retry-After: 3588`, y no se guarda nada.
+  - Una conexión doméstica con IPv6 suele recibir una /56 (256 /64) o una /48. Un túnel IPv6 gratuito entrega una /48.
+  - O sea: una sola persona, con una sola conexión y 30 pedidos por hora, deja "Solicitar acceso" en 429 para todos, y lo puede sostener.
+  - Depende de que el hosting pase la IPv6 real en el encabezado de confianza (pendiente de despliegue, D-50).
+- **IPv4:** hacen falta 6 /24 distintas (6 × 5 = 30 dan 202, y la víctima recibe 429). Es más caro que antes, porque ya no alcanza con 6 IP de una misma red: hacen falta VPS en distintas redes o proxies residenciales. Sigue siendo barato.
+- El impacto no cambió:
+  - no se exponen datos;
+  - se pierde la única vía pública de alta durante la hora;
+  - el Director puede seguir invitando directo.
+- Recomendación (Backend, con la decisión del Líder, y del Director si cambia lo que ve el público). Elegir una:
+  - (c) del informe: subir el tope global, porque cada pedido es una fila chica, y al acercarse al tope pedir un desafío anti-bots en lugar de rechazar a todos.
+  - Contar también por /48 en IPv6. Iguala el costo de IPv6 al de IPv4, pero no lo resuelve.
+  - Aceptarlo por escrito en D-64 con este costo. En ese caso, que la pantalla de 429 ofrezca otro camino de contacto (decide el Director).
+
+**SEG-INV-02: sesión de super-admin de 12 h (evidencia §2.1 y §4 B2)**
+- Por API:
+  - Con la sesión creada hace 11 h 59 min: `GET` da 200 y `POST` invitar da 201.
+  - A las 12 h 01 min: `GET`, `POST` invitar y `POST` cancelar dan 401 `UNAUTHENTICATED`. No se creó la invitación.
+- La renovación de Better Auth no lo evita: `expires_at` se extendió, pero `created_at` no cambió.
+- Fuera de admin, la misma sesión sigue (`/panel/me` da 200), que es lo esperado.
+- El nuevo ingreso pide 2FA (`twoFactorRedirect:true`). Después de `verify-totp`, admin vuelve a dar 200.
+- **Navegador real, sin mock:**
+  - En `/admin/invitaciones` se completó "Invitar por email" y se envejeció la sesión en la base a 12 h 01 min.
+  - Al enviar: `401 /api/v1/admin/owner-invitations`, después `200 /api/auth/sign-out`, y queda en `/ingresar?siguiente=%2Fadmin%2Finvitaciones` sin mostrar un error.
+  - Quedan 0 sesiones vigentes del admin y 0 invitaciones creadas.
+- No se implementó el cierre por 30 min de inactividad, que era opcional en la recomendación. Se acepta.
+
+**SEG-INV-03: guía del primer ingreso (por lectura)**
+- `docs/PROBAR-EN-TU-PC.md:47` dice: "Apenas termine, ingresá…". También dice que el primer ingreso pide configurar el 2FA y que hay que guardar los códigos de respaldo.
+- Queda para la guía del entorno publicado, que todavía no existe ("cómo crear el primer super-admin").
+
+**SEG-INV-04: `/ingresar` y `/registro` (evidencia §3 y §4 B3)**
+- Con y sin `?siguiente=` que lleve un token, los dos salen con `Referrer-Policy: no-referrer` y `Cache-Control: no-store`.
+- En el navegador:
+  - 20 pedidos desde `/ingresar` y 19 desde `/registro`, con 0 que llevaran `Referer`;
+  - ningún recurso externo;
+  - nada guardado en `localStorage` ni en `sessionStorage`.
+- El log del servidor no tiene tokens ni emails.
+- La URL con el token sigue quedando en el historial y en los registros del hosting. Eso sigue en I15, antes de desplegar.
+
+**SEG-INV-05: super-admin (evidencia §0 y §2.2)**
+- Backfill de la 0010 sobre 7 filas previas:
+  - los dos super-admin quedan en `false`, incluido el que era dueño de un negocio;
+  - dueño, sin negocio y mixto quedan en `true`;
+  - solo profesional queda en `false`;
+  - la cuenta sin verificar queda en `true`.
+- Un super-admin con `can_own_business=true` puesto a mano:
+  - `/me` responde `canCreateBusiness:false` y `createBlockedReason:"invitation_required"`;
+  - el alta de negocio da 403 `OWNER_INVITATION_REQUIRED` y no se crea nada.
+- Control: un dueño habilitado crea su negocio (201).
+- Sigue igual que en la auditoría (Informativa, no estaba en D-64): el backfill todavía habilita cuentas **sin verificar**. Hay que decidirlo antes de desplegar, si existieran cuentas viejas así.
+
+**SEG-INV-06: `/admin` para quien no es admin (evidencia §3 y §4 B1)**
+- El HTML estático de `/admin` y `/admin/invitaciones` tiene `<title>BENi</title>` y ningún texto de administración.
+- Un dueño con sesión, en las dos rutas, ve título y texto idénticos al 404 general (`/no-existe-seg-xyz`): "No encontramos este negocio · BENi".
+- El super-admin ve "Pedidos de acceso · BENi" e "Invitaciones · BENi".
+
+**SEG-INV-07: tope global de auditoría (evidencia §2.3)**
+- 300 pedidos anónimos desde 15 IP (20 cada una) dan 300 × 404 y **200** filas nuevas.
+- Después, 25 pedidos desde una IP nueva dan 25 × 404 y **0** filas.
+- El dueño sigue en 404 y el super-admin sigue entrando (200).
+- Observación, sin hallazgo: quien llene el tope oculta en la auditoría los rechazos que lleguen después durante esa hora. El total queda solo en el contador de la ventana, que no se guarda. Es el costo aceptado del tope.
+
+### Hallazgo nuevo
+
+#### SEG-INV-08: sin sesión, `/admin` lleva a ingresar en lugar del 404 general
+- **Severidad:** Informativa.
+- **Estado:** Confirmado (navegador real, evidencia §4 B1).
+- **Ubicación:** `src/app/admin/_componentes/admin-root.tsx`. Ante el 401 de `/me`, redirige a ingresar.
+- **Descripción:**
+  - Sin sesión, `/admin` y `/admin/invitaciones` redirigen a `/ingresar?siguiente=%2Fadmin` (o `%2Fadmin%2Finvitaciones`), mientras que una ruta inexistente da el 404 general.
+  - Así, un visitante anónimo distingue que `/admin` existe, contra la intención de CA-03.4 y SEG-INV-06.
+  - No expone datos, y las rutas ya están en el JS público (aceptado en SEG-INV-06).
+- **Recomendación** (Frontend; decide el Líder):
+  - sin sesión, mostrar el mismo 404 general; el Director entra por `/ingresar` y después va a `/admin`;
+  - o aceptarlo como está.
+- **Referencia:** CWE-200.
+
+### Regresión (evidencia §5 y §6)
+- **Registro:** sigue cerrado (403 `INVITATION_REQUIRED`, sin cuentas).
+- **Invitación de dueño:**
+  - el token tiene 43 caracteres base64url y la preview da 200;
+  - un token inventado da 404;
+  - `activate` sin `Origin` o con uno ajeno da 403;
+  - `activate` ignora `email` e `isSuperAdmin` del cuerpo y crea la cuenta verificada y habilitada, sin super-admin, con la cookie `HttpOnly; SameSite=lax`;
+  - el link reutilizado da 404.
+- **Guard de admin:**
+  - el dueño recibe 404 al leer y al cancelar una invitación real, que sigue pendiente;
+  - el super-admin con solo contraseña recibe `twoFactorRedirect` y 404 en admin;
+  - sin `Origin` da 403 y con `text/plain` da 415.
+- **Pedido de acceso normal:** da 202 y se guarda, el admin lo ve y no sale ningún email a quien pidió. Sin `Origin` da 403 y un campo extra da 400.
+- **Resto de la app:** la página y la API públicas de `demo-barberia` dan 200, y `/panel/me` del dueño da 200.
+- **Suites:**
+  - `client-ip.test.ts`: 9 de 9;
+  - `npm run test`: 278 de 278;
+  - `npm run test:db`: 498 de 498.
+- **Dependencias y secretos:**
+  - `npm audit`: las mismas 4 moderadas de D-59;
+  - `package.json` y el lock no cambiaron;
+  - no hay secretos en el diff.
+
+### Qué no se revisó
+- El comportamiento real del hosting con IPv6 y su encabezado de IP (D-50). El cálculo de costo de SEG-INV-01 supone que la app recibe la IPv6 del cliente.
+- La sesión interactiva de `admin:crear`, porque no hay pseudo-terminal.
+- Las E2E de Frontend y QA, en puertos ajenos. Lo cubrieron mis pruebas en el navegador.
+- El proveedor de email real.
+- Semgrep, gitleaks y trufflehog, que no están instalados.
+
+### Fuera de alcance / preexistente (no cambia el veredicto)
+- **`/ingresar/restablecer?token=…` (Informativa, preexistente desde la etapa 4-5):**
+  - El link de restablecer contraseña lleva el token en la query, y la página sale con `Referrer-Policy: strict-origin-when-cross-origin` y `Cache-Control: s-maxage=31536000` (evidencia §3).
+  - Es la misma clase que SEG-INV-04, en una ruta hermana que D-64 no cubrió. Hoy no carga recursos de terceros, y el token vence en 1 h y sirve una sola vez.
+  - Recomendación (Frontend): agregar `/ingresar/restablecer` a las cabeceras privadas de `next.config.ts`, e incluirla en I15.
+- D-59, la cookie sin `Secure` en local, I15 y D-26: sin cambios respecto de la auditoría.
+
+### Próximos pasos
+1. **Líder y Director:** cerrar SEG-INV-01, con el tope más alto y un desafío, o aceptándolo por escrito en D-64 con el costo medido. Decidir SEG-INV-08 y la parte de cuentas sin verificar de SEG-INV-05.
+2. **Frontend (opcional):** SEG-INV-08 y las cabeceras privadas en `/ingresar/restablecer`.
+3. **Antes de desplegar:** la guía del primer super-admin en el entorno publicado (SEG-INV-03), I15, la cookie `Secure` y el encabezado de IP, comprobando que la IPv6 llegue.
