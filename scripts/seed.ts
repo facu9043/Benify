@@ -73,6 +73,7 @@ const TRAMOS = [
   ["14:00", "19:00"],
 ] as const;
 
+// No crea cuentas: el super-admin se crea con `npm run admin:crear` (la contraseña no va a archivos).
 async function main() {
   const { and, eq, isNull } = await import("drizzle-orm");
   const { db, sql } = await import("../src/server/db/client");
@@ -114,16 +115,6 @@ async function main() {
   }
 
   try {
-    const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
-    const adminPassword = process.env.SEED_ADMIN_PASSWORD;
-    const [existingAdmin] = adminEmail
-      ? await db.select({ isSuperAdmin: s.user.isSuperAdmin }).from(s.user).where(eq(s.user.email, adminEmail))
-      : [];
-    // SEG-E2-05: alguien pudo registrar ese email antes; nunca se le dan permisos a una cuenta existente.
-    if (existingAdmin && !existingAdmin.isSuperAdmin) {
-      throw new Error("SEED_ADMIN_EMAIL ya existe y no es super-admin: no se modifica. Usá otro email.");
-    }
-
     let [plan] = await db.select().from(s.plan).where(eq(s.plan.name, "BENi")).limit(1);
     if (!plan) {
       [plan] = await db
@@ -197,23 +188,6 @@ async function main() {
         email: "cliente.demo@example.com",
       });
       console.log(`${demo.slug}: creado`);
-    }
-
-    if (adminEmail && adminPassword) {
-      if (!existingAdmin) {
-        const { auth } = await import("../src/server/auth");
-        const created = await auth.api.signUpEmail({
-          body: { email: adminEmail, password: adminPassword, name: "Super Admin Demo" },
-        });
-        // Por id: si el alta devolvió un usuario sintético (email ya tomado), no coincide con ninguno.
-        await db
-          .update(s.user)
-          .set({ isSuperAdmin: true, emailVerified: true })
-          .where(eq(s.user.id, created.user.id));
-      }
-      console.log("super-admin de demo listo");
-    } else {
-      console.log("SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no definidos: no se crea super-admin");
     }
   } finally {
     await sql.end();
