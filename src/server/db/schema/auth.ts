@@ -23,6 +23,8 @@ export const user = pgTable("user", {
     .notNull(),
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
   isSuperAdmin: boolean("is_super_admin").default(false).notNull(),
+  // Habilitación de dueño (CA-01.6): la ponen la invitación aceptada y la migración.
+  canOwnBusiness: boolean("can_own_business").default(false).notNull(),
 });
 
 export const session = pgTable(
@@ -41,6 +43,8 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     activeBusinessId: uuid("active_business_id").references(() => business.id, { onDelete: "set null" }),
+    // true solo en las sesiones que nacieron al verificar el segundo factor.
+    twoFactorVerified: boolean("two_factor_verified").default(false).notNull(),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 );
