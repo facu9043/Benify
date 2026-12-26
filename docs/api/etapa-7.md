@@ -312,3 +312,18 @@ B = bloquea construir (decidir antes); I = importante; M = menor. Sin respuesta 
 
 - DIR-03 responde `422 VALIDATION_ERROR` (pedido del Líder); el resto de los teléfonos inválidos sigue en `400`. §0.3 no decía el código.
 - `canDelete` no contempla el negocio suspendido: Frontend tiene que seguir ocultando los botones con `suspended` y no mostrar ahí "Lo cargó el negocio".
+
+### Decisiones del Líder sobre la revisión de Backend (2026-12-26)
+Se aceptan TODAS las propuestas de B1–B9, I1–I18 y M1–M5, con estas precisiones. Donde el texto de §1–§7 las contradiga, vale esto.
+- B1: no se revocan tokens al cancelar; un turno cancelado deja el link en solo lectura hasta `ends_at + 7 días`. Solo reprogramar revoca. D-51 actualizada.
+- B2/B3: un token para la pantalla de confirmación y otro emitido en cada intento de email; el mensaje se arma en cada intento con revalidación del turno.
+- B4–B6: reclamo único con arriendo (envío inmediato y cron), `next_attempt_at` nueva, 1 envío + 3 reintentos (1, 5 y 30 min), `fallido` solo al agotarlos; "al menos una vez" documentado. D-53 actualizada.
+- B7/B8: claves con `changeId` y columnas `appointment_change_id` y `appointment_starts_at`.
+- B9: el token usado al reprogramar NO se revoca; se revocan los demás, se emite uno nuevo y se devuelve `manageUrl`. Mismo horario → `200` sin efectos.
+- I3: este contrato manda; se actualiza `docs/api/README.md` (`409 ACTION_NOT_ALLOWED` con `{ error, reason }`).
+- I4: honeypot devuelve un `manageUrl` falso con el mismo formato.
+- I5: fechas con offset del negocio (`toZonedIso`), como el resto.
+- I13: se acepta el riesgo y se informa al Director junto con SEG-E6-04.
+- I15: `/gestion/` y `/api/v1/manage/` fuera de los logs de la app. Token en fragmento (`#`): decisión antes del primer despliegue (pendiente de despliegue, no ahora).
+- I19: en esta etapa `maintenance` borra solo `manage_token` vencidos hace más de 30 días. La retención de `notification` (datos personales) es del Director: queda abierta.
+- M2: sin email de contacto del negocio, `replyTo` vacío (no se expone el del dueño).
