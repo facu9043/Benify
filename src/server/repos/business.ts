@@ -14,7 +14,7 @@ export async function getTimeZone(businessId: string): Promise<string> {
 
 export async function getBusinessRow(businessId: string) {
   const [row] = await db
-    .select({ business, trialEndsAt: subscription.trialEndsAt })
+    .select({ business, trialEndsAt: subscription.trialEndsAt, status: subscription.status })
     .from(business)
     .innerJoin(subscription, eq(subscription.businessId, business.id))
     .where(eq(business.id, businessId));
@@ -23,7 +23,7 @@ export async function getBusinessRow(businessId: string) {
 }
 
 export async function getBusinessDto(businessId: string, role: MembershipRole): Promise<BusinessDto> {
-  const { business: b, trialEndsAt } = await getBusinessRow(businessId);
+  const { business: b, trialEndsAt, status } = await getBusinessRow(businessId);
   return {
     id: b.id,
     slug: b.slug,
@@ -57,6 +57,7 @@ export async function getBusinessDto(businessId: string, role: MembershipRole): 
     },
     publishedAt: b.publishedAt ? toZonedIso(b.publishedAt, b.timeZone) : null,
     trialEndsAt: toZonedIso(trialEndsAt, b.timeZone),
+    suspended: status === "suspendida",
     role,
   };
 }

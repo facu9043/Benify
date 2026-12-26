@@ -326,6 +326,14 @@ describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
     },
   );
 
+  it("D-42: me y el negocio avisan la suspensión, al dueño y al profesional", async () => {
+    for (const cookie of [s.cookie, sStaff.cookie]) {
+      const memberships = (await call(me.GET, { cookie })).json.memberships as { businessId: string; suspended: boolean }[];
+      expect(memberships.find((m) => m.businessId === s.businessId)!.suspended).toBe(true);
+    }
+    expect((await call(business.GET, { cookie: s.cookie })).json.suspended).toBe(true);
+  });
+
   it("el profesional lee su horario pero no lo edita", async () => {
     const options = { cookie: sStaff.cookie, params: { id: staffProfessionalId } };
     expect((await call(schedule.GET, options)).status).toBe(200);
@@ -358,6 +366,8 @@ describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
     await setStatus(status);
     await sql`update subscription set trial_ends_at = now() - interval '90 days' where business_id = ${s.businessId}`;
     const response = await call(business.PATCH, { method: "PATCH", cookie: s.cookie, body: { name: `Sigo ${status}` } });
-    expect(response.status).toBe(200);
+    expect([response.status, response.json.suspended]).toEqual([200, false]);
+    const memberships = (await call(me.GET, { cookie: s.cookie })).json.memberships as { businessId: string; suspended: boolean }[];
+    expect(memberships.find((m) => m.businessId === s.businessId)!.suspended).toBe(false);
   });
 });

@@ -101,12 +101,14 @@ export interface BusinessDto {
   };
   publishedAt: string | null;
   trialEndsAt: string;
+  /** Negocio suspendido: el panel queda en solo lectura (D-42). */
+  suspended: boolean;
   role: MembershipRole;
 }
 
 export interface MeDto {
   user: { id: string; name: string; email: string; emailVerified: boolean };
-  memberships: { businessId: string; businessName: string; slug: string; role: MembershipRole }[];
+  memberships: { businessId: string; businessName: string; slug: string; role: MembershipRole; suspended: boolean }[];
   activeBusinessId: string | null;
 }
 

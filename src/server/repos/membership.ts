@@ -18,17 +18,20 @@ export async function findMembership(businessId: string, userId: string) {
 
 /** Consulta por usuario (no por negocio): son los negocios entre los que puede elegir. */
 export async function listMemberships(userId: string) {
-  return db
+  const rows = await db
     .select({
       businessId: membership.businessId,
       businessName: business.name,
       slug: business.slug,
       role: membership.role,
+      subscriptionStatus: subscription.status,
     })
     .from(membership)
     .innerJoin(business, eq(business.id, membership.businessId))
+    .leftJoin(subscription, eq(subscription.businessId, membership.businessId))
     .where(eq(membership.userId, userId))
     .orderBy(asc(business.name), asc(business.id));
+  return rows.map(({ subscriptionStatus, ...row }) => ({ ...row, suspended: subscriptionStatus === "suspendida" }));
 }
 
 export async function setActiveBusiness(sessionId: string, userId: string, businessId: string) {
