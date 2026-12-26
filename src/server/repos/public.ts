@@ -18,11 +18,14 @@ export type Executor = Pick<typeof db, "select">;
 export type BusinessRow = typeof business.$inferSelect;
 
 export async function findBusinessBySlug(slug: string) {
+  const normalized = slug.toLowerCase();
+  // Lo que no puede ser un slug no llega a la base (un NUL en la consulta daría 500).
+  if (!/^[a-z0-9-]{3,40}$/.test(normalized)) return null;
   const [row] = await db
     .select({ business, status: subscription.status })
     .from(business)
     .leftJoin(subscription, eq(subscription.businessId, business.id))
-    .where(sql`lower(${business.slug}) = ${slug.toLowerCase()}`);
+    .where(sql`lower(${business.slug}) = ${normalized}`);
   return row ?? null;
 }
 

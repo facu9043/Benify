@@ -153,6 +153,15 @@ describe("GET /public/{slug}", () => {
     expect(res.json.error.code).toBe("NOT_FOUND");
   });
 
+  it("un slug imposible (NUL, espacios, tildes) es 404 y no 500", async () => {
+    const s = await shop();
+    for (const slug of ["\u0000", "abc\u0000", "%00", "con espacio", "peluquería", "a".repeat(500)]) {
+      expect((await getPage(slug)).status, slug).toBe(404);
+      expect((await getAvailability(s, {}, slug)).status, slug).toBe(404);
+      expect((await book(s, body(s), { slug })).status, slug).toBe(404);
+    }
+  });
+
   it("límite de 120 lecturas por minuto y por IP", async () => {
     const s = await shop();
     const ip = newIp();
