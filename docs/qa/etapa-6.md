@@ -111,3 +111,57 @@ El `db:seed` de `beni_qa` es obligatorio: sin él la suite E2E falla con "No hay
 ## Riesgos
 - La suite de QA queda en rojo (6) hasta corregir o redefinir QA-E6-01 y 02.
 - `TEST_DATABASE_URL` de `.env.local` apunta a 5434 y `.env` usa 5436: `npm run test:db` necesita la variable en la línea de comando en este checkout.
+
+## Re-test 2026-12-26
+
+Rama `integracion/v1`, código de la app en `680ab5d` (QA tocó solo `tests/e2e/qa-etapa-6.spec.ts` y `docs/`). Mismo entorno que arriba. Evidencia: `docs/evidencia/etapa-6-qa-retest.txt` y las capturas `etapa-6-qa-retest-*.png`. No evalúa las reservas de Seguridad.
+
+### Veredicto final por alcance
+| Alcance | Veredicto | Motivo |
+|---|---|---|
+| Etapa 6: página pública y reserva | **APROBADO** | QA-E6-01, 02 y 03 cerrados; sin defectos abiertos de QA; suites en verde |
+| Pantallas de las etapas 4–5 (regresión) | **APROBADO** | Panel en celular (13 rutas) y errores de formularios en verde |
+| Guía `docs/PROBAR-EN-TU-PC.md` | **APROBADO** | Pasa al pie de la letra en `integracion/v1` |
+
+### Ejecución
+| Suite | Resultado |
+|---|---|
+| `npm run lint`, `npm run typecheck` | OK |
+| `npm test` | 241/241 |
+| `npm run test:db` (5436) | 394/394 |
+| `npm run test:e2e` (3130, escritorio y 2 celulares) | 195 OK, 123 omitidas, 0 fallan |
+| E2E de Frontend (servidor en 3131) | 28 OK, 6 omitidas |
+
+### Defectos anteriores
+| ID | Estado | Comprobación |
+|---|---|---|
+| QA-E6-01 | Cerrado | Pixel 7 e iPhone 13 emulados: `#e7000b` sobre `#fff`, 4,77:1; axe sin violaciones serias en "Tus datos" con errores; sin scroll horizontal |
+| QA-E6-02 | Cerrado | Color y nombre guardados por pantalla se ven en la siguiente carga; precio y pausa por API (prueba nueva). Control: un cambio hecho por SQL sigue cacheado, o sea que la caché está activa |
+| QA-E6-03 | Cerrado | Email al cliente `+54 11 4555-1234`; aviso al negocio `+54 9 11 6000-0001` |
+| QA-G-01 | Cerrado | `git branch --show-current` muestra `integracion/v1` |
+| QA-G-02 | Cerrado | El link copiado de la línea `"text"` confirma el email |
+| QA-G-03 | Cerrado | La guía ya no pide un celular real |
+| QA-G-04 | Cerrado | Sin aviso de Insights en el panel con `npm run dev` |
+
+### Guía, paso a paso
+| Paso | Resultado |
+|---|---|
+| Rama, `npm ci`, `db:up`, `db:migrate`, `db:seed`, `npm run dev`, `db:down` (PowerShell) | OK, código 0 |
+| 3 URLs demo (azul, magenta, amarillo) con una reserva en cada una, más una en vista de celular | OK |
+| `/no-existe` | 404 "No encontramos este negocio" |
+| Registro con `yo@example.com`, link de la línea `"text"`, ingreso, alta | OK |
+| Servicio, horario, bloqueo, equipo, color | OK |
+| Página propia con su color y una reserva | OK |
+
+Límites: se usó la base de desarrollo existente (no una vacía) y Docker ya estaba abierto; `Ctrl + C` se reemplazó por terminar mi árbol de procesos por PID; el recorrido fue en Chromium automatizado.
+
+### Cambios en las pruebas
+- Revisados los cambios de Backend (`eeac6ae`). `publico.test.ts`: correcto (literal `+54 9 11 4999-0002`). En `qa-etapa-6.spec.ts`, el literal `+54 11 4555-1234` es correcto. La otra aserción calculaba lo esperado con `formatArPhone` y `normalizeArPhone`, el mismo código que se prueba: la cambié por el literal `+54 9 ${telefono}`.
+- Nueva: "HU-COL-02: nombre, precio y pausa guardados se ven en la siguiente carga". No la corrí contra el código anterior a la corrección; la de color sí había fallado ahí.
+
+### Observaciones (no cambian el veredicto)
+- Informativa, preexistente (D-45): si alguien visita una dirección antes de que exista y el negocio se crea enseguida, sigue dando 404 hasta 10 s (caché negativa de `src/server/slug-cache.ts`). Medido: 404 a los 56 ms del alta, 200 a los 11 s.
+- Riesgo para la etapa 9: un cambio de estado hecho fuera de las rutas (p. ej. suspender desde el super-admin) tiene que llamar a `invalidatePublicPage`, o la página tarda hasta que venza la caché.
+- Riesgo antes de desplegar (no probado): la invalidación se probó con un solo proceso; con varias instancias hay que comprobarla en el proveedor.
+- `db:migrate` sigue imprimiendo dos bloques `NOTICE` que parecen errores; la guía no lo aclara.
+- Sigue sin probarse lo listado en "Qué no se probó" (Firefox y WebKit reales, lector de pantalla, celular físico, capacidad, HTTPS).

@@ -4,8 +4,6 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { Actor, ipFor, registerVerified } from "./support/actor";
-import { normalizeArPhone } from "../../src/domain/phone";
-import { formatArPhone } from "../../src/ui/format";
 import { openSql, Tracker, type Sql } from "./support/db";
 import { messagesTo } from "./support/outbox";
 
@@ -403,7 +401,8 @@ test("'cualquiera' asigna al menos cargado; confirmación, .ics, emails y D-47",
   }
   const avisos = (await messagesTo(dueno.email)).filter((m) => m.text.includes(nombre));
   expect(avisos.length, "aviso al negocio (HU-EML-05)").toBe(1);
-  expect(avisos[0]!.text).toContain(formatArPhone(normalizeArPhone(telefono)));
+  // Literal propio (tel() da "11 7NNN-NNNN"): lo esperado no se calcula con el formateador de la app.
+  expect(avisos[0]!.text).toContain(`+54 9 ${telefono}`);
   expect(avisos[0]!.html).not.toContain("<b>ok</b>");
 
   // D-47: mismo teléfono, otro nombre y email: el email usa los del turno y la ficha no cambia.
@@ -729,6 +728,36 @@ test("HU-COL-02: después de guardar el color, la página pública lo usa en la 
   expect(put.status, JSON.stringify(put.json)).toBe(200);
   await p.page.reload();
   expect(await color(), "color en la siguiente carga").toBe(nuevo.rgb);
+});
+
+test("HU-COL-02: nombre, precio y pausa guardados se ven en la siguiente carga", async ({ browser, baseURL }, info) => {
+  const p = await persona(browser, baseURL!, `qa6-cache`, info);
+  const page = p.page;
+  const precios = async () => (await page.locator(".lista-servicios").textContent())!.replace(/\s/g, " ");
+  // Primera carga: deja la página en la caché con los datos viejos.
+  await page.goto(`/${negocio.slug}`);
+  expect(await precios()).toContain("12.500,50");
+  try {
+    expect((await dueno.patch("/api/v1/panel/business", { name: `Nuevo ${MARCA}` })).status).toBe(200);
+    await page.reload();
+    await expect(page.locator("main h1")).toHaveText(`Nuevo ${MARCA}`);
+
+    expect((await dueno.patch(`/api/v1/panel/services/${negocio.corte}`, { priceCents: 999_900 })).status).toBe(200);
+    await page.reload();
+    expect(await precios()).toContain("9.999");
+
+    expect((await dueno.patch("/api/v1/panel/business", { onlineBookingEnabled: false })).status).toBe(200);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Por ahora no tomamos turnos online" })).toBeVisible();
+    await expect(page.locator(".barra-reserva")).toHaveCount(0);
+  } finally {
+    await dueno.patch("/api/v1/panel/business", { name: `Estudio ${MARCA}`, onlineBookingEnabled: true });
+    await dueno.patch(`/api/v1/panel/services/${negocio.corte}`, { priceCents: 1_250_050 });
+  }
+  await page.reload();
+  // En escritorio la barra está en el DOM pero oculta: se comprueba que vuelve a existir.
+  await expect(page.locator(".barra-reserva a")).toHaveCount(1);
+  expect(await precios()).toContain("12.500,50");
 });
 
 test("panel: estados de error de los formularios sin violaciones de axe", async () => {

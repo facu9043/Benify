@@ -54,3 +54,5 @@ Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110
 - ¿Teléfonos extranjeros de clientes? (hoy no).
 - Merge del backend 4–5 a main.
 - Pendiente de despliegue: encabezado de IP del proveedor, cookie Secure en preview, `btree_gist` en Neon, dominio.
+
+- QA, re-test de la etapa 6 (2026-12-26, `integracion/v1`): etapa 6 **Aprobada**, regresión 4–5 **Aprobada**, guía **Aprobada**. Informe: `docs/qa/etapa-6.md` §Re-test. Procesos, todos parados: E2E en 3130 (lo cierra Playwright), `next start` en 127.0.0.1:3131 (PID 21128), `npm run dev` en 127.0.0.1:3100 solo para la guía (PID 4060>…>4464), `beni-fe-db-1` (5435) y `beni-fe-db-test-1` (5436) detenidos y borrados, volúmenes conservados. Datos de prueba borrados por id.
