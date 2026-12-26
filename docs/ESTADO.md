@@ -104,3 +104,9 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 ## QA de invitaciones (2026-12-26)
 - Informe: `docs/qa/invitaciones-duenos.md`. **Invitaciones: APROBADO** (abiertos QAI-01 Baja y QAI-02 Media, Frontend). **Guía `PROBAR-EN-TU-PC.md`: RECHAZADA** (GUIA-01 Alta: el link copiado como dice la guía da 404; GUIA-02 Media: comprobar `BETTER_AUTH_URL=http://127.0.0.1:3100` en la carpeta del Director).
 - Procesos de QA: app de E2E en 127.0.0.1:3130 (la levanta y cierra Playwright); E2E de Frontend en 3111 (puerto de su config, también lo cierra Playwright). Guía en 127.0.0.1:3135: `next dev` (tres arranques; PID 21056 y 22168 entre ellos) y `cron:local` (PID 7880), parados. Proyecto `beni-qa-guia` eliminado con su volumen. `beni-wt-db-1` (5433, base propia `beni_qa_inv`, borrada) y `beni-wt-db-test-1` (5434) eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100, el 5435 ni el checkout principal.
+
+## GUIA-01 y GUIA-02, Backend (2026-12-26)
+- GUIA-01: `npm run ultimo-link -- [email]` imprime el link limpio del email más reciente de `.data/outbox`. Falta (Líder): cambiar el paso 2 de "Como el amigo que acepta la invitación" en `PROBAR-EN-TU-PC.md` para usarlo, y que QA lo re-pruebe.
+- GUIA-02: `.env.example` y README usan `127.0.0.1:3100`. Falta: comprobar el `.env.local` del Director (no se tocó); el de este worktree también dice `localhost`.
+- Evidencia: final de `docs/evidencia/invitaciones-backend.txt`.
+- Procesos: no se levantó ningún servidor ni base. No quedó nada levantado. No se tocó el 3100, el 5435 ni el checkout principal.

@@ -439,3 +439,45 @@ No cubre: el recorrido en navegador ni los tiempos con la red o la base remotas.
 
 Bases del volumen de 5433: solo "beni" habia aplicado la 0010, con 0 super-admin; beni_qa y
 beni_be_e2e no la aplicaron. No hizo falta recrear ninguna.
+
+
+=== GUIA-01 y GUIA-02 (Backend, 2026-12-26) ===
+npm run lint: exit 0
+npm run typecheck: exit 0
+npm test:
+ Test Files  20 passed (20)
+      Tests  283 passed (283)
+
+--- npm run ultimo-link en PowerShell de Windows; outbox del worktree + 2 emails de prueba generados con las plantillas reales (borrados despues) ---
+PS> npm run ultimo-link
+
+> beni@0.1.0 ultimo-link
+> tsx scripts/ultimo-link.ts
+
+Email para amigo.ultimolink@example.com: Te invitaron a BENi
+http://127.0.0.1:3100/invitacion/PRUEBA_dueno-123
+exit 0
+PS> npm run ultimo-link -- pro.ultimolink@example.com
+
+> beni@0.1.0 ultimo-link
+> tsx scripts/ultimo-link.ts pro.ultimolink@example.com
+
+Email para pro.ultimolink@example.com: Te invitaron a Demo en BENi
+http://127.0.0.1:3100/invitacion/PRUEBA-profesional
+exit 0
+PS> npm run ultimo-link pro.ultimolink@example.com
+
+> beni@0.1.0 ultimo-link
+> tsx scripts/ultimo-link.ts pro.ultimolink@example.com
+
+Email para pro.ultimolink@example.com: Te invitaron a Demo en BENi
+http://127.0.0.1:3100/invitacion/PRUEBA-profesional
+exit 0
+PS> npm run -s ultimo-link -- AMIGO.ultimolink@example.com
+Email para amigo.ultimolink@example.com: Te invitaron a BENi
+http://127.0.0.1:3100/invitacion/PRUEBA_dueno-123
+exit 0
+PS> npm run -s ultimo-link -- nadie@example.com
+No hay emails para nadie@example.com en .data/outbox.
+exit 1
+No cubre: la guia del Director ni su .env.local.
