@@ -24,3 +24,8 @@ Notas:
   - Etapa 4 (Backend): SEG-E2-01 registro con respuesta genérica (`requireEmailVerification`), SEG-E2-02 rate limit en almacenamiento compartido + IP confiable + límite por cuenta, SEG-E2-05 seed, SEG-E2-06 contraseñas comunes (requiere aprobación del Director si usa un servicio externo), SEG-E2-12 normalizar color a minúsculas.
   - Antes del primer despliegue (Backend + Líder): SEG-E2-03 rol de base de la app separado del dueño del esquema, sin UPDATE/DELETE en `admin_audit_log`; SEG-E2-07 cookie `Secure` verificada en preview; `next start` con `-H 127.0.0.1` en local (SEG-E2-11).
 - Mercado Pago, WhatsApp, cupones, Google Calendar y demás quedan fuera de v1 (spec §1.3).
+
+## Ajustes del 2026-12-26 (decisiones del Director)
+- Bloque pagos DIFERIDO sin fecha: precio, pagos manuales, promociones, "Mi suscripción", seña. La etapa 9 queda en: super-admin sin pagos (listado, detalle, días de prueba, extensión gratuita, suspensión, auditoría). HU-SUS-02..05 diferidas (interpretación del Líder: sin forma de pagar, el fin de prueba no bloquea).
+- Etapa 3 (Frontend, rama `etapa-3/direccion-de-arte`) y etapas 4–5 solo backend (worktree `BENi-wt-backend`, rama `etapa-4-5/api`) en paralelo. Contrato: `docs/api/etapa-4-5.md`. Los pendientes de Seguridad de la etapa 4 (SEG-E2-01, 02, 05, 06, 12) y SEG-E2-03, 04 (parte backend) y 11 se adelantan a este tramo.
+- Las pantallas de las etapas 4–5 se construyen después de aprobar la dirección de arte.
