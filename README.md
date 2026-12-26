@@ -15,7 +15,7 @@ SaaS de turnos para negocios (barberias, unas, pestanas, etc.). Documentacion de
    `.env.local` esta ignorado por git; nunca se versionan secretos.
 3. Levantar Postgres 16 (puerto 5433): `npm run db:up`
 4. Aplicar migraciones: `npm run db:migrate` (usa `DATABASE_URL_OWNER`)
-5. Cargar datos de demo (negocios `demo-barberia` y `demo-unas`, datos ficticios): `npm run db:seed`
+5. Cargar datos de demo (negocios `demo-barberia`, `demo-unas` y `demo-pestanas`, datos ficticios; atienden de lunes a sabado, así que siempre hay turnos en los próximos 14 días): `npm run db:seed`
    - Para crear un super-admin de demo, definir `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` (min. 10 caracteres) en `.env.local` antes del seed. Sin esas variables no se crea.
 6. Arrancar la app en el puerto 3100: `npm run dev`
 7. Apagar la base: `npm run db:down` (conserva los datos en el volumen `beni_pgdata`)
