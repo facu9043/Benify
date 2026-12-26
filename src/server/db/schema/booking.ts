@@ -62,6 +62,9 @@ export const appointment = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     businessId: uuid("business_id").notNull().references(() => business.id),
     clientId: uuid("client_id").notNull(),
+    // D-47 / CL-12: nombre y email usados en ESTE turno; la ficha no cambia con una reserva anónima.
+    clientName: text("client_name").notNull(),
+    clientEmail: text("client_email"),
     professionalId: uuid("professional_id").notNull(),
     serviceId: uuid("service_id").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
@@ -96,6 +99,7 @@ export const appointment = pgTable(
       columns: [t.businessId, t.serviceId],
       foreignColumns: [service.businessId, service.id],
     }),
+    check("appointment_client_name_len", sql`char_length(${t.clientName}) BETWEEN 1 AND 80`),
     check("appointment_start_before_end", sql`${t.startsAt} < ${t.endsAt}`),
     check("appointment_end_before_occupied", sql`${t.endsAt} <= ${t.occupiedUntil}`),
     check("appointment_duration_range", sql`${t.durationMin} BETWEEN 5 AND 480`),

@@ -1,11 +1,11 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { CreatePublicAppointmentInput, PublicAppointmentDto } from "@/contracts/public";
 import { checkStart, rankByLoad } from "@/domain/availability";
 import { isArMobile, normalizeArPhone, phoneKey } from "@/domain/phone";
 import { dayInZone, startOfDayInZone, toZonedIso } from "@/domain/time";
 import { db } from "../db/client";
-import { appointment, client, professional } from "../db/schema";
+import { appointment, professional } from "../db/schema";
 import { emailSender, type EmailMessage } from "../email";
 import { bookingConfirmationEmail, newBookingEmail, type BookingEmailData } from "../email/templates";
 import { outsideBookingWindow, outsideWorkingHours, pgError, slotTaken, tooManyFutureAppointments } from "../http/errors";
@@ -23,6 +23,8 @@ import { enforceRateLimit } from "../security/rate-limit";
 import { buildAvailability, loadWindow, selectProfessionals } from "./availability";
 
 export const PHONE_LIMIT = { max: 5, windowSeconds: 10 * 60 };
+/** D-47: hasta cuánto después de crear un turno el mismo pedido se toma como reintento. */
+export const REPEAT_WINDOW_MINUTES = 10;
 
 /** El contador no guarda el teléfono: con la base sola no se puede saber quién reservó. */
 function enforcePhoneLimit(businessId: string, phone: string) {
@@ -63,15 +65,67 @@ function toDto(
   };
 }
 
-/** Respuesta del honeypot: parece un alta, no escribe ni envía nada. */
-export async function fakeAppointment(business: BusinessRow, input: CreatePublicAppointmentInput) {
+type Agendas = Awaited<ReturnType<typeof loadWindow>>;
+
+/**
+ * Anticipación y horario del inicio pedido (422). Devuelve los profesionales libres, ordenados por
+ * menor carga del día; la lista vacía significa que el hueco está tomado.
+ */
+function freeProfessionals(
+  business: BusinessRow,
+  service: CatalogService,
+  agendas: Agendas,
+  startsAt: Date,
+  now: Date,
+): string[] {
+  const { timeZone } = business;
+  const check = checkStart({ now, timeZone, service, settings: business, professionals: agendas }, startsAt);
+  if (!check.ok) {
+    if (check.reason === "outside_window") throw outsideBookingWindow();
+    if (check.reason === "outside_hours") throw outsideWorkingHours();
+    return [];
+  }
+  const day = dayInZone(startsAt, timeZone);
+  return rankByLoad(
+    agendas,
+    check.professionalIds,
+    startOfDayInZone(day, timeZone),
+    startOfDayInZone(day, timeZone, 1),
+  );
+}
+
+/** 409 con la disponibilidad vigente de ese día. */
+async function takenError(
+  business: BusinessRow,
+  service: CatalogService,
+  professionals: Catalog["professionals"],
+  startsAt: Date,
+  now: Date,
+) {
+  const agendas = await loadWindow(business, professionals, now, business.maxAdvanceDays);
+  const day = dayInZone(startsAt, business.timeZone);
+  return slotTaken(buildAvailability(business, service.durationMin, agendas, now, day, 1));
+}
+
+/**
+ * Respuesta del honeypot: parece un alta, no crea turno ni ficha ni envía nada. Pasa por los mismos
+ * controles de teléfono, horario y disponibilidad que una reserva real, para no distinguirse.
+ */
+export async function fakeAppointment(
+  business: BusinessRow,
+  input: CreatePublicAppointmentInput,
+  now = new Date(),
+) {
+  await enforcePhoneLimit(business.id, input.client.phone);
   const { service, professionals } = selectProfessionals(
     await loadCatalog(business.id),
     input.serviceId,
     input.professionalId,
   );
-  const pro = professionals[0];
-  if (!pro) throw outsideWorkingHours();
+  const agendas = await loadWindow(business, professionals, now, business.maxAdvanceDays);
+  const [freeId] = freeProfessionals(business, service, agendas, input.startsAt, now);
+  const pro = agendas.find((candidate) => candidate.id === freeId);
+  if (!pro) throw await takenError(business, service, professionals, input.startsAt, now);
   const endsAt = new Date(input.startsAt.getTime() + service.durationMin * 60_000);
   const { durationMin, priceCents } = service;
   const booked = { id: randomUUID(), startsAt: input.startsAt, endsAt, durationMin, priceCents };
@@ -104,7 +158,6 @@ async function reserve(
   professionals: Catalog["professionals"],
   now: Date,
 ): Promise<Outcome> {
-  const { timeZone } = business;
   return db.transaction(async (tx): Promise<Outcome> => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"booking:" + business.id}, 0))`);
 
@@ -121,7 +174,8 @@ async function reserve(
     );
 
     // HU-RES-03 y CL-18: el mismo pedido otra vez (doble toque, red caída) devuelve el turno ya creado.
-    if (!created && sameName(found.name, input.client.name)) {
+    // D-47: se compara contra lo guardado en ESE turno, no contra la ficha, y solo si es reciente.
+    if (!created) {
       const [repeated] = await tx
         .select({ row: appointment, pro: { id: professional.id, displayName: professional.displayName } })
         .from(appointment)
@@ -129,8 +183,14 @@ async function reserve(
         .where(
           and(
             ofClient,
+            eq(appointment.source, "online"),
             eq(appointment.serviceId, service.id),
             eq(appointment.startsAt, input.startsAt),
+            eq(appointment.clientName, input.client.name),
+            input.client.email === null
+              ? isNull(appointment.clientEmail)
+              : eq(appointment.clientEmail, input.client.email),
+            gt(appointment.createdAt, sql`now() - make_interval(mins => ${REPEAT_WINDOW_MINUTES})`),
             input.professionalId === "any" ? undefined : eq(appointment.professionalId, input.professionalId),
           ),
         )
@@ -138,35 +198,17 @@ async function reserve(
       if (repeated) return { kind: "repeated", ...repeated };
     }
 
+    const agendas = await loadWindow(business, professionals, now, business.maxAdvanceDays, tx);
+    const ranked = freeProfessionals(business, service, agendas, input.startsAt, now);
+    if (ranked.length === 0) throw new NoRoom();
+
+    // D-48: recién con un horario válido y libre se cuenta, así una hora imposible no revela nada.
     const future = await tx
       .select({ id: appointment.id })
       .from(appointment)
       .where(and(ofClient, gt(appointment.startsAt, now)));
     if (future.length >= business.maxFuturePerPhone) throw tooManyFutureAppointments();
 
-    const agendas = await loadWindow(business, professionals, now, business.maxAdvanceDays, tx);
-    const check = checkStart({ now, timeZone, service, settings: business, professionals: agendas }, input.startsAt);
-    if (!check.ok) {
-      if (check.reason === "outside_window") throw outsideBookingWindow();
-      if (check.reason === "outside_hours") throw outsideWorkingHours();
-      throw new NoRoom();
-    }
-
-    if (!created) {
-      // Nombre y email se actualizan si vienen; el teléfono de la ficha se conserva (D-39).
-      await tx
-        .update(client)
-        .set({ name: input.client.name, ...(input.client.email && { email: input.client.email }), updatedAt: new Date() })
-        .where(and(eq(client.businessId, business.id), eq(client.id, found.id)));
-    }
-
-    const day = dayInZone(input.startsAt, timeZone);
-    const ranked = rankByLoad(
-      agendas,
-      check.professionalIds,
-      startOfDayInZone(day, timeZone),
-      startOfDayInZone(day, timeZone, 1),
-    );
     const endsAt = new Date(input.startsAt.getTime() + service.durationMin * 60_000);
 
     for (const professionalId of ranked) {
@@ -179,6 +221,8 @@ async function reserve(
             .values({
               businessId: business.id,
               clientId: found.id,
+              clientName: input.client.name,
+              clientEmail: input.client.email,
               professionalId,
               serviceId: service.id,
               startsAt: input.startsAt,
@@ -198,7 +242,7 @@ async function reserve(
       }
       const { displayName } = agendas.find((candidate) => candidate.id === professionalId)!;
       const recipients = await businessRecipients(business.id, business.contactEmail, professionalId, tx);
-      const rows = notificationRows(business.id, row.id, input.client.email, recipients);
+      const rows = notificationRows(business.id, row.id, row.clientEmail, recipients);
       const ids = await queueNotifications(rows, tx);
       const queued = rows.map((r) => ({ ...r, id: ids.find((i) => i.dedupeKey === r.dedupeKey)!.id }));
       return { kind: "created", row, pro: { id: professionalId, displayName }, queued };
@@ -209,8 +253,6 @@ async function reserve(
     throw error;
   });
 }
-
-const sameName = (a: string, b: string) => a.toLocaleLowerCase("es-AR") === b.toLocaleLowerCase("es-AR");
 
 function notificationRows(
   businessId: string,
@@ -276,13 +318,9 @@ export async function createPublicAppointment(
 
   const outcome = await reserve(business, input, service, professionals, now);
 
-  if (outcome.kind === "taken") {
-    const agendas = await loadWindow(business, professionals, now, business.maxAdvanceDays);
-    const day = dayInZone(input.startsAt, business.timeZone);
-    throw slotTaken(buildAvailability(business, service.durationMin, agendas, now, day, 1));
-  }
+  if (outcome.kind === "taken") throw await takenError(business, service, professionals, input.startsAt, now);
   if (outcome.kind === "repeated") {
-    const sent = input.client.email ? await wasConfirmationSent(business.id, outcome.row.id) : false;
+    const sent = outcome.row.clientEmail ? await wasConfirmationSent(business.id, outcome.row.id) : false;
     return toDto(business, outcome.row, service, outcome.pro, sent);
   }
 
@@ -305,7 +343,7 @@ export async function createPublicAppointment(
         ? bookingConfirmationEmail(item.toEmail, data, business.contactEmail ?? undefined)
         : newBookingEmail(item.toEmail, {
             ...data,
-            clientName: input.client.name,
+            clientName: row.clientName,
             clientPhone: normalizeArPhone(input.client.phone)!,
             comment: input.comment ?? null,
           });

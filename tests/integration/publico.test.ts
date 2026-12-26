@@ -364,9 +364,9 @@ describe("POST /public/{slug}/appointments", () => {
     let pending: ReturnType<typeof book>;
     let blocked = false;
     await sql.begin(async (tx) => {
-      await tx`insert into appointment (business_id, client_id, professional_id, service_id, starts_at, ends_at,
+      await tx`insert into appointment (business_id, client_id, client_name, professional_id, service_id, starts_at, ends_at,
           occupied_until, duration_min, price_cents, source)
-        values (${s.businessId}, ${other!.id}, ${ana!}, ${s.serviceId}, ${at("10:00")}, ${at("11:00")}, ${at("11:00")}, 60, 0, 'manual')`;
+        values (${s.businessId}, ${other!.id}, 'Manual', ${ana!}, ${s.serviceId}, ${at("10:00")}, ${at("11:00")}, ${at("11:00")}, 60, 0, 'manual')`;
       pending = book(s, body(s));
       // Hasta que el alta pública quede esperando en la restricción de exclusión.
       for (let i = 0; i < 100 && !blocked; i += 1) {
@@ -396,14 +396,95 @@ describe("POST /public/{slug}/appointments", () => {
     expect(outbox().length).toBe(sent);
   });
 
-  it("misma ficha con o sin 9: actualiza nombre y email, conserva el teléfono (D-39)", async () => {
+  it("misma ficha con o sin 9: no la modifica y cada turno guarda sus datos (D-39, D-47, CL-12)", async () => {
     const s = await shop();
     await book(s, body(s, {}, { phone: "+54 9 11 4999 0003", name: "Ana" }));
     await book(s, body(s, { startsAt: at("12:00") }, { phone: "+54 11 4999-0003", name: "Ana María", email: "ana@example.com" }));
     await book(s, body(s, { startsAt: at("14:00") }, { phone: "11 4999-0003", name: "Ana María" }));
     const clients = await sql`select name, email, phone_e164 from client where business_id = ${s.businessId}`;
-    expect(clients).toEqual([{ name: "Ana María", email: "ana@example.com", phone_e164: "+5491149990003" }]);
-    expect(await count("appointment", s.businessId)).toBe(3);
+    expect(clients).toEqual([{ name: "Ana", email: null, phone_e164: "+5491149990003" }]);
+    expect((await appointments(s.businessId)).map((r) => [r.client_name, r.client_email])).toEqual([
+      ["Ana", null],
+      ["Ana María", "ana@example.com"],
+      ["Ana María", null],
+    ]);
+  });
+
+  it("SEG-E6-02: con el teléfono de la víctima no se obtiene su turno ni se toca su ficha", async () => {
+    const s = await shop({ business: { contact_email: "negocio@example.com" } });
+    const victim = { phone: "11 4999-0101", name: "Victima Uno", email: "victima@example.com" };
+    const attacker = { phone: "+54 9 11 4999 0101", name: "Atacante", email: "atacante@example.com" };
+    const first = await book(s, body(s, {}, victim));
+    expect(first.status).toBe(201);
+    // Otro horario: es una reserva nueva, con sus propios datos, y la ficha no cambia.
+    const sent = outbox().length;
+    expect((await book(s, body(s, { startsAt: at("12:00") }, attacker))).status).toBe(201);
+    const mails = outbox().slice(sent);
+    expect(mails.map((m) => m.to).sort()).toEqual(["atacante@example.com", "negocio@example.com"]);
+    expect(mails.find((m) => m.to === "negocio@example.com")!.text).toContain("Cliente: Atacante");
+
+    // Mismo servicio y hora: con su nombre, con el de la víctima sin su email o con otro caso.
+    for (const client of [
+      attacker,
+      { ...attacker, name: "atacante" },
+      { ...victim, email: "atacante@example.com" },
+      { ...victim, email: "" },
+      { ...victim, name: "victima uno" },
+    ]) {
+      await resetLimits(sql); // el límite por teléfono (5 cada 10 min) no es lo que se prueba acá
+      const res = await book(s, body(s, {}, { ...client, phone: attacker.phone }));
+      expect([res.status, res.json.error?.code], client.name).toEqual([409, "SLOT_TAKEN"]);
+      expect(JSON.stringify(res.json)).not.toContain(first.json.appointmentId);
+    }
+    expect(await sql`select name, email from client where business_id = ${s.businessId}`).toEqual([
+      { name: "Victima Uno", email: "victima@example.com" },
+    ]);
+    expect(await count("appointment", s.businessId)).toBe(2);
+  });
+
+  it("el reintento vale 10 minutos; después, el hueco está tomado", async () => {
+    const s = await shop();
+    const payload = body(s);
+    const first = await book(s, payload);
+    const age = (minutes: number) =>
+      sql`update appointment set created_at = now() - make_interval(mins => ${minutes}) where business_id = ${s.businessId}`;
+    await age(9);
+    expect((await book(s, payload)).json).toEqual(first.json);
+    await age(11);
+    const late = await book(s, payload);
+    expect([late.status, late.json.error.code]).toEqual([409, "SLOT_TAKEN"]);
+    expect(await count("appointment", s.businessId)).toBe(1);
+  });
+
+  it("SEG-E6-03: con un horario inválido o tomado la respuesta no depende de los turnos del teléfono", async () => {
+    const s = await shop({ business: { max_future_per_phone: 1 } });
+    const phone = newPhone();
+    expect((await book(s, body(s, {}, { phone }))).status).toBe(201);
+    expect((await book(s, body(s, { startsAt: at("15:00") }))).status).toBe(201);
+    for (const startsAt of [at("10:00", addDays(today(), -1)), at("08:00"), at("15:00")]) {
+      const [withAppointments, without] = await Promise.all(
+        [phone, newPhone()].map((p) => book(s, body(s, { startsAt }, { phone: p }))),
+      );
+      expect(withAppointments!.status, startsAt).not.toBe(201);
+      expect([withAppointments!.status, withAppointments!.json.error], startsAt).toEqual([without!.status, without!.json.error]);
+    }
+    const free = await book(s, body(s, { startsAt: at("12:00") }, { phone }));
+    expect(free.json.error.code).toBe("TOO_MANY_FUTURE_APPOINTMENTS");
+  });
+
+  it("SEG-E6-09: el honeypot responde como una reserva real ante horarios inválidos o tomados", async () => {
+    const s = await shop();
+    expect((await book(s, body(s))).status).toBe(201);
+    const cases = [
+      [at("10:00", addDays(today(), -1)), 422, "OUTSIDE_BOOKING_WINDOW"],
+      [at("08:00"), 422, "OUTSIDE_WORKING_HOURS"],
+      [at("10:00"), 409, "SLOT_TAKEN"],
+    ] as const;
+    for (const [startsAt, status, code] of cases) {
+      const res = await book(s, body(s, { startsAt, website: "x" }));
+      expect([res.status, res.json.error.code], startsAt).toEqual([status, code]);
+    }
+    expect(await count("appointment", s.businessId)).toBe(1);
   });
 
   it("maxFuturePerPhone: 422, también con pedidos simultáneos", async () => {
