@@ -32,10 +32,10 @@ Modelo de datos: `docs/api/modelo-de-datos.md`. Specs: `docs/specs/v1.md`.
 | 409 | `PROMOTION_ACTIVE` | Ya hay una promoción vigente |
 | 422 | `OUTSIDE_BOOKING_WINDOW` | Fuera de anticipación mínima/máxima |
 | 422 | `OUTSIDE_WORKING_HOURS` | Fuera de horario o en bloqueo |
-| 422 | `CANCEL_LIMIT_PASSED` | Pasó el límite de cancelación/reprogramación |
+| 409 | `ACTION_NOT_ALLOWED` | La gestión por link no permite la acción; el cuerpo trae `reason` |
 | 422 | `TOO_MANY_FUTURE_APPOINTMENTS` | Supera turnos futuros por teléfono |
 | 423 | `BOOKING_UNAVAILABLE` | Reservas apagadas, negocio no publicado, vencido o suspendido |
-| 410 | `TOKEN_EXPIRED` | Link de gestión vencido o revocado |
+| 410 | `TOKEN_EXPIRED` | Invitación vencida o usada. El link de gestión inválido o vencido responde 404 |
 | 429 | `RATE_LIMITED` | Demasiados intentos (`Retry-After`) |
 | 500 | `INTERNAL` | Error no previsto (sin detalles internos) |
 
@@ -45,11 +45,11 @@ Modelo de datos: `docs/api/modelo-de-datos.md`. Specs: `docs/specs/v1.md`.
 |---|---|---|
 | `GET /api/v1/public/{slug}` | Datos públicos: nombre, rubro, descripción, contacto, logo, portada, colores (`brand`, `brandForeground`, `brandStrong`), horario resumido, servicios activos (precio solo si `showPrices`), profesionales activos, `bookingOpen: boolean` | RES-01, COL |
 | `GET /api/v1/public/{slug}/availability?serviceId=&professionalId=\|any&from=YYYY-MM-DD&days=1..14` | `{ timeZone, days: [{ date, slots: [{ startsAt, professionalIds[] }] }] }` | DIS-01..07 |
-| `POST /api/v1/public/{slug}/appointments` | Body `{ serviceId, professionalId \| "any", startsAt, client: { name, phone, email? }, comment?, acceptPrivacy: true }` → 201 `{ appointmentId, startsAt, professional: { id, displayName }, service, manageUrl }` | RES-03..05, DIS-06 |
-| `GET /api/v1/manage/{token}` | Turno del link de gestión: negocio, servicio, profesional, inicio, estado, `canCancel`, `canReschedule`, contacto del negocio | GES-01 |
+| `POST /api/v1/public/{slug}/appointments` | Body `{ serviceId, professionalId \| "any", startsAt, client: { name, phone, email? }, comment?, acceptPrivacy: true }` → 201 `{ appointmentId, startsAt, professional: { id, displayName }, service, manageUrl }` (`manageUrl: null` en el reintento) | RES-03..05, DIS-06 |
+| `GET /api/v1/manage/{token}` | Turno del link de gestión, con `actions` y `reason`. Detalle en `etapa-7.md` y `etapa-7-implementacion.md` | GES-01 |
 | `GET /api/v1/invitations/{token}` | Vista previa de la invitación de un profesional (con o sin sesión): `{ businessName, role, professionalName, expiresAt, emailHint }`; 404, 410 `TOKEN_EXPIRED`, límite por IP. Detalle en `etapa-4-5.md` §4 | PRO |
 | `POST /api/v1/manage/{token}/cancel` | Cancela → 200 | GES-02 |
-| `POST /api/v1/manage/{token}/reschedule` | Body `{ startsAt, professionalId? }` → 200 con nuevo turno (misma identidad) | GES-03 |
+| `POST /api/v1/manage/{token}/reschedule` | Body `{ startsAt, professionalId \| "any" }` → 200 con el turno, `manageUrl` y `emailSent` | GES-03 |
 | `GET /api/v1/manage/{token}/availability?...` | Igual que availability, para el mismo servicio | GES-03 |
 
 Límites de abuso (Seguridad los revisa): por IP y por slug en `POST appointments` y por token en `/manage`.
@@ -94,7 +94,7 @@ Toda mutación escribe `admin_audit_log` en la misma transacción (D-16).
 
 ## Tareas programadas
 
-`POST /api/cron/notifications` y `POST /api/cron/subscriptions`, con encabezado `Authorization: Bearer ${CRON_SECRET}` (comparación en tiempo constante). Idempotentes: procesan `notification` pendientes con `scheduled_for <= now()` y marcan vencimientos y avisos. Ver D-07.
+`POST /api/cron/notifications` y `POST /api/cron/subscriptions`, con encabezado `Authorization: Bearer ${CRON_SECRET}` (comparación en tiempo constante). Idempotentes: `notifications` toma las filas `pendiente` con `next_attempt_at <= now()` (responde `{ processed, sent, failed, skipped }`); `subscriptions` (etapa posterior) marcará vencimientos y avisos. Ver D-07.
 
 ## Estado de implementación
 Etapa 2 implementa solo el esquema, migraciones, seed y la base del proyecto. Los endpoints se construyen desde la etapa 4 según `docs/PLAN.md`.

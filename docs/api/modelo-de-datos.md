@@ -106,6 +106,7 @@ Tramos del mismo profesional y día no se superponen: restricción de exclusión
 | payment_status | enum `payment_status` | `sin_pago`, `pendiente`, `senado`, `pagado`, `reintegrado`; en v1 solo `sin_pago` (default) |
 | source | enum `appointment_source` | `online`, `manual` |
 | client_comment | text null | ≤ 300 |
+| professional_auto | boolean not null default false | `true` si la reserva fue con "cualquiera" (D-56) |
 | cancelled_at | timestamptz null | |
 | cancelled_by | text null | `cliente` / id de usuario |
 | cancel_reason | text null | ≤ 200 |
@@ -130,7 +131,9 @@ Historial de reprogramaciones: `id · business_id · appointment_id · old_start
 | id · business_id · appointment_id · token_hash bytea not null unique (SHA-256 del token de 32 bytes aleatorios, D-11) · expires_at timestamptz · last_used_at null · revoked_at null · created_at |
 
 ### notification
-| id · business_id · appointment_id null · kind enum (`confirmacion`, `recordatorio`, `cancelacion`, `reprogramacion`, `aviso_negocio_nueva`, `aviso_negocio_cancelacion`, `aviso_vencimiento_7d`, `aviso_vencimiento_1d`) · to_email · status enum (`pendiente`, `enviado`, `fallido`, `cancelado`) · scheduled_for timestamptz · sent_at null · attempts smallint default 0 · last_error text null · provider_message_id null · dedupe_key text unique |
+| id · business_id · appointment_id null · kind enum (`confirmacion`, `recordatorio`, `cancelacion`, `reprogramacion`, `aviso_negocio_nueva`, `aviso_negocio_cancelacion`, `aviso_vencimiento_7d`, `aviso_vencimiento_1d`, `aviso_negocio_reprogramacion`) · to_email · status enum (`pendiente`, `enviado`, `fallido`, `cancelado`) · scheduled_for timestamptz · sent_at null · attempts smallint default 0 · last_error text null · provider_message_id null · dedupe_key text unique · next_attempt_at null (próximo intento y vencimiento del arriendo) · cancel_reason text null · appointment_change_id uuid null (fk compuesta) · appointment_starts_at null |
+
+`scheduled_for` es la hora prevista y no cambia; entre reintentos el estado sigue `pendiente` (etapa 7, migración 0009).
 
 ### plan
 | id · name text · monthly_price_cents integer null (null = "precio a confirmar", pregunta abierta A) · trial_days smallint default 30 · active boolean · created_at |
@@ -171,5 +174,5 @@ Solo inserción: el rol de base de la app no recibe `UPDATE`/`DELETE` sobre esta
 ## Índices mínimos
 - `appointment (business_id, starts_at)`, `appointment (professional_id, starts_at)`.
 - `client (business_id, lower(name))`.
-- `notification (status, scheduled_for)`.
+- `notification (status, scheduled_for)` y `notification (next_attempt_at) WHERE status = 'pendiente'`.
 - `time_off (professional_id, starts_at)`, `time_off (business_id, starts_at)`.
