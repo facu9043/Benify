@@ -578,9 +578,71 @@ test("GES-03: reprogramar a un horario dentro del plazo de cancelación confirma
     const json = await r.json();
     expect(Date.parse(json.appointment.startsAt) - Date.now()).toBeLessThan(12 * HORA);
     await expect(page.locator("main h1")).toBeVisible();
-    await page.screenshot({ path: path.join(process.cwd(), "docs", "evidencia", `etapa-7-qa-reprogramado-dentro-del-plazo-${info.project.name}.png`), fullPage: true, animations: "disabled" });
+    if (process.env.CAPTURAS) await page.screenshot({ path: path.join(process.cwd(), "docs", "evidencia", `etapa-7-qa-retest-dentro-del-plazo-${info.project.name}.png`), fullPage: true, animations: "disabled" });
     await expect.soft(page.locator("main h1"), "confirma que el cambio se hizo").toHaveText(/^Nuevo horario: /);
     await expect.soft(page.locator(".link-guardar"), "sin email, el link queda a mano para guardarlo (F10)").toHaveCount(1);
+    const guardar = page.locator(".link-guardar");
+    await expect(guardar.getByRole("heading")).toHaveText("Guardá este link para volver a tu turno");
+    await expect(guardar.getByLabel("Link de tu turno")).toHaveValue(page.url());
+    await expect(guardar.getByRole("button", { name: "Copiar link" })).toBeVisible();
+    expect(tokenDe(page.url()), "la dirección pasa al link nuevo").not.toBe(t.token);
+    await expect(page.getByText("Ya no se puede cambiar desde acá")).toHaveCount(0);
+    await revisar(page, "reprogramado dentro del plazo, sin email", info);
+
+    // Después de la confirmación manda el plazo: ver el turno, recargar y el link anterior.
+    const hora = horaDe(json.appointment.startsAt);
+    const fueraDePlazo = async () => {
+      await titulo(page, new RegExp(`^Tu turno es .+ a las ${hora}$`));
+      await expect(page.getByText("Ya no se puede cambiar desde acá")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Cambiar día u hora" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Cancelar turno" })).toHaveCount(0);
+    };
+    await page.getByRole("button", { name: "Ver mi turno" }).click();
+    await fueraDePlazo();
+    await page.reload();
+    await fueraDePlazo();
+    await page.goto(t.manageUrl);
+    await fueraDePlazo();
+  } finally {
+    await ajustar({ cancelLimitHours: 2 });
+  }
+});
+
+test("GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre", async ({ browser }, info) => {
+  const cli = await persona(browser, info, "q7-cerca-mail");
+  const page = cli.page;
+  const [lejos] = await huecos(cli, 30);
+  const t = await reservar(cli, lejos!, { nombre: `Gabi ${MARCA}` });
+  await ajustar({ cancelLimitHours: 12 });
+  try {
+    await page.goto(t.manageUrl);
+    await page.getByRole("button", { name: "Cambiar día u hora" }).click();
+    await titulo(page, "Elegí el nuevo horario");
+    await page.locator(".dia input:not([disabled])").first().click({ force: true });
+    const libre = page.locator(".hora:not(.hora--actual) input").first();
+    await expect(libre).toBeAttached();
+    await libre.check({ force: true });
+    const resp = page.waitForResponse((r) => r.url().endsWith("/reschedule"));
+    await page.getByRole("button", { name: /^Pasar al / }).dblclick();
+    const r = await resp;
+    expect(r.status()).toBe(200);
+    const json = await r.json();
+    expect(Date.parse(json.appointment.startsAt) - Date.now()).toBeLessThan(12 * HORA);
+    expect(json.reason).toBe("deadline_passed");
+    expect(json.emailSent).toBe(true);
+    await titulo(page, /^Nuevo horario: /);
+    await expect(page.locator("main h1")).toBeFocused();
+    await expect(page.getByText("Te mandamos un email con el link nuevo.")).toBeVisible();
+    await expect(page.locator(".link-guardar")).toHaveCount(0);
+    await expect(page.getByText("Ya no se puede cambiar desde acá")).toHaveCount(0);
+    if (process.env.CAPTURAS) await page.screenshot({ path: path.join(process.cwd(), "docs", "evidencia", `etapa-7-qa-retest-dentro-del-plazo-con-email-${info.project.name}.png`), fullPage: true, animations: "disabled" });
+    await revisar(page, "reprogramado dentro del plazo, con email", info);
+
+    const cambio = (await messagesTo(t.email!)).filter((m) => m.subject.includes("cambió de horario"));
+    expect(cambio, "un solo email con el link nuevo, aun con doble clic").toHaveLength(1);
+    await page.goto(linkIn(cambio[0]!));
+    await titulo(page, new RegExp(`^Tu turno es .+ a las ${horaDe(json.appointment.startsAt)}$`));
+    await expect(page.getByText("Ya no se puede cambiar desde acá")).toBeVisible();
   } finally {
     await ajustar({ cancelLimitHours: 2 });
   }
