@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { inputText, nullablePhone, nullableText, uuidSchema } from "./common";
+import { inputText, nullablePhone, nullableText, nullableWhatsapp, uuidSchema } from "./common";
 
 export const businessCategories = ["barberia", "unas", "pestanas_cejas", "estetica", "peluqueria", "otro"] as const;
 
@@ -19,7 +19,7 @@ const profileFields = {
   description: nullableText(500, { multiline: true }),
   address: nullableText(200),
   phone: nullablePhone,
-  whatsapp: nullablePhone,
+  whatsapp: nullableWhatsapp,
   instagram,
   contactEmail,
 };

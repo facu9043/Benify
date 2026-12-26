@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeArPhone } from "../domain/phone";
+import { isArMobile, normalizeArPhone, PHONE_MESSAGE, WHATSAPP_MESSAGE } from "../domain/phone";
 import { CONTROL_CHARS_MESSAGE, hasControlChars } from "../domain/text";
 
 export const uuidSchema = z.uuid();
@@ -30,11 +30,14 @@ export const nullablePhone = inputText()
     if (raw === null || raw.trim() === "") return null;
     const phone = normalizeArPhone(raw);
     if (!phone) {
-      ctx.addIssue({ code: "custom", message: "Teléfono inválido" });
+      ctx.addIssue({ code: "custom", message: PHONE_MESSAGE });
       return z.NEVER;
     }
     return phone;
   });
+
+/** WhatsApp solo funciona en celulares (D-38, CA-TEL-09/11). `phone` sí acepta fijos. */
+export const nullableWhatsapp = nullablePhone.refine((value) => value === null || isArMobile(value), WHATSAPP_MESSAGE);
 
 export const sortOrderSchema = z.number().int().min(0).max(32767);
 

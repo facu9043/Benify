@@ -114,7 +114,7 @@ describe("alta del negocio", () => {
   it("valida teléfono, obligatorios, campos extra y JSON roto", async () => {
     const user = await createSessionUser(sql);
     const phone = await create(user.cookie, { name: "Ok", slug: newSlug(), phone: "1234" });
-    expect(phone.json.error.fields).toEqual({ phone: "Teléfono inválido" });
+    expect(phone.json.error.fields.phone).toContain("código de área");
     const none = await create(user.cookie, { name: "Ok", slug: newSlug(), phone: null });
     expect(Object.keys(none.json.error.fields)).toEqual(["phone"]);
     const extra = await create(user.cookie, { name: "Ok", slug: newSlug(), businessId: owner.businessId });
@@ -297,5 +297,27 @@ describe("imágenes", () => {
     ["00000000-0000-0000-0000-000000000000", "..\\..\\x.webp"],
   ])("/media no sale de la carpeta: %s", async (...key) => {
     expect((await call(media, { params: { key } })).status).toBe(404);
+  });
+});
+
+describe("teléfonos del negocio (D-38)", () => {
+  it("CA-TEL-09/11: WhatsApp rechaza un fijo y phone lo acepta", async () => {
+    const user = await createSessionUser(sql);
+    const fijo = "+54 11 4555-1234";
+    const message = "WhatsApp necesita un número de celular. Escribilo así: 11 5555-0000 o +54 9 11 5555 0000";
+
+    const rejected = await create(user.cookie, { name: "Con fijo", slug: newSlug(), whatsapp: fijo });
+    expect([rejected.status, rejected.json.error.fields]).toEqual([400, { whatsapp: message }]);
+
+    const created = await create(user.cookie, { name: "Con fijo", slug: newSlug(), phone: fijo });
+    expect([created.status, created.json.phone]).toEqual([201, "+541145551234"]);
+
+    const patch = (body: unknown) => call(business.PATCH, { method: "PATCH", cookie: user.cookie, body });
+    const patched = await patch({ whatsapp: fijo });
+    expect([patched.status, patched.json.error.fields]).toEqual([400, { whatsapp: message }]);
+    expect((await patch({ whatsapp: "11 5555-0000" })).json).toMatchObject({
+      whatsapp: "+5491155550000",
+      phone: "+541145551234",
+    });
   });
 });
