@@ -37,7 +37,7 @@ Permisos: el token es la única credencial y da acceso a un solo turno.
 
 `POST …/reschedule` con `{"startsAt":"2027-01-05T18:30:00.000-03:00","professionalId":"any"}`: el mismo cuerpo más
 ```json
-{ "manageUrl": "/gestion/euHVreUGIH2yQcxWETgtvLWLHN8dPAy7hHco1BtXHMU", "emailSent": true }
+{ "manageUrl": "/gestion/{token de 43 caracteres}", "emailSent": true }
 ```
 
 `POST …/cancel` con `{"reason":"Prueba local"}`: el mismo cuerpo con `"status":"cancelado_por_cliente"`, `"actions":{"cancel":false,"reschedule":false}`, `"reason":"cancelled"`.
