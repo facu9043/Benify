@@ -110,3 +110,6 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - GUIA-02: `.env.example` y README usan `127.0.0.1:3100`. Falta: comprobar el `.env.local` del Director (no se tocó); el de este worktree también dice `localhost`.
 - Evidencia: final de `docs/evidencia/invitaciones-backend.txt`.
 - Procesos: no se levantó ningún servidor ni base. No quedó nada levantado. No se tocó el 3100, el 5435 ni el checkout principal.
+
+- Frontend, QAI-01 y QAI-02 (2026-12-26): corregidos en `0581370` (Formulario común: foco al primer error y región viva; GrupoCampos) y `52c1131` (emails largos cortan en avisos). Lint, typecheck, `npm test` (283) y build bien; E2E de Frontend 76 pasadas, 6 salteadas. Evidencia al final de `docs/evidencia/invitaciones-frontend.txt`. Falta re-test de QA: QAI-01 y QAI-02 de `qa-invitaciones.spec.ts` ahora deberían fallar por "pasar inesperadamente" hasta que QA quite `test.fail`.
+- Procesos de Frontend, QAI (2026-12-26): `beni-wt-db-1` (5433, base `beni`) parado y eliminado, volumen conservado. App de E2E en 3111 (la levanta y cierra Playwright). No quedó nada levantado. No se tocó el 3100 ni el 5435.
