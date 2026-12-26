@@ -20,8 +20,8 @@ const SIGN_IN_PATH = "/sign-in/email";
 const trustedIpHeader = process.env.TRUSTED_IP_HEADER?.trim();
 
 /**
- * Rechazo único del registro cerrado: no mira si la cuenta existe, así la respuesta es idéntica con
- * un email nuevo y con uno registrado (CA-01.2).
+ * Rechazo único del registro cerrado: no mira si la cuenta existe ni si el email tiene invitación,
+ * así la respuesta es idéntica en todos los casos (CA-01.2, D-62).
  */
 const invitationRequired = () =>
   new APIError("FORBIDDEN", { code: "INVITATION_REQUIRED", message: "Para crear una cuenta necesitás una invitación." });
@@ -33,6 +33,9 @@ const bodyEmail = (body: unknown) => {
   const email = (body as { email?: unknown } | undefined)?.email;
   return typeof email === "string" ? email : null;
 };
+
+/** Campo del sign-up con el token del enlace. Better Auth no lo guarda: no es un campo del usuario. */
+const signUpToken = (body: unknown) => (body as { invitationToken?: unknown } | undefined)?.invitationToken;
 
 /** Pantalla de Frontend para pedir el enlace de reseteo (bajo el slug reservado "ingresar"). */
 const RESET_PAGE_PATH = "/ingresar/restablecer";
@@ -125,7 +128,9 @@ export const auth = betterAuth({
         // Antes de que Better Auth busque el email: sin invitación no hay usuario, email ni diferencia.
         const email = bodyEmail(ctx.body);
         // Uno mal formado sigue a la validación de Better Auth (400): no puede ser de ninguna cuenta.
-        if (email && z.email().safeParse(email).success && !(await canCreateAccount(email))) throw invitationRequired();
+        if (email && z.email().safeParse(email).success && !(await canCreateAccount(email, signUpToken(ctx.body)))) {
+          throw invitationRequired();
+        }
       }
       // Sin "confiar en este dispositivo": cada ingreso pide el segundo factor (CA-03.2).
       if (body && ctx.path.startsWith("/two-factor/verify") && body.trustDevice) {
@@ -167,8 +172,8 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
-          if (!(await canCreateAccount(user.email))) throw invitationRequired();
+        before: async (user, context) => {
+          if (!(await canCreateAccount(user.email, signUpToken(context?.body)))) throw invitationRequired();
           // La activación ya probó que el email es suyo; la habilitación de dueño la pone su transacción.
           return isOwnerActivation(user.email) ? { data: { ...user, emailVerified: true } } : undefined;
         },

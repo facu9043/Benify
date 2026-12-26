@@ -1,9 +1,10 @@
-import { count, desc, eq, sql } from "drizzle-orm";
+import { count, desc, eq } from "drizzle-orm";
 import type { AccessRequestListDto, AccessRequestStatus, BusinessCategory } from "@/contracts/owners";
 import { toZonedIso } from "@/domain/time";
 import { db } from "../db/client";
 import { accessRequest, ownerInvitation, user } from "../db/schema";
 import { ApiError, notFound } from "../http/errors";
+import { enforceRateLimit } from "../security/rate-limit";
 import { writeAudit } from "./audit";
 import { ownsABusiness } from "./accounts";
 import { ADMIN_TIME_ZONE, invitationState } from "./owner-invitations";
@@ -27,21 +28,20 @@ export interface NewAccessRequest {
 
 /**
  * Guarda el pedido si corresponde. No dice si lo guardó: repetido, dueño y trampa terminan igual.
- * El candado serializa el tope global, así 100 envíos simultáneos no pasan de él (CA-02.8), y el
- * tope se evalúa antes de mirar el email (CA-02.7).
+ * El tope global cuenta todo pedido válido, se guarde o no (D-62): si contara solo los guardados,
+ * su llegada revelaría qué pasó con un email. Se evalúa antes de mirarlo (CA-02.7) y el contador
+ * es atómico, así 100 envíos simultáneos no pasan de él (CA-02.8).
  */
 export async function saveAccessRequest(input: NewAccessRequest, trap: boolean): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('access-request-cap', 0))`);
-    const [recent] = await tx
-      .select({ total: count() })
-      .from(accessRequest)
-      .where(sql`${accessRequest.createdAt} > now() - interval '1 hour'`);
-    if (recent!.total >= hourlyCap()) throw tooManyRequests(60 * 60);
-    if ((await ownsABusiness(input.email, tx)) || trap) return;
-    // Repetido con otro "nuevo": el índice único parcial conserva los datos del primero (CA-02.3).
-    await tx.insert(accessRequest).values(input).onConflictDoNothing();
-  });
+  try {
+    await enforceRateLimit("access-request-global", hourlyCap(), 60 * 60);
+  } catch (error) {
+    if (error instanceof ApiError) throw tooManyRequests(Number(error.headers?.["Retry-After"]));
+    throw error;
+  }
+  if ((await ownsABusiness(input.email)) || trap) return;
+  // Repetido con otro "nuevo": el índice único parcial conserva los datos del primero (CA-02.3).
+  await db.insert(accessRequest).values(input).onConflictDoNothing();
 }
 
 export async function listAccessRequests(status: AccessRequestStatus): Promise<AccessRequestListDto> {

@@ -3,7 +3,7 @@
  * (D-61) y no existe ninguna vía HTTP para saltearlo: esto solo funciona con acceso a la base.
  * Lo usan las E2E y las pruebas de integración.
  */
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import type { Sql as PostgresSql } from "postgres";
@@ -56,12 +56,15 @@ export async function registerOwner(
 
 /**
  * Invitación de profesional mínima (negocio propio de prueba) para ejercitar el registro por
- * `/api/auth/sign-up/email`, que solo acepta emails invitados. Devuelve el id del negocio y el del
- * usuario que lo creó, para limpiarlos (`Tracker.businessIds` y `userIds`).
+ * `/api/auth/sign-up/email`, que exige el email invitado y el token del enlace (campo
+ * `invitationToken`). Devuelve ese token, y el id del negocio y el del usuario que lo creó para
+ * limpiarlos (`Tracker.businessIds` y `userIds`).
  */
 export async function allowSignUp(sql: PostgresSql, email: string, creatorId?: string) {
   const createdBy =
     creatorId ?? (await createAccount(sql, { email: `qa-invita-${randomUUID().slice(0, 8)}@example.com` }));
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
   const slug = `qa-inv-${randomBytes(6).toString("hex")}`;
   const [business] = await sql<{ id: string }[]>`
     insert into business (slug, name, category) values (${slug}, ${slug}, 'barberia') returning id`;
@@ -69,8 +72,8 @@ export async function allowSignUp(sql: PostgresSql, email: string, creatorId?: s
     insert into professional (business_id, display_name) values (${business!.id}, 'Invitado') returning id`;
   await sql`insert into invitation (business_id, professional_id, email, token_hash, expires_at, created_by)
     values (${business!.id}, ${professional!.id}, ${email.toLowerCase()},
-      ${randomBytes(32).toString("hex")}, now() + interval '7 days', ${createdBy})`;
-  return { businessId: business!.id, creatorId: createdBy };
+      ${tokenHash}, now() + interval '7 days', ${createdBy})`;
+  return { token, businessId: business!.id, creatorId: createdBy };
 }
 
 /** Código TOTP (RFC 6238, SHA-1, 6 dígitos, 30 s) a partir del `totpURI` que devuelve el alta de 2FA. */

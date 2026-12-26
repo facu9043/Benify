@@ -170,9 +170,18 @@ describe("registro cerrado (CA-01)", () => {
 
   it("con invitación de profesional vigente crea la cuenta, sin habilitación de dueño aunque la pida", async () => {
     const email = newEmail();
-    await invited(email);
-    const up = await authCall("/sign-up/email", { name: "Pro", email: email.toUpperCase(), password: PASSWORD, canOwnBusiness: true });
+    const invitationToken = await invited(email);
+    const up = await authCall("/sign-up/email", {
+      name: "Pro",
+      email: email.toUpperCase(),
+      password: PASSWORD,
+      canOwnBusiness: true,
+      invitationToken,
+    });
     expect(up.status, JSON.stringify(up.json)).toBe(200);
+    expect(JSON.stringify(up.json)).not.toContain(invitationToken);
+    const [stored] = await sql`select to_jsonb(u) as row from "user" u where email = ${email}`;
+    expect(JSON.stringify(stored)).not.toContain(invitationToken);
     expect(await userRow(email)).toMatchObject({ can_own_business: false, is_super_admin: false, email_verified: false });
     expect(mailsTo(email).map((m) => m.subject)).toEqual(["Confirmá tu email en BENi"]);
   });
@@ -182,11 +191,43 @@ describe("registro cerrado (CA-01)", () => {
     ["usada", "accepted_at = now()"],
   ])("con una invitación de profesional %s no crea nada", async (_label, change) => {
     const email = newEmail();
-    await invited(email);
+    const invitationToken = await invited(email);
     await sql.unsafe(`update invitation set ${change} where email = $1`, [email]);
-    const up = await authCall("/sign-up/email", { name: "Pro", email, password: PASSWORD });
-    expect(up.status).toBe(403);
+    const up = await authCall("/sign-up/email", { name: "Pro", email, password: PASSWORD, invitationToken });
+    expect([up.status, up.json.code]).toEqual([403, "INVITATION_REQUIRED"]);
     expect(await userRow(email)).toBeUndefined();
+  });
+
+  it("sin el token propio, un email invitado responde igual que uno sin invitación (D-62)", async () => {
+    const email = newEmail();
+    const registered = newEmail();
+    const own = await invited(email);
+    await invited(registered);
+    await createAccount(sql, { email: registered });
+    const foreign = await invited(newEmail());
+    const attempt = async (address: string, invitationToken?: unknown) => {
+      await resetLimits(sql);
+      return authCall("/sign-up/email", { name: "X", email: address, password: PASSWORD, invitationToken });
+    };
+    const before = [await count("user"), outbox().length];
+    const baseline = await attempt(newEmail());
+    const attempts = [
+      await attempt(email),
+      await attempt(registered),
+      await attempt(email, foreign),
+      await attempt(newEmail(), own),
+      await attempt(email, randomBytes(32).toString("base64url")),
+      await attempt(email, ""),
+      await attempt(email, [own]),
+      await attempt(email, hashToken(own)),
+    ];
+    for (const response of attempts) {
+      expect([response.status, response.json]).toEqual([403, baseline.json]);
+      expect([...response.headers.entries()]).toEqual([...baseline.headers.entries()]);
+    }
+    expect(baseline.json.code).toBe("INVITATION_REQUIRED");
+    expect([await count("user"), outbox().length]).toEqual(before);
+    expect((await attempt(email, own)).status).toBe(200);
   });
 
   it("canOwnBusiness e isSuperAdmin tampoco se cambian con update-user", async () => {
@@ -211,6 +252,30 @@ describe("registro cerrado (CA-01)", () => {
 describe("pedidos de acceso (CA-02)", () => {
   beforeEach(async () => {
     await sql`delete from access_request`;
+  });
+
+  const processed = async () =>
+    (await sql<{ count: number }[]>`select count from app_rate_limit where key = 'access-request-global'`)[0]?.count ?? 0;
+
+  it("el tope global cuenta guardados, repetidos, de dueño y con trampa; no los inválidos (D-62)", async () => {
+    const owner = await createOwner(sql);
+    await resetLimits(sql);
+    vi.stubEnv("ACCESS_REQUEST_HOURLY_CAP", "4");
+    try {
+      const email = newEmail();
+      expect((await request({ name: "a" })).status).toBe(400);
+      for (const over of [{ email }, { email }, { email: owner.email }, { website: "x" }]) {
+        expect((await request(over)).status).toBe(202);
+      }
+      expect(await count("access_request")).toBe(1);
+      expect(await processed()).toBe(4);
+      const full = await request();
+      expect([full.status, full.json.error.code]).toEqual([429, "TOO_MANY_REQUESTS"]);
+      expect(Number(full.headers.get("retry-after"))).toBeGreaterThan(3500);
+      expect(await count("access_request")).toBe(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("nuevo, repetido, de un dueño y con trampa responden igual y sin email", async () => {
@@ -294,7 +359,7 @@ describe("pedidos de acceso (CA-02)", () => {
         message: "Estamos recibiendo muchos pedidos. Probá de nuevo en un rato.",
       });
       // Pasada la hora vuelve a entrar.
-      await sql`update access_request set created_at = created_at - interval '61 minutes'`;
+      await sql`update app_rate_limit set window_start = window_start - interval '61 minutes' where key = 'access-request-global'`;
       expect((await request({}, ip(153))).status).toBe(202);
     } finally {
       vi.unstubAllEnvs();

@@ -70,8 +70,8 @@ describe("registro y verificación de email", () => {
   it("exige 10 caracteres y no permite fijar isSuperAdmin", async () => {
     expect((await signUp(newEmail(), "Corta", "123456789")).status).toBe(400);
     const email = newEmail();
-    await invited(email);
-    await authCall("/sign-up/email", { name: "X", email, password: PASSWORD, isSuperAdmin: true });
+    const invitationToken = await invited(email);
+    await authCall("/sign-up/email", { name: "X", email, password: PASSWORD, isSuperAdmin: true, invitationToken });
     const rows = await sql<{ is_super_admin: boolean }[]>`select is_super_admin from "user" where email = ${email}`;
     expect(rows.every((r) => r.is_super_admin === false)).toBe(true);
   });

@@ -68,18 +68,18 @@ export function sessionCookie(response: Response): string {
 
 let inviter: { sql: Sql; id: string } | undefined;
 
-/** El registro solo acepta invitados: deja vigente una invitación de profesional para ese email. */
-export async function invited(email: string): Promise<void> {
+/** El registro solo acepta invitados: deja vigente una invitación de profesional para ese email y devuelve su token. */
+export async function invited(email: string): Promise<string> {
   inviter ??= await (async () => {
     const sql = openSql(1);
     return { sql, id: await createAccount(sql, { email: newEmail(), password: PASSWORD }) };
   })();
-  await allowSignUp(inviter.sql, email, inviter.id);
+  return (await allowSignUp(inviter.sql, email, inviter.id)).token;
 }
 
 export async function signUp(email: string, name = "Persona de Prueba", password = PASSWORD) {
-  await invited(email);
-  return authCall("/sign-up/email", { name, email, password });
+  const invitationToken = await invited(email);
+  return authCall("/sign-up/email", { name, email, password, invitationToken });
 }
 
 export async function signIn(email: string, password = PASSWORD) {

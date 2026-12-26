@@ -5,11 +5,23 @@ Contrato: `invitaciones-duenos.md`. Tipos y esquemas Zod: `src/contracts/owners.
 Errores: `{ "error": { "code", "message", "fields"? } }`. Todas las mutaciones de `/api/v1` exigen `Origin` propio y `Content-Type: application/json` (las que dicen "sin cuerpo" no lo llevan).
 
 ## 1. Registro (`/api/auth/sign-up/email`)
-Solo sirve con una invitación de profesional vigente para ese email (`/invitacion/[token]`). Si no:
+Solo sirve con el token de una invitación de profesional vigente (el de `/invitacion/[token]`) y con el email invitado (D-62).
+
+**Qué tiene que mandar Frontend:** el campo `invitationToken` en el body, además de los de siempre.
+```json
+POST /api/auth/sign-up/email
+{ "name": "Ana", "email": "ana@example.com", "password": "…", "callbackURL": "/invitacion/<token>", "invitationToken": "<token>" }
+```
+- El token es el segmento de la URL del enlace. A `/registro` llega dentro de `siguiente=/invitacion/<token>`: sacarlo de ahí.
+- Sin un `siguiente` de ese tipo, el registro no puede funcionar: conviene mostrar que hace falta una invitación.
+- No guardarlo ni registrarlo en otro lado. Better Auth no lo guarda en el usuario ni lo devuelve.
+- Crear la cuenta no acepta la invitación: después de verificar el email sigue `POST /api/v1/invitations/{token}/accept`.
+
+Si falta el token, es de otra invitación, está vencido o usado, o el email no coincide:
 ```
 403 {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."}
 ```
-Idéntico con un email nuevo o ya registrado; no manda email. Es el formato de Better Auth (sin `error`). Un email mal formado sigue dando 400. El email de la activación de dueño no pasa por acá.
+Idéntico en todos los casos (email nuevo, registrado, invitado o no); no manda email. Es el formato de Better Auth (sin `error`). Un email mal formado sigue dando 400. El email de la activación de dueño no pasa por acá.
 
 ## 2. Solicitar acceso
 `POST /api/v1/access-requests` (sin sesión)
@@ -18,7 +30,7 @@ Idéntico con un email nuevo o ya registrado; no manda email. Es el formato de B
 ```
 `website` es la trampa: campo invisible, sin foco ni lectura de pantalla; se manda vacío.
 `202 {}` siempre que se acepta (nuevo, repetido, de un dueño, trampa). Tarda al menos 400 ms.
-Errores: `400 VALIDATION_ERROR` (`fields`); `429 TOO_MANY_REQUESTS` "Estamos recibiendo muchos pedidos. Probá de nuevo en un rato." (5 por IP y 30 guardados en total por hora; `Retry-After`).
+Errores: `400 VALIDATION_ERROR` (`fields`); `429 TOO_MANY_REQUESTS` "Estamos recibiendo muchos pedidos. Probá de nuevo en un rato." (5 por IP y 30 en total por hora; `Retry-After`). El tope total cuenta todo pedido válido, se guarde o no (repetido, de dueño y trampa incluidos), en una ventana fija de una hora.
 Categorías: `barberia | unas | pestanas_cejas | estetica | peluqueria | otro`.
 
 ## 3. Invitación de dueño
@@ -100,7 +112,8 @@ import { allowSignUp, createSuperAdmin, registerOwner, totpFromUri } from "./sup
 // En lugar de registerVerified: dueño habilitado, verificado y con sesión.
 await registerOwner(sql, actor, tracker, "Dueña de Prueba");
 // Para probar el registro (sign-up): invitación de profesional mínima.
-const { businessId, creatorId } = await allowSignUp(sql, actor.email);
+// `token` va en el body del sign-up como `invitationToken`.
+const { token, businessId, creatorId } = await allowSignUp(sql, actor.email);
 tracker.businessIds.push(businessId); tracker.userIds.push(creatorId);
 // Super-admin con 2FA ya configurado y sesión iniciada.
 const admin = await createSuperAdmin(sql, actor, tracker);

@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { and, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import { invitation } from "./db/schema";
+import { hashToken } from "./repos/invitations";
 
 // D-61: quién puede crear una cuenta. La marca de activación vive solo en el servidor: ningún dato
 // de un pedido HTTP puede encenderla. En globalThis para que todos los paquetes de Next vean la misma.
@@ -14,15 +15,24 @@ export const runAsOwnerActivation = <T>(email: string, work: () => Promise<T>): 
 
 export const isOwnerActivation = (email: string) => activation.getStore()?.email === email.toLowerCase();
 
-/** (a) activación de dueño de ese email, o (b) invitación de profesional vigente para ese email. */
-export async function canCreateAccount(email: string): Promise<boolean> {
+/**
+ * (a) activación de dueño de ese email, o (b) el token de una invitación de profesional vigente
+ * para ese mismo email (D-62). El email solo no alcanza: quien lo conoce no recibió el enlace.
+ */
+export async function canCreateAccount(email: string, invitationToken: unknown): Promise<boolean> {
   const normalized = email.toLowerCase();
   if (isOwnerActivation(normalized)) return true;
+  if (typeof invitationToken !== "string" || !invitationToken) return false;
   const [pending] = await db
     .select({ id: invitation.id })
     .from(invitation)
     .where(
-      and(sql`lower(${invitation.email}) = ${normalized}`, isNull(invitation.acceptedAt), gt(invitation.expiresAt, new Date())),
+      and(
+        eq(invitation.tokenHash, hashToken(invitationToken)),
+        sql`lower(${invitation.email}) = ${normalized}`,
+        isNull(invitation.acceptedAt),
+        gt(invitation.expiresAt, new Date()),
+      ),
     )
     .limit(1);
   return Boolean(pending);
