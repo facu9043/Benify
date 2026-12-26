@@ -60,7 +60,7 @@ describe("alta del negocio", () => {
     const mine = (await call(me.GET, { cookie: owner.cookie })).json;
     expect(mine.activeBusinessId).toBe(owner.businessId);
     expect(mine.memberships).toHaveLength(1);
-    expect(mine.user).toEqual({ id: owner.id, name: "Dueña Principal", email: owner.email, emailVerified: true });
+    expect(mine.user).toEqual({ isSuperAdmin: false, twoFactorEnabled: false, id: owner.id, name: "Dueña Principal", email: owner.email, emailVerified: true });
   });
 
   it("slug tomado o reservado da 409; con formato inválido 400", async () => {

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as maintenance } from "@/app/api/cron/maintenance/route";
 import { openSql, type Sql } from "../db/helpers";
-import { authCall, call, newEmail, ORIGIN, outbox, PASSWORD, resetLimits, sessionCookie, signIn, signUp } from "./helpers";
+import { authCall, call, invited, newEmail, ORIGIN, outbox, PASSWORD, resetLimits, sessionCookie, signIn, signUp } from "./helpers";
 import type { PwnedMode } from "./setup";
 
 const pwned = globalThis as unknown as { pwnedMode: PwnedMode; pwnedRequests: string[]; pwnedPassword?: string };
@@ -70,6 +70,7 @@ describe("registro y verificación de email", () => {
   it("exige 10 caracteres y no permite fijar isSuperAdmin", async () => {
     expect((await signUp(newEmail(), "Corta", "123456789")).status).toBe(400);
     const email = newEmail();
+    await invited(email);
     await authCall("/sign-up/email", { name: "X", email, password: PASSWORD, isSuperAdmin: true });
     const rows = await sql<{ is_super_admin: boolean }[]>`select is_super_admin from "user" where email = ${email}`;
     expect(rows.every((r) => r.is_super_admin === false)).toBe(true);

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import { authHandler } from "@/server/auth-handler";
 import { emailSender, MemoryEmailSender } from "@/server/email";
-import type { Sql } from "../db/helpers";
+import { openSql, type Sql } from "../db/helpers";
+import { allowSignUp, createAccount } from "../e2e/support/owners";
 
 export const ORIGIN = "http://localhost:3100";
 export const PASSWORD = "una-clave-larga-de-prueba-91";
@@ -65,7 +66,19 @@ export function sessionCookie(response: Response): string {
   return cookie!.split(";")[0]!;
 }
 
+let inviter: { sql: Sql; id: string } | undefined;
+
+/** El registro solo acepta invitados: deja vigente una invitación de profesional para ese email. */
+export async function invited(email: string): Promise<void> {
+  inviter ??= await (async () => {
+    const sql = openSql(1);
+    return { sql, id: await createAccount(sql, { email: newEmail(), password: PASSWORD }) };
+  })();
+  await allowSignUp(inviter.sql, email, inviter.id);
+}
+
 export async function signUp(email: string, name = "Persona de Prueba", password = PASSWORD) {
+  await invited(email);
   return authCall("/sign-up/email", { name, email, password });
 }
 
@@ -73,15 +86,14 @@ export async function signIn(email: string, password = PASSWORD) {
   return authCall("/sign-in/email", { email, password });
 }
 
-/** Usuario con email verificado y sesión iniciada. */
-export async function createSessionUser(sql: Sql, name = "Persona de Prueba") {
+/** Usuario con email verificado y sesión iniciada, creado por el servidor y habilitado como dueño. */
+export async function createSessionUser(sql: Sql, name = "Persona de Prueba", canOwnBusiness = true) {
   await resetLimits(sql);
   const email = newEmail();
-  expect((await signUp(email, name)).status).toBe(200);
-  const [row] = await sql<{ id: string }[]>`update "user" set email_verified = true where email = ${email} returning id`;
+  const id = await createAccount(sql, { email, name, password: PASSWORD, canOwnBusiness });
   const login = await signIn(email);
   expect(login.status).toBe(200);
-  return { id: row!.id, email, cookie: sessionCookie(login.response) };
+  return { id, email, cookie: sessionCookie(login.response) };
 }
 
 export async function ensurePlan(sql: Sql) {
