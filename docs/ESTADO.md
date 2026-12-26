@@ -3,7 +3,7 @@
 Actualizado: 2026-12-26 por el Líder Técnico.
 
 ## Paso actual
-RETOMADO tras corte por límite de uso (2026-12-26). `integracion/v1` (`24732e2`) = backend 4–5 + diseño + backend etapa 6 + pantallas 4–5 + backend-extras (DB_PORT, vista previa de invitación, GET por id). Ronda 2 en curso: Frontend termina la página pública y la reserva en `etapa-6/frontend` (checkout principal; WIP `aed5836` guardado tras el corte, luego merge de integración `3a28b28`). Siguen: línea base de rendimiento, Seguridad, QA, pasos para el Director.
+TRAMO CERRADO (2026-12-26). `integracion/v1` (checkout principal, último `c522fc4` + este commit) = backend 4–5 + dirección de arte + pantallas 4–5 + etapa 6 completa (motor, API pública, página `/[slug]`, reserva, 404 real con proxy) + correcciones de Seguridad y QA. Seguridad etapa 6: "Apto con reservas" (re-auditoría `b358d7b`). QA etapa 6: "Aprobado" (re-test `c522fc4`: 241 unit, 394 db, 195 e2e de QA, 28 e2e de Frontend). Guía del Director validada por QA: `docs/PROBAR-EN-TU-PC.md`. Línea base de rendimiento: `docs/evidencia/etapa-6-rendimiento.txt`. Esperando al Director (merge a main, preguntas abiertas). El worktree `BENi-wt-backend` quedó en HEAD separado (sin trabajo pendiente).
 Historial de rondas:
 - Backend: etapa 6 (motor de disponibilidad y API pública), worktree `C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend`, rama `etapa-6/backend`, temporales `be-`.
 - Frontend: pantallas de las etapas 4–5, checkout principal `C:\Users\facundo\Desktop\tiendas web\BENi`, rama `etapa-4-6/frontend`, temporales `fe-`.
@@ -56,3 +56,10 @@ Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110
 - Pendiente de despliegue: encabezado de IP del proveedor, cookie Secure en preview, `btree_gist` en Neon, dominio.
 
 - QA, re-test de la etapa 6 (2026-12-26, `integracion/v1`): etapa 6 **Aprobada**, regresión 4–5 **Aprobada**, guía **Aprobada**. Informe: `docs/qa/etapa-6.md` §Re-test. Procesos, todos parados: E2E en 3130 (lo cierra Playwright), `next start` en 127.0.0.1:3131 (PID 21128), `npm run dev` en 127.0.0.1:3100 solo para la guía (PID 4060>…>4464), `beni-fe-db-1` (5435) y `beni-fe-db-test-1` (5436) detenidos y borrados, volúmenes conservados. Datos de prueba borrados por id.
+
+## Abierto para el Director (actualizado 2026-12-26, cierre del tramo)
+- SEG-E45-12, comportamiento actual: un dueño suspendido SÍ puede crear otro negocio con prueba nueva (`src/app/api/v1/panel/business/route.ts:9-10` usa `requireSession`, no la regla de solo lectura; solo lo frena D-35, 3 altas/24 h).
+- Bloqueos del profesional, comportamiento actual: el profesional SÍ puede borrar cualquier bloqueo de su propia agenda aunque lo haya creado el dueño (`src/server/repos/time-off.ts:74` solo compara `professionalId`; no existe columna de autor). No puede borrar los del negocio entero (feriados). La pantalla hace lo mismo (`src/app/panel/(app)/bloqueos/bloqueos.tsx:140`).
+- SEG-E6-05 / SEG-E6-13 (reservas falsas y bloqueo de un cliente con su teléfono) y SEG-E6-04 (emails a terceros): decidir antes de la etapa 7.
+- Teléfonos extranjeros de clientes (hoy no se aceptan).
+- Antes de desplegar: D-49 (CSP completa), D-50 (proxy y CGNAT), encabezado de IP del proveedor, cookie Secure, `btree_gist` en Neon, invalidación de caché con varias instancias.

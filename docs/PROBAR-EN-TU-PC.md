@@ -25,6 +25,8 @@ npm run db:seed
 npm run dev
 ```
 
+`npm run db:migrate` puede mostrar mensajes `NOTICE`: son avisos normales, no errores.
+
 Cuando aparezca `Ready`, abrí en el navegador: **http://127.0.0.1:3100**
 
 > La configuración local (`.env` y `.env.local`) ya está preparada en esta PC. Si la app no arranca o dice que falta algo, avisale al Líder: no hace falta que la toques vos.
