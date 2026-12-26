@@ -10,7 +10,7 @@ let sql: Sql;
 let owner: Actor;
 let businessId = "";
 
-test.describe("defectos encontrados en la etapa 4-5 (estas pruebas fallan hasta que se corrijan)", () => {
+test.describe("defectos encontrados en la etapa 4-5 (corregidos; quedan como regresion)", () => {
   test.skip(({ isMobile }) => isMobile, "flujo de API: una sola vez, en escritorio");
 
   test.beforeAll(async ({ browser, baseURL }) => {

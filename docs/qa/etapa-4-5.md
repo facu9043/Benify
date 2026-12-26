@@ -98,3 +98,52 @@ npm run lint && npm run typecheck && npm test && npm run test:db
 npm run test:e2e        # compila y sirve en 127.0.0.1:3130; 2 pruebas de defectos.spec.ts fallan hasta corregir QA-E45-01/02
 ```
 (`COMPOSE_PROJECT_NAME=beni-wt` en `.env` del worktree.)
+
+## Re-test 2026-12-26
+
+Código probado: `0c36f06` (correcciones de Backend `158fd41..47af789`). Evidencia: `docs/evidencia/etapa-4-5-qa-retest.txt`.
+
+### Veredicto final por alcance: APROBADO
+QA-E45-01 y QA-E45-02 quedan cerrados; OBS-1, OBS-3, OBS-4 y D-42 verificados. Sin defectos nuevos y con la regresión en verde. Este veredicto reemplaza al "Aprobado con reservas" de arriba. No evalúa las reservas de Seguridad ni las preguntas abiertas del Director.
+
+### Ejecución
+| Suite | Resultado |
+|---|---|
+| `npm ci`, `lint`, `typecheck` | OK |
+| `npm test` | 130/130 |
+| `npm run test:db` | 332/332 |
+| `npm run test:e2e` (puerto 3130) | 96 OK, 0 fallas, 108 omitidas a propósito (escritorio 68 OK; Pixel 7 14 OK y 54 omitidas; iPhone 13 emulado 14 OK y 54 omitidas). Sin "error no previsto" en el log. El build lo hace la propia corrida |
+| Migraciones 0000-0006 sobre base vacía (`beni_qa`), más seed x2 | OK, 7 aplicadas; seed idempotente |
+| `db:migrate` sobre la base de desarrollo (`beni`), con datos | OK, sin cambios: ya tenía la 0006; 5 negocios, 2 clientes y 5 usuarios antes y después |
+| 0006 sobre una base en 0005 con copia de los datos de dev y 2 clientes ficticios | OK: 4 clientes conservados, `phone_key` correcto en fijo y celular |
+| 0006 con la misma ficha con y sin 9 | Corta con el mensaje en español; quedan las 2 fichas, 6 migraciones y sin columna `phone_key` |
+
+### Casos re-testeados (Chromium, `tests/e2e/retest-etapa-4-5.spec.ts`)
+La contraprueba corre el mismo archivo, sin modo serial, contra el código anterior a las correcciones (`6f1a150`).
+
+| Caso | Resultado ahora | Contra el código anterior |
+|---|---|---|
+| NUL, SOH, DEL, NEL y ESC en los textos de negocio, servicio, profesional, bloqueo, invitación, consultas y auth; salto de línea en campos de una línea: 400 y nada guardado | OK | Falla |
+| `%00` en ids y rutas, sustituto suelto: nunca 500 | OK | Pasa (resguardo) |
+| Saltos de línea, tabulación y CRLF en las descripciones | OK | Pasa (resguardo) |
+| Reseteo sin `redirectTo` y con `""`: enlace a `/ingresar/restablecer`, token utilizable y login con la clave nueva | OK | Falla |
+| 7 `redirectTo` ajenos: 403 y sin email | OK | Pasa (ya lo rechazaba Better Auth) |
+| Profesional: su horario GET/PUT 200 (inválido 400); el de otro 403; otro negocio e id inexistente 404; sin cambios en los ajenos | OK | Falla |
+| CA-TEL-01..06 en `phone` y `whatsapp` (CA-TEL-02 fijo solo en `phone`; CA-TEL-05 400 sin guardar) | OK | Falla |
+| CA-TEL-09/11: `whatsapp` rechaza fijo con el mensaje exacto (alta y PATCH); `phone` lo acepta | OK | Falla |
+| `text/plain`, urlencoded, multipart y sin tipo en 14 mutaciones JSON: 415 y nada cambia; subidas sin multipart 415; multipart 200; `charset` y mayúsculas aceptados | OK | Falla |
+| `suspended` en `me` (dueño, profesional, ajeno) y `BusinessDto`: true solo en `suspendida`; profesional suspendido PUT 403 `READ_ONLY` y GET 200 | OK | Falla |
+| Regresión: flujo completo del dueño (16 pruebas), auth, multi-negocio, solo lectura, retención, cabeceras | OK | - |
+
+CA-TEL-07/08 (unificación de clientes) no tienen ruta todavía: se cubren con `tests/integration/clientes.test.ts` dentro de `test:db`.
+
+### Cambios en las pruebas de QA
+- `flujo-dueno.spec.ts`: `memberships` incluye `suspended: false` (D-42). La comprobación "el profesional no edita horarios" quedó obsoleta por D-41: ahora edita el suyo (y se restaura) y el ajeno da 403 sin cambiar.
+- `defectos.spec.ts` y `auth.spec.ts`: solo se actualizaron títulos que describían el comportamiento viejo.
+- Nuevo: `retest-etapa-4-5.spec.ts`.
+
+### Observaciones nuevas (no son defectos)
+- OBS-9 (Líder/PO): el texto de los criterios CA-TEL-01..11 no está en el repo; D-38 los resume y CA-TEL-10 no aparece en ninguna prueba ni documento, así que no se pudo verificar como tal.
+
+### Qué no se probó
+Lo mismo que en la pasada anterior (haveIBeenPwned real, Firefox y WebKit, rendimiento, pantallas, reservas, 2FA, HTTPS real). La regresión en los perfiles móviles cubre solo `base`, `marca` y `cabeceras`.

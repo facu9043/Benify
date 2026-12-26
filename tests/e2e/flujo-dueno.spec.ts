@@ -143,7 +143,7 @@ test.describe("flujo completo del duenio por HTTP en el navegador (etapas 4 y 5)
 
     const me = (await owner.get("/api/v1/panel/me")).json;
     expect(me.activeBusinessId).toBe(dto.id);
-    expect(me.memberships).toEqual([{ businessId: dto.id, businessName: "Barbería QA", slug: SLUG, role: "dueno" }]);
+    expect(me.memberships).toEqual([{ businessId: dto.id, businessName: "Barbería QA", slug: SLUG, role: "dueno", suspended: false }]);
     expect(JSON.stringify(me)).not.toMatch(/subscription|plan|trial|price/i);
 
     const pros = (await owner.get("/api/v1/panel/professionals")).json;
@@ -533,7 +533,7 @@ test.describe("flujo completo del duenio por HTTP en el navegador (etapas 4 y 5)
     expect(ok.json).toEqual({ businessId: state.businessId, role: "profesional", professionalId: state.professionalId });
     expect((await invitee.post(accept)).status, "un solo uso").toBeGreaterThanOrEqual(400);
     const me = (await invitee.get("/api/v1/panel/me")).json;
-    expect(me.memberships).toEqual([{ businessId: state.businessId, businessName: "Barbería Pulgar QA", slug: SLUG, role: "profesional" }]);
+    expect(me.memberships).toEqual([{ businessId: state.businessId, businessName: "Barbería Pulgar QA", slug: SLUG, role: "profesional", suspended: false }]);
     test.info().annotations.push({ type: "observacion", description: `activeBusinessId del invitado tras aceptar: ${me.activeBusinessId}` });
     expect((await invitee.put("/api/v1/panel/active-business", { businessId: state.businessId })).status).toBe(200);
     expect((await owner.get("/api/v1/panel/professionals")).json.find((p: { id: string }) => p.id === state.professionalId).hasLogin).toBe(true);
@@ -576,7 +576,18 @@ test.describe("flujo completo del duenio por HTTP en el navegador (etapas 4 y 5)
     expect((await invitee.post("/api/v1/panel/professionals", { displayName: "Colado" })).status).toBe(403);
     expect((await invitee.patch(`/api/v1/panel/professionals/${state.professionalId}`, { displayName: "Otro" })).status).toBe(403);
     expect((await invitee.put(`/api/v1/panel/professionals/${state.professionalId}/services`, { serviceIds: [] })).status).toBe(403);
-    expect((await invitee.put(`/api/v1/panel/professionals/${state.professionalId}/schedule`, { weekly: [] })).status).toBe(403);
+    // D-41: edita SU horario (y se restaura); el de otro profesional sigue dando 403 y no cambia.
+    const mio = `/api/v1/panel/professionals/${state.professionalId}/schedule`;
+    const ajeno = `/api/v1/panel/professionals/${state.ownerProfessionalId}/schedule`;
+    const original = (await owner.get(mio)).json.weekly;
+    const nuevo = [{ weekday: 6, start: "10:00", end: "12:00" }];
+    const editado = await invitee.put(mio, { weekly: nuevo });
+    expect(editado.status, JSON.stringify(editado.json)).toBe(200);
+    expect((await owner.get(mio)).json.weekly).toEqual(nuevo);
+    expect((await invitee.put(mio, { weekly: original })).status).toBe(200);
+    const antes = (await owner.get(ajeno)).json.weekly;
+    expect((await invitee.put(ajeno, { weekly: nuevo })).status).toBe(403);
+    expect((await owner.get(ajeno)).json.weekly).toEqual(antes);
     expect((await invitee.post(`/api/v1/panel/professionals/${state.professionalId}/invite`, { email: "x@example.com" })).status).toBe(403);
     expect((await owner.get("/api/v1/panel/business")).json.name).toBe("Barbería Pulgar QA");
 

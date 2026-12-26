@@ -169,7 +169,7 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
     expect(log).not.toContain("clave-filtrada");
   });
 
-  test("recuperacion de contrasena: enlace de un solo uso, cierra las sesiones y exige redirectTo", async ({ browser, baseURL }) => {
+  test("recuperacion de contrasena: enlace de un solo uso, cierra las sesiones (con redirectTo)", async ({ browser, baseURL }) => {
     const a = await make(browser, baseURL, "rst");
     await registerVerified(a, tracker);
     expect((await a.get("/api/auth/get-session")).json.user.id).toBe(a.userId);
