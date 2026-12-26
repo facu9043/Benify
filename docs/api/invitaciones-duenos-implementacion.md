@@ -30,7 +30,7 @@ Idéntico en todos los casos (email nuevo, registrado, invitado o no); no manda 
 ```
 `website` es la trampa: campo invisible, sin foco ni lectura de pantalla; se manda vacío.
 `202 {}` siempre que se acepta (nuevo, repetido, de un dueño, trampa). Tarda al menos 400 ms.
-Errores: `400 VALIDATION_ERROR` (`fields`); `429 TOO_MANY_REQUESTS` "Estamos recibiendo muchos pedidos. Probá de nuevo en un rato." (5 por IP y 30 en total por hora; `Retry-After`). El tope total cuenta todo pedido válido, se guarde o no (repetido, de dueño y trampa incluidos), en una ventana fija de una hora.
+Errores: `400 VALIDATION_ERROR` (`fields`); `429 TOO_MANY_REQUESTS` "Estamos recibiendo muchos pedidos. Probá de nuevo en un rato." (5 por hora por red de origen: /24 en IPv4, /64 en IPv6; y 30 en total por hora; `Retry-After`). El tope total cuenta todo pedido válido, se guarde o no (repetido y de dueño), en una ventana fija de una hora. El pedido con trampa cuenta para la red pero no para el total (D-64): responde 202 aunque el total esté lleno.
 Categorías: `barberia | unas | pestanas_cejas | estetica | peluqueria | otro`.
 
 ## 3. Invitación de dueño
@@ -79,7 +79,11 @@ Errores: `401 INVALID_CODE`; `429 ACCOUNT_TEMPORARILY_LOCKED` (5 errados seguido
 El enrolamiento pide la contraseña otra vez: conservarla en memoria desde el ingreso o pedirla en la pantalla.
 
 ### Respuestas del guard
-`404 NOT_FOUND` (no es super-admin) · `403 TWO_FACTOR_REQUIRED` (configurar) · `401 UNAUTHENTICATED` (la sesión no pasó el segundo factor: cerrar sesión y volver a ingresar).
+`404 NOT_FOUND` (no es super-admin) · `403 TWO_FACTOR_REQUIRED` (configurar) · `401 UNAUTHENTICATED` (la sesión no pasó el segundo factor, o tiene 12 h o más desde que se ingresó: cerrar sesión y volver a ingresar). Las 12 h no se renuevan con el uso y pueden vencer con `/admin` abierto, así que el 401 puede llegar en cualquier `GET` o `POST`.
+
+Los 404 quedan en la auditoría con tope de 20 por hora por IP y 200 por hora en total; pasado el tope se rechaza igual, sin registrar.
+
+El super-admin nunca es dueño: `canCreateBusiness: false`, `createBlockedReason: "invitation_required"` y `403 OWNER_INVITATION_REQUIRED` en el alta.
 
 ### Pedidos
 `GET /api/v1/admin/access-requests?status=nuevo|invitado|descartado` (por defecto `nuevo`, máximo 1000)
@@ -103,6 +107,13 @@ Ante `502 EMAIL_FAILED` recargar la lista: la invitación existe y se puede reen
 
 ## 6. Primer super-admin
 `npm run admin:crear` (terminal interactiva; usa `DATABASE_URL_OWNER`). Reemplaza a `SEED_ADMIN_*`, que ya no existen: el seed no crea cuentas.
+
+Una base local que aplicó la 0010 antes de la corrección de D-64 no la vuelve a ejecutar: un super-admin previo queda con `can_own_business=true`. No tiene efecto (el alta lo rechaza igual). Para verlo y, si hace falta, recrearla (borra todos los datos de esa base local):
+```bash
+docker compose exec db psql -U beni -d beni -c 'select count(*) from "user" where is_super_admin and can_own_business'
+docker compose exec db psql -U beni -d postgres -c 'drop database beni with (force)' -c 'create database beni owner beni_owner'
+npm run db:migrate && npm run db:seed && npm run admin:crear
+```
 
 ## 7. Pruebas (E2E)
 Nadie crea cuentas por HTTP sin invitación. `tests/e2e/support/owners.ts` las crea directo en la base:

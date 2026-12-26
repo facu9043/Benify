@@ -57,6 +57,8 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 
 - Seguridad (2026-12-26): auditoría hecha, `docs/security/invitaciones-duenos.md`: **Apto con reservas**. Sin críticos ni altos. SEG-INV-01 (Media, decide Líder/Director: el tope global de pedidos se puede agotar a propósito), SEG-INV-02 (Baja, Backend: sesión de admin de 7 días) y 5 informativas (03 a 07). Evidencia: `docs/evidencia/invitaciones-seg-*.txt`. Falta QA.
 - Procesos de Seguridad (2026-12-26): `next start` en 127.0.0.1:3120 (PID 10312, padre cmd 8476), parado. `beni-wt-db-1` (5433, base propia `beni_seg_inv`, borrada) y `beni-wt-db-test-1` (5434, `npm run test:db`) parados y eliminados, volúmenes conservados. Se borraron los 45 emails del outbox de la sesión. No quedó nada levantado. No se tocó el 3100 ni el 5435.
+- Backend, D-64 (2026-12-26): SEG-INV-01, 02, 04, 05 y 07 corregidos y probados (`docs/evidencia/invitaciones-backend.txt`, último bloque). Falta: SEG-INV-06 y el 401 en los `POST` de `/admin` (Frontend), SEG-INV-03 (guía del primer ingreso), re-auditoría de Seguridad y QA.
+- Procesos de D-64 (2026-12-26): `next start` en 127.0.0.1:3101 (PID 2436), parado. `beni-wt-db-1` (5433, base propia `beni_be_seg64`, borrada) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.

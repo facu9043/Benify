@@ -391,3 +391,51 @@ Better Auth 1.7.31: el paquete no trae carpeta de docs; verificado en el codigo 
 dist/api/routes/sign-up.mjs acepta campos extra en el body y solo guarda los declarados (parseUserInput);
 dist/api/dispatch.mjs corre hooks.before con el body recibido.
 No cubre: el recorrido en navegador. /registro todavia no manda invitationToken (Frontend).
+
+===== D-64: SEG-INV-01, 02, 04, 05 y 07 (2026-12-26) =====
+
+--- lint, typecheck, npm test ---
+lint exit 0
+✓ Types generated successfully
+typecheck exit 0
+ Test Files  19 passed (19)
+      Tests  278 passed (278)
+test exit 0
+
+--- npm run test:db (exit 0) ---
+[medicion] POST access-requests, mediana ms (n=8): {"nuevo":405,"repetido":407,"duenio":405,"trampa":406}
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":335,"reprogramar":421,"cancelar":290}
+ Test Files  20 passed (20)
+      Tests  498 passed (498)
+
+--- npm run build: exit 0 ---
+
+Prueba inestable corregida: "varias activaciones a la vez no traban el pool" mandaba 12 pedidos (el
+slice solo recortaba las promesas ya lanzadas) contra un limite de 10; falló 1 de las corridas
+(esperaba 5 activaciones y hubo 4). Con 5 invitaciones son 10 pedidos.
+
+--- next start 127.0.0.1:3101 (HTTP real, sin navegador), base propia beni_be_seg64 ---
+Cabeceras (curl -D -):
+  /ingresar                          200  Referrer-Policy: no-referrer  Cache-Control: no-store
+  /ingresar?siguiente=<invitacion>   200  Referrer-Policy: no-referrer  Cache-Control: no-store
+  /ingresar (RSC: 1)                 307  Referrer-Policy: no-referrer  Cache-Control: no-store
+  /registro (sin cambios)            200  Referrer-Policy: strict-origin-when-cross-origin  Cache-Control: s-maxage=31536000
+
+Solicitar acceso (ACCESS_REQUEST_HOURLY_CAP=1000 para medir; una red distinta por envio):
+tiempos ms, 20 por caso, intercalados:
+  nuevo: p50=416 p95=419 min=404 max=419
+  repetido: p50=416 p95=418 min=404 max=418
+  duenio: p50=416 p95=419 min=403 max=419
+  trampa: p50=415 p95=418 min=406 max=419
+formas de respuesta distintas: 1 202 {} [cache-control: no-store|connection: keep-alive|content-encoding: gzip|content-security-policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'|content-type: application/json|keep-alive: timeout=5|permissions-policy: camera=(), microphone=(), geolocation=()|referrer-policy: strict-origin-when-cross-origin|strict-transport-security: max-age=63072000; includeSubDomains|transfer-encoding: chunked|vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding|x-content-type-options: nosniff|x-frame-options: DENY]
+IPv4 /24: 202,202,202,202,202,429
+IPv6 /64: 202,202,202,202,202,429
+otra /64: 202
+access-request-global|72
+32
+(ultimas dos lineas: contador global y pedidos guardados. 72 = 1 previo + 60 sin trampa + 11 de la
+prueba de redes; los 20 con trampa no cuentan.)
+No cubre: el recorrido en navegador ni los tiempos con la red o la base remotas.
+
+Bases del volumen de 5433: solo "beni" habia aplicado la 0010, con 0 super-admin; beni_qa y
+beni_be_e2e no la aplicaron. No hizo falta recrear ninguna.
