@@ -6,6 +6,23 @@ export const PHONE_MESSAGE =
 export const WHATSAPP_MESSAGE =
   "WhatsApp necesita un número de celular. Escribilo así: 11 5555-0000 o +54 9 11 5555 0000";
 
+export const FOREIGN_PHONE_MESSAGE = "Por ahora solo aceptamos teléfonos de Argentina.";
+
+/** DIR-03: escrito con prefijo internacional (+ o 00) de otro país. */
+export function isForeignPhone(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!ALLOWED.test(trimmed)) return false;
+  const digits = trimmed.replace(/\D/g, "");
+  if (trimmed.startsWith("+")) return !digits.startsWith("54");
+  return digits.startsWith("00") && !digits.startsWith("0054");
+}
+
+/** Mensaje para la persona, o null si el número sirve. */
+export function phoneErrorMessage(raw: string): string | null {
+  if (isForeignPhone(raw)) return FOREIGN_PHONE_MESSAGE;
+  return normalizeArPhone(raw) === null ? PHONE_MESSAGE : null;
+}
+
 /** Quita el 15 que va entre el código de área y el número. null si no está. */
 function dropMobilePrefix(digits: string): string | null {
   const areaLengths = digits.startsWith("11") ? [2] : [3, 4];
@@ -22,12 +39,11 @@ function dropMobilePrefix(digits: string): string | null {
  */
 export function normalizeArPhone(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!ALLOWED.test(trimmed)) return null;
+  if (!ALLOWED.test(trimmed) || isForeignPhone(trimmed)) return null;
   let digits = trimmed.replace(/\D/g, "");
 
   let international = false;
   if (trimmed.startsWith("+")) {
-    if (!digits.startsWith("54")) return null;
     digits = digits.slice(2);
     international = true;
   } else if (digits.startsWith("0054")) {
