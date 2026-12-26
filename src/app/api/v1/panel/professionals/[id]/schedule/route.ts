@@ -2,6 +2,7 @@ import { weeklyScheduleSchema } from "@/contracts/professionals";
 import { forbidden, parseInput } from "@/server/http/errors";
 import { idParam, requireMembership, type MembershipContext } from "@/server/http/guards";
 import { readJson, route, type IdContext } from "@/server/http/route";
+import { invalidatePublicPage } from "@/server/public-cache";
 import { getProfessional } from "@/server/repos/professionals";
 import { getWeeklySchedule, replaceWeeklySchedule } from "@/server/repos/schedule";
 
@@ -26,5 +27,6 @@ export const PUT = route<IdContext>(async (request, context) => {
   await assertCanUse(membership, id);
   const { weekly } = parseInput(weeklyScheduleSchema, await readJson(request));
   await replaceWeeklySchedule(businessId, id, weekly);
+  invalidatePublicPage(businessId);
   return Response.json({ weekly: await getWeeklySchedule(businessId, id) });
 });
