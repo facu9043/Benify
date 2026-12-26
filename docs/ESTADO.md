@@ -27,7 +27,7 @@ Ronda 2: Frontend página pública y reserva. Ronda 3: Seguridad, QA, línea bas
 | QA | 3130–3139 | la del frente que pruebe |
 
 ## Procesos levantados
-Ninguno.
+Ninguno corriendo. Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110, los builds de E2E en 3111 y 3130 (Playwright los cierra) y el contenedor `beni-fe-db-1` (127.0.0.1:5435, proyecto compose `beni-fe`, override fuera del repo). Quedó detenido con su volumen `beni-fe_beni_pgdata`; se borra con `docker compose -p beni-fe down -v` cuando el Líder lo decida.
 
 ## Abierto para el Director
 - SEG-E45-12: ¿un dueño suspendido puede crear otro negocio?
