@@ -40,6 +40,8 @@ export const RESERVED_SLUGS: readonly string[] = [
   "config",
   "auth",
   "super-admin",
+  "media",
+  "invitacion",
 ];
 
 const RESERVED_SET: ReadonlySet<string> = new Set(RESERVED_SLUGS);
