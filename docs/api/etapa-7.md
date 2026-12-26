@@ -1,6 +1,6 @@
 # BENi — Contrato de la etapa 7: emails del turno y gestión por link
 
-Dueño: Líder Técnico (2026-12-26). Estado: BORRADOR para revisión de Backend y Frontend (sección 9).
+Dueño: Líder Técnico (2026-12-26). Estado: APROBADO por el Líder tras la revisión de Backend y Frontend (§9; lo de §9 prevalece sobre §1–§7).
 
 Este contrato complementa:
 - `docs/api/README.md`, `modelo-de-datos.md`, `etapa-4-5.md` y `etapa-6.md`.
