@@ -3,7 +3,8 @@
 Actualizado: 2026-12-26 por el Líder Técnico.
 
 ## Paso actual
-Rama de integración `integracion/v1` (= backend 4–5 aprobado + dirección de arte + contrato de la etapa 6). Ronda 1 en paralelo:
+RETOMADO tras corte por límite de uso (2026-12-26). `integracion/v1` (`24732e2`) = backend 4–5 + diseño + backend etapa 6 + pantallas 4–5 + backend-extras (DB_PORT, vista previa de invitación, GET por id). Ronda 2 en curso: Frontend termina la página pública y la reserva en `etapa-6/frontend` (checkout principal; WIP `aed5836` guardado tras el corte, luego merge de integración `3a28b28`). Siguen: línea base de rendimiento, Seguridad, QA, pasos para el Director.
+Historial de rondas:
 - Backend: etapa 6 (motor de disponibilidad y API pública), worktree `C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend`, rama `etapa-6/backend`, temporales `be-`.
 - Frontend: pantallas de las etapas 4–5, checkout principal `C:\Users\facundo\Desktop\tiendas web\BENi`, rama `etapa-4-6/frontend`, temporales `fe-`.
 Ronda 2: Frontend página pública y reserva. Ronda 3: Seguridad, QA, línea base de rendimiento.
