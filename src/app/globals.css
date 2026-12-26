@@ -522,6 +522,20 @@
   .hora input:checked + .hora__caja .icono { display: inline; }
   .hora input:focus-visible + .hora__caja { outline: 2px solid var(--color-brand-strong); outline-offset: 2px; }
   .horas--esqueleto .esqueleto { min-height: var(--touch); }
+  /* F11: el horario del turno que se está cambiando, a la vista pero sin poder elegirlo. */
+  .hora input:disabled { cursor: not-allowed; }
+  .hora--actual .hora__caja { flex-direction: column; gap: 0; line-height: 1.1; background: transparent; border-style: dashed; color: var(--color-mid-gray); }
+  .hora--actual:hover .hora__caja { background: transparent; }
+  .hora__nota { font-size: var(--text-caption); font-weight: 500; }
+
+  /* El botón secundario es canvas: fuera de una superficie paper toma el borde para no perderse en el fondo. */
+  .sobre-canvas .btn--sec { background: var(--color-paper); border-color: var(--color-control-border); }
+  .sobre-canvas .btn--sec:hover:not(:disabled) { background: var(--color-canvas); }
+
+  /* Link de gestión para guardar (confirmación sin email y turno reprogramado). */
+  .link-guardar { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.25rem; background: var(--color-paper); border: 2px solid var(--color-brand-strong); border-radius: var(--radius-cards); }
+  .link-guardar__campo { font-size: var(--text-body-lg); text-overflow: ellipsis; }
+
   .leyenda-hora { display: flex; align-items: center; gap: 6px; margin-top: 1rem; font-size: var(--text-small); color: var(--color-mid-gray); }
 
   .contador { font-size: var(--text-caption); color: var(--color-mid-gray); text-align: right; }
