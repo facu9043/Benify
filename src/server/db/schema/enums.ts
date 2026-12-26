@@ -40,6 +40,7 @@ export const notificationKind = pgEnum("notification_kind", [
   "aviso_negocio_cancelacion",
   "aviso_vencimiento_7d",
   "aviso_vencimiento_1d",
+  "aviso_negocio_reprogramacion",
 ]);
 
 export const notificationStatus = pgEnum("notification_status", [

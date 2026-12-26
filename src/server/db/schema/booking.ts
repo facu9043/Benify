@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   customType,
   foreignKey,
@@ -76,6 +77,8 @@ export const appointment = pgTable(
     paymentStatus: paymentStatus("payment_status").notNull().default("sin_pago"),
     source: appointmentSource("source").notNull(),
     clientComment: text("client_comment"),
+    // D-56: el profesional lo eligió el sistema ("cualquiera"); al reprogramar se vuelve a ofrecer.
+    professionalAuto: boolean("professional_auto").notNull().default(false),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelledBy: text("cancelled_by"),
     cancelReason: text("cancel_reason"),
@@ -184,6 +187,12 @@ export const notification = pgTable(
     lastError: text("last_error"),
     providerMessageId: text("provider_message_id"),
     dedupeKey: text("dedupe_key").notNull(),
+    /** Próximo intento (y vencimiento del arriendo de quien lo está enviando). */
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    appointmentChangeId: uuid("appointment_change_id"),
+    /** Inicio del turno para el que se encoló: si ya no es ese, el aviso quedó viejo. */
+    appointmentStartsAt: timestamp("appointment_starts_at", { withTimezone: true }),
   },
   (t) => [
     unique("notification_dedupe_key_uk").on(t.dedupeKey),
@@ -192,7 +201,13 @@ export const notification = pgTable(
       columns: [t.businessId, t.appointmentId],
       foreignColumns: [appointment.businessId, appointment.id],
     }),
+    foreignKey({
+      name: "notification_appointment_change_fk",
+      columns: [t.businessId, t.appointmentChangeId],
+      foreignColumns: [appointmentChange.businessId, appointmentChange.id],
+    }),
     index("notification_status_scheduled_idx").on(t.status, t.scheduledFor),
+    index("notification_pending_next_attempt_idx").on(t.nextAttemptAt).where(sql`${t.status} = 'pendiente'`),
   ],
 );
 

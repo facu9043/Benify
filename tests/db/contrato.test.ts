@@ -514,6 +514,7 @@ describe("enums del contrato", () => {
       "aviso_negocio_cancelacion",
       "aviso_vencimiento_7d",
       "aviso_vencimiento_1d",
+      "aviso_negocio_reprogramacion",
     ],
     notification_status: ["pendiente", "enviado", "fallido", "cancelado"],
     subscription_status: ["prueba", "activa", "vencida", "suspendida", "cancelada"],
