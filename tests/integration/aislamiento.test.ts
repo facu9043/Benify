@@ -58,7 +58,7 @@ interface Route {
   options: (target: Owner) => Omit<CallOptions, "cookie" | "method">;
   /** El recurso se identifica con un id del cliente: con ids de B tiene que dar 404. */
   byId?: boolean;
-  /** Reservada al dueño. */
+  /** Reservada al dueño (o, si se apunta a otro profesional del negocio, a él). */
   ownerOnly?: boolean;
 }
 
@@ -98,7 +98,7 @@ const ROUTES: Route[] = [
   }), ownerById),
   define("PUT professionals/[id]/photo", photo.PUT, (t) => ({ ...id(t.professionalId), form: png() }), ownerById),
   define("DELETE professionals/[id]/photo", photo.DELETE, (t) => id(t.professionalId), ownerById),
-  define("GET professionals/[id]/schedule", schedule.GET, (t) => id(t.professionalId), { byId: true }),
+  define("GET professionals/[id]/schedule", schedule.GET, (t) => id(t.professionalId), ownerById),
   define("PUT professionals/[id]/schedule", schedule.PUT, (t) => ({
     ...id(t.professionalId),
     body: { weekly: [{ weekday: 1, start: "09:00", end: "10:00" }] },
@@ -257,6 +257,34 @@ describe("roles, sesión y Origin", () => {
   });
 });
 
+describe("D-41: horario semanal del profesional", () => {
+  const weekly = [{ weekday: 2, start: "10:00", end: "14:00" }];
+  const read = (professionalId: string) => call(schedule.GET, { cookie: staff.cookie, params: { id: professionalId } });
+  const write = (professionalId: string) =>
+    call(schedule.PUT, { method: "PUT", cookie: staff.cookie, params: { id: professionalId }, body: { weekly } });
+  const staffProfessionalId = async () => {
+    const [row] = await sql<{ professional_id: string }[]>`
+      select professional_id from membership where business_id = ${a.businessId} and role = 'profesional'`;
+    return row!.professional_id;
+  };
+
+  it("lee y edita el suyo", async () => {
+    const own = await staffProfessionalId();
+    const saved = await write(own);
+    expect([saved.status, saved.json]).toEqual([200, { weekly }]);
+    expect((await read(own)).json).toEqual({ weekly });
+  });
+
+  it.each([
+    ["otro profesional del negocio", () => a.professionalId, 403],
+    ["un profesional de otro negocio", () => b.professionalId, 404],
+  ] as const)("sobre %s recibe %i y no cambia nada", async (_label, target, status) => {
+    const before = [await snapshot(sql, a.businessId), await snapshot(sql, b.businessId)];
+    expect([(await read(target())).status, (await write(target())).status]).toEqual([status, status]);
+    expect([await snapshot(sql, a.businessId), await snapshot(sql, b.businessId)]).toEqual(before);
+  });
+});
+
 describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
   let s: Owner;
   let sStaff: { cookie: string };
@@ -296,6 +324,13 @@ describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
       expect((await run(route, s.cookie, s)).status).toBe(200);
     },
   );
+
+  it("el profesional lee su horario pero no lo edita", async () => {
+    const options = { cookie: sStaff.cookie, params: { id: staffProfessionalId } };
+    expect((await call(schedule.GET, options)).status).toBe(200);
+    const saved = await call(schedule.PUT, { ...options, method: "PUT", body: { weekly: [] } });
+    expect([saved.status, saved.json.error.code]).toEqual([403, "READ_ONLY"]);
+  });
 
   it("el profesional tampoco puede crear ni borrar sus bloqueos", async () => {
     const created = await block(sStaff.cookie);
