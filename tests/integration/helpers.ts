@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { auth } from "@/server/auth";
+import { authHandler } from "@/server/auth-handler";
 import { emailSender, MemoryEmailSender } from "@/server/email";
 import type { Sql } from "../db/helpers";
 
@@ -43,7 +43,7 @@ export async function call(handler: Handler, options: CallOptions = {}) {
 }
 
 export async function authCall(path: string, body?: unknown, options: Omit<CallOptions, "body" | "path"> = {}) {
-  return call(auth.handler as unknown as Handler, {
+  return call(authHandler as unknown as Handler, {
     ...options,
     method: options.method ?? "POST",
     path: `/api/auth${path}`,

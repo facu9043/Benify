@@ -21,7 +21,7 @@ import * as timeOff from "@/app/api/v1/panel/time-off/route";
 import * as timeOffItem from "@/app/api/v1/panel/time-off/[id]/route";
 import * as accept from "@/app/api/v1/invitations/[token]/accept/route";
 import { openSql, type Sql } from "../db/helpers";
-import { createPopulated, createStaff, snapshot } from "./fixtures";
+import { createPopulated, createStaff, newSlug, snapshot } from "./fixtures";
 import { call, ensurePlan, resetLimits, type CallOptions } from "./helpers";
 
 type Owner = Awaited<ReturnType<typeof createPopulated>>;
@@ -254,5 +254,74 @@ describe("roles, sesión y Origin", () => {
       expect([response.status, response.json.error.code], String(origin)).toEqual([403, "FORBIDDEN"]);
     }
     expect(await snapshot(sql, a.businessId)).toEqual(before);
+  });
+});
+
+describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
+  let s: Owner;
+  let sStaff: { cookie: string };
+  let staffProfessionalId: string;
+  let ownBlockId: string;
+  const writes = ROUTES.filter((r) => r.method !== "GET" && r.id !== "POST business/brand/preview");
+  const block = (cookie: string) =>
+    call(timeOff.POST, {
+      method: "POST",
+      cookie,
+      body: { professionalId: staffProfessionalId, allDay: true, date: "2031-01-01", kind: "bloqueo" },
+    });
+  const setStatus = (status: string) =>
+    sql`update subscription set status = ${status}::subscription_status where business_id = ${s.businessId}`;
+
+  beforeAll(async () => {
+    await resetLimits(sql);
+    s = await createPopulated(sql);
+    const spare = await call(professionals.POST, { method: "POST", cookie: s.cookie, body: { displayName: "Staff" } });
+    staffProfessionalId = spare.json.id;
+    sStaff = await createStaff(sql, s, staffProfessionalId);
+    ownBlockId = (await block(sStaff.cookie)).json.id;
+    await setStatus("suspendida");
+    await resetLimits(sql);
+  });
+
+  it.each(writes)("$id: 403 READ_ONLY y no cambia nada", async (route) => {
+    const before = await snapshot(sql, s.businessId);
+    const response = await run(route, s.cookie, s);
+    expect([response.status, response.json.error.code]).toEqual([403, "READ_ONLY"]);
+    expect(await snapshot(sql, s.businessId)).toEqual(before);
+  });
+
+  it.each(ROUTES.filter((r) => r.method === "GET" || r.id === "POST business/brand/preview"))(
+    "$id: sigue respondiendo 200",
+    async (route) => {
+      expect((await run(route, s.cookie, s)).status).toBe(200);
+    },
+  );
+
+  it("el profesional tampoco puede crear ni borrar sus bloqueos", async () => {
+    const created = await block(sStaff.cookie);
+    const removed = await call(timeOffItem.DELETE, { method: "DELETE", cookie: sStaff.cookie, params: { id: ownBlockId } });
+    expect([created.json.error.code, removed.json.error.code]).toEqual(["READ_ONLY", "READ_ONLY"]);
+    expect((await call(services.GET, { cookie: sStaff.cookie })).status).toBe(200);
+  });
+
+  it("el usuario puede cambiar de negocio y dar de alta otro", async () => {
+    const chosen = await call(activeBusiness.PUT, { method: "PUT", cookie: s.cookie, body: { businessId: s.businessId } });
+    expect(chosen.status).toBe(200);
+    const created = await call(business.POST, {
+      method: "POST",
+      cookie: s.cookie,
+      body: { name: "Otro negocio", slug: newSlug(), category: "otro", phone: "11 5555-0000" },
+    });
+    expect(created.status).toBe(201);
+    // El nuevo queda activo y no hereda la suspensión.
+    expect((await run(writes[0]!, s.cookie, s)).status).toBe(200);
+    await call(activeBusiness.PUT, { method: "PUT", cookie: s.cookie, body: { businessId: s.businessId } });
+  });
+
+  it.each(["prueba", "activa", "vencida"])("con estado %s y la prueba vencida no se bloquea", async (status) => {
+    await setStatus(status);
+    await sql`update subscription set trial_ends_at = now() - interval '90 days' where business_id = ${s.businessId}`;
+    const response = await call(business.PATCH, { method: "PATCH", cookie: s.cookie, body: { name: `Sigo ${status}` } });
+    expect(response.status).toBe(200);
   });
 });

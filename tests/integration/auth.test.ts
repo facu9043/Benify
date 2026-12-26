@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as maintenance } from "@/app/api/cron/maintenance/route";
 import { openSql, type Sql } from "../db/helpers";
@@ -74,6 +75,40 @@ describe("registro y verificación de email", () => {
     expect(rows.every((r) => r.is_super_admin === false)).toBe(true);
   });
 
+  it("un token de reseteo vencido no sirve", async () => {
+    const email = newEmail();
+    await signUp(email);
+    await verify(email);
+    await authCall("/request-password-reset", { email, redirectTo: `${ORIGIN}/nueva-clave` });
+    const token = linkIn(outbox().filter((m) => m.to === email).at(-1)!.text).pathname.split("/").at(-1)!;
+    await sql`update verification set expires_at = now() - interval '1 second'`;
+    expect((await authCall("/reset-password", { token, newPassword: "otra-clave-larga-55" })).status).toBe(400);
+  });
+
+  it("el nombre se recorta y va de 1 a 80 caracteres en el alta y al editarlo", async () => {
+    for (const name of ["", "   ", "x".repeat(81)]) {
+      await resetLimits(sql);
+      const email = newEmail();
+      const response = await signUp(email, name);
+      expect([response.status, response.json.code], JSON.stringify(name)).toEqual([400, "INVALID_NAME"]);
+      expect(await sql`select 1 from "user" where email = ${email}`).toHaveLength(0);
+    }
+    await resetLimits(sql);
+    const email = newEmail();
+    expect((await signUp(email, `  ${"n".repeat(80)}  `)).status).toBe(200);
+    await verify(email);
+    const cookie = sessionCookie((await signIn(email)).response);
+    const stored = async () => (await sql<{ name: string }[]>`select name from "user" where email = ${email}`)[0]!.name;
+    expect(await stored()).toBe("n".repeat(80));
+
+    for (const name of ["", "x".repeat(81), 7, null]) {
+      expect((await authCall("/update-user", { name }, { cookie })).status, JSON.stringify(name)).toBe(400);
+    }
+    expect(await stored()).toBe("n".repeat(80));
+    expect((await authCall("/update-user", { name: " Nuevo " }, { cookie })).status).toBe(200);
+    expect(await stored()).toBe("Nuevo");
+  });
+
   it("el reseteo vence en 1 h, sirve una sola vez y cierra las sesiones", async () => {
     const email = newEmail();
     await signUp(email);
@@ -83,11 +118,20 @@ describe("registro y verificación de email", () => {
 
     const asked = await authCall("/request-password-reset", { email, redirectTo: `${ORIGIN}/nueva-clave` });
     expect(asked.status).toBe(200);
-    const [row] = await sql<{ identifier: string; segundos: number }[]>`
+    // El enlace del email es el único lugar donde está el token (SEG-E45-03).
+    const mail = outbox().filter((m) => m.to === email && m.subject.startsWith("Restablecé")).at(-1)!;
+    const link = linkIn(mail.text);
+    const token = link.pathname.split("/").at(-1)!;
+    const rows = await sql<{ identifier: string; segundos: number }[]>`
       select identifier, extract(epoch from (expires_at - created_at))::int as segundos
-      from verification where value = ${userId} and identifier like 'reset-password:%'`;
-    expect(Math.abs(row!.segundos - 3600)).toBeLessThanOrEqual(5);
-    const token = row!.identifier.split(":")[1]!;
+      from verification where value = ${userId}`;
+    expect(rows).toHaveLength(1);
+    expect(Math.abs(rows[0]!.segundos - 3600)).toBeLessThanOrEqual(5);
+    expect(rows[0]!.identifier).not.toContain(token);
+    expect(rows[0]!.identifier).not.toContain("reset-password");
+    const callback = await authCall(`${link.pathname.replace("/api/auth", "")}${link.search}`, undefined, { method: "GET" });
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("location")).toContain(`token=${token}`);
 
     const done = await authCall("/reset-password", { token, newPassword: "otra-clave-larga-55" });
     expect(done.status).toBe(200);
@@ -223,6 +267,47 @@ describe("bloqueo por cuenta", () => {
 
     await sql`update login_attempt set locked_until = now() - interval '1 second'`;
     expect((await tryLogin(email, PASSWORD)).status).toBe(200);
+  });
+
+  const locks = (email: string) => outbox().filter((m) => m.to === email && m.subject.startsWith("Bloqueamos"));
+
+  it("al bloquear avisa una sola vez al dueño de la cuenta, sin cambiar la respuesta", async () => {
+    const [email, ghost] = [newEmail(), newEmail()];
+    await signUp(email);
+    await verify(email);
+    for (let i = 0; i < 9; i += 1) await tryLogin(email, "clave-incorrecta-000");
+    expect(locks(email)).toHaveLength(0);
+    const real = await tryLogin(email, "clave-incorrecta-000");
+    for (let i = 0; i < 3; i += 1) await tryLogin(email, "clave-incorrecta-000");
+    await vi.waitFor(() => expect(locks(email)).toHaveLength(1));
+    expect(locks(email)[0]!.text).toContain(`${ORIGIN}/ingresar/restablecer`);
+
+    let fake = await tryLogin(ghost, "clave-incorrecta-000");
+    for (let i = 0; i < 9; i += 1) fake = await tryLogin(ghost, "clave-incorrecta-000");
+    expect([real.status, real.json]).toEqual([fake.status, fake.json]);
+
+    // Un bloqueo nuevo vuelve a avisar.
+    await sql`update login_attempt set locked_until = now() - interval '1 second'`;
+    for (let i = 0; i < 10; i += 1) await tryLogin(email, "clave-incorrecta-000");
+    await vi.waitFor(() => expect(locks(email)).toHaveLength(2));
+    expect(locks(ghost)).toHaveLength(0);
+  });
+
+  it("si el décimo intento es correcto no hay bloqueo ni aviso", async () => {
+    const email = newEmail();
+    await signUp(email);
+    await verify(email);
+    for (let i = 0; i < 9; i += 1) await tryLogin(email, "clave-incorrecta-000");
+    expect((await tryLogin(email, PASSWORD)).status).toBe(200);
+    expect(locks(email)).toHaveLength(0);
+  });
+
+  it("la clave guardada es un HMAC, no el SHA-256 del email", async () => {
+    const email = newEmail();
+    await tryLogin(email, "clave-incorrecta-000");
+    const [row] = await sql<{ key: string }[]>`select key from login_attempt`;
+    expect(row!.key).toMatch(/^[0-9a-f]{64}$/);
+    expect(row!.key).not.toBe(createHash("sha256").update(email).digest("hex"));
   });
 
   it("un ingreso correcto reinicia la cuenta de fallos", async () => {
