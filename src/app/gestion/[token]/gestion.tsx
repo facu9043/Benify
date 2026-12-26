@@ -102,10 +102,6 @@ export function Gestion() {
   let contenido: ReactNode;
   if (turno.status === "cancelado_por_cliente" || turno.status === "cancelado_por_negocio") {
     contenido = <Cancelado {...comun} recien={hecho?.tipo === "cancelado"} />;
-  } else if (reason === "finished" || turno.status === "realizado") {
-    contenido = <Realizado {...comun} />;
-  } else if (reason === "deadline_passed") {
-    contenido = <FueraDePlazo {...comun} />;
   } else if (hecho?.tipo === "reprogramado") {
     contenido = (
       <Reprogramado
@@ -117,6 +113,10 @@ export function Gestion() {
         }}
       />
     );
+  } else if (reason === "finished" || turno.status === "realizado") {
+    contenido = <Realizado {...comun} />;
+  } else if (reason === "deadline_passed") {
+    contenido = <FueraDePlazo {...comun} />;
   } else if (pantalla === "cancelar" && actions.cancel) {
     contenido = (
       <Cancelar

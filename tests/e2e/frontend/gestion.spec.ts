@@ -440,6 +440,60 @@ test("sin email: el link destacado para copiar en la confirmación y al reprogra
   await revisar(page, "gestion-reprogramado-sin-email", info);
 });
 
+test("QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones", async ({ browser, baseURL }, info) => {
+  const n = await principal(browser, baseURL!, info);
+  const p = await persona(browser, baseURL!, "ges-hugo", info);
+  const page = p.page;
+  const lejos = await horarios(p, n, 3);
+  const { manageUrl } = await reservar(p, n, lejos.slots[0]!.startsAt, `Hugo ${MARCA}`);
+  const limite = 12 * 3_600_000;
+  const desde = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+  const r = await p.get(`/api/v1/public/${n.slug}/availability?serviceId=${n.servicio}&professionalId=${n.pro}&from=${desde}&days=3`);
+  expect(r.status, JSON.stringify(r.json)).toBe(200);
+  const cerca = (r.json.days as { date: string; slots: { startsAt: string }[] }[])
+    .flatMap((d) => d.slots.map((s) => ({ date: d.date, startsAt: s.startsAt })))
+    .find((s) => Date.parse(s.startsAt) - Date.now() < limite - 15 * 60_000);
+  expect(cerca, "un horario libre dentro de las próximas 12 horas (el negocio cierra 10 h por noche)").toBeTruthy();
+
+  await ajustar(n, { cancelLimitHours: 12 });
+  try {
+    await page.goto(manageUrl);
+    await page.getByRole("button", { name: "Cambiar día u hora" }).click();
+    await enGestion(page, "Elegí el nuevo horario");
+    await page.locator(`.dia input[value="${cerca!.date}"]`).click({ force: true });
+    const valor = horaDe(cerca!.startsAt);
+    const libre = page.locator(`.hora:not(.hora--actual) input[value="${valor}"]`);
+    await expect(libre).toBeAttached();
+    await libre.check({ force: true });
+    const respuesta = page.waitForResponse((x) => x.url().endsWith("/reschedule"));
+    await page.getByRole("button", { name: new RegExp(`^Pasar al .+ a las ${valor}$`) }).click();
+    const res = await respuesta;
+    expect(res.status()).toBe(200);
+    const json = await res.json();
+    expect(json.reason).toBe("deadline_passed");
+    expect(json.actions).toEqual({ cancel: false, reschedule: false });
+    expect(json.emailSent).toBe(false);
+
+    await enGestion(page, new RegExp(`^Nuevo horario: .+ a las ${valor}$`));
+    await expect(page.locator("main h1")).toBeFocused();
+    await expect(page.getByText("Ya no se puede cambiar desde acá")).toHaveCount(0);
+    const guardar = page.locator(".link-guardar");
+    await expect(guardar.getByRole("heading")).toHaveText("Guardá este link para volver a tu turno");
+    await expect(guardar.getByLabel("Link de tu turno")).toHaveValue(page.url());
+    await expect(page.getByRole("button", { name: "Cambiar día u hora" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Cancelar turno" })).toHaveCount(0);
+    await revisar(page, "gestion-reprogramado-dentro-del-plazo", info);
+
+    await page.getByRole("button", { name: "Ver mi turno" }).click();
+    await enGestion(page, new RegExp(`^Tu turno es (hoy|mañana|el .+) a las ${valor}$`));
+    await expect(page.getByText("Ya no se puede cambiar desde acá")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cambiar día u hora" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Cancelar turno" })).toHaveCount(0);
+  } finally {
+    await ajustar(n, { cancelLimitHours: 2 });
+  }
+});
+
 test("409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto", async ({ browser, baseURL }, info) => {
   const n = await principal(browser, baseURL!, info);
   const p = await persona(browser, baseURL!, "ges-caro", info);
