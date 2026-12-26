@@ -46,6 +46,8 @@ Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110
 
 - Backend, correcciones de QA etapa 6 (2026-12-26, `etapa-6/frontend`): QA-E6-02 (la página se invalida al guardar), QA-E6-03 (teléfonos con formato en los emails; se actualizaron 2 aserciones de `qa-etapa-6.spec.ts` y 1 de `publico.test.ts` que pedían el formato viejo) y QA-G-04 (`devIndicators: false` e `instantInsights.validationLevel: "manual-warning"`). lint, typecheck, 241 unit, 394 db, build; E2E 189 ok, 123 omitidas, 3 fallan (QA-E6-01, Frontend). Evidencia: `docs/evidencia/etapa-6-backend-qa.txt`. Procesos, todos parados: `next dev` en 127.0.0.1:3100 (PIDs 16256, 4924, 18344), E2E en 3130 (lo cierra Playwright), `beni-fe-db-1` (5435) y `beni-fe-db-test-1` (5436) detenidos y borrados, volúmenes conservados; en el volumen queda la base `beni_qa` (migrada y con seed).
 
+- Frontend, corrección QA-E6-01 (2026-12-26, `etapa-6/frontend`): `.msj-error` lleva placa paper propia (texto rojo solo sobre paper, 4,77:1); guarda `textoRojoSobrePaper` en cada `revisarAxe` de los E2E de Frontend. lint, typecheck, 241 unit, build; E2E de Frontend 28 ok (6 omitidas); `npm run test:e2e` 192 ok (123 omitidas), QA-E6-01 ok en los 3 perfiles sin modificar `qa-etapa-6.spec.ts`. Evidencia: `docs/evidencia/etapa-6-fe-qa.txt`. Procesos, todos parados: `next start` en 127.0.0.1:3111 y 3130 (los levantó y cerró Playwright) y `beni-fe-db-1` (5435), detenido y borrado con volúmenes conservados. Pendiente: re-test de QA.
+
 ## Abierto para el Director
 - SEG-E45-12: ¿un dueño suspendido puede crear otro negocio?
 - ¿El profesional puede borrar bloqueos de su agenda creados por el dueño?
