@@ -11,7 +11,7 @@ export const PUT = route<IdContext>(async (request, context) => {
   const { url } = await storeImage(businessId, await readImageUpload(request), IMAGE_SIZES.photo);
   await discardImage(await swapProfessionalPhoto(businessId, id, url));
   return Response.json({ url });
-});
+}, { body: "multipart" });
 
 export const DELETE = route<IdContext>(async (request, context) => {
   const { businessId } = await requireMembership(request, OWNER);

@@ -1,5 +1,5 @@
 import { appOrigin } from "../env";
-import { errorResponse, forbidden, validationError } from "./errors";
+import { errorResponse, forbidden, unsupportedMediaType, validationError } from "./errors";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const MAX_JSON_BYTES = 64 * 1024;
@@ -8,18 +8,40 @@ export interface IdContext {
   params: Promise<{ id: string }>;
 }
 
+const BODY_TYPES = { json: "application/json", multipart: "multipart/form-data" } as const;
+
+export interface RouteOptions {
+  /**
+   * Cuerpo que acepta la mutación. Por defecto JSON en POST, PUT y PATCH; DELETE no lleva cuerpo.
+   * "none" es para un POST sin cuerpo.
+   */
+  body?: keyof typeof BODY_TYPES | "none";
+}
+
+/** D-40: un formulario simple de otro sitio no puede mandar estos tipos sin permiso de CORS. */
+function assertContentType(request: Request, body: RouteOptions["body"]) {
+  const expected = body ?? (request.method === "DELETE" ? "none" : "json");
+  if (expected === "none") return;
+  const given = request.headers.get("content-type")?.split(";")[0]!.trim().toLowerCase();
+  if (given !== BODY_TYPES[expected]) throw unsupportedMediaType(`El pedido tiene que ser ${BODY_TYPES[expected]}.`);
+}
+
 /**
- * Envoltorio de todas las rutas de /api/v1: exige Origin propio en las mutaciones (CSRF),
- * unifica el formato de error y evita que las respuestas se guarden en caché.
+ * Envoltorio de todas las rutas de /api/v1: exige Origin propio y el Content-Type esperado en las
+ * mutaciones (CSRF), unifica el formato de error y evita que las respuestas se guarden en caché.
  */
-export function route<Context = unknown>(handler: (request: Request, context: Context) => Promise<Response>) {
+export function route<Context = unknown>(
+  handler: (request: Request, context: Context) => Promise<Response>,
+  options: RouteOptions = {},
+) {
   return async (request: Request, context: Context): Promise<Response> => {
     // Fuera del try: con cacheComponents, leer los encabezados corta el prerender con una
     // excepción de Next que no se puede atrapar.
     const origin = request.headers.get("origin");
     try {
-      if (!SAFE_METHODS.has(request.method) && origin !== appOrigin()) {
-        throw forbidden("Origen no permitido.");
+      if (!SAFE_METHODS.has(request.method)) {
+        if (origin !== appOrigin()) throw forbidden("Origen no permitido.");
+        assertContentType(request, options.body);
       }
       const response = await handler(request, context);
       if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "no-store");

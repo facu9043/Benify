@@ -19,4 +19,4 @@ export const POST = route<TokenContext>(async (request, context) => {
       sessionId,
     }),
   );
-});
+}, { body: "none" });

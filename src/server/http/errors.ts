@@ -20,6 +20,7 @@ export const notFound = () => new ApiError(404, "NOT_FOUND", "No encontramos lo 
 export const noActiveBusiness = () => new ApiError(409, "NO_ACTIVE_BUSINESS", "Elegí un negocio para continuar.");
 export const readOnly = () =>
   new ApiError(403, "READ_ONLY", "El negocio está suspendido: por ahora el panel es solo de lectura.");
+export const unsupportedMediaType = (message: string) => new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", message);
 export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
 export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.") =>
   new ApiError(400, "VALIDATION_ERROR", message, fields);

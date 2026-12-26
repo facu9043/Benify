@@ -235,7 +235,8 @@ describe("roles, sesión y Origin", () => {
   it("las rutas de sesión sin cookie dan 401", async () => {
     for (const [index, handler] of SESSION_HANDLERS.entries()) {
       const method = SESSION_ROUTES[index]!.split(" ")[0]!;
-      const response = await call(handler as Route["handler"], { method, params: { token: "x" } });
+      const body = method === "GET" ? undefined : {};
+      const response = await call(handler as Route["handler"], { method, body, params: { token: "x" } });
       expect(response.status, SESSION_ROUTES[index]).toBe(401);
     }
   });

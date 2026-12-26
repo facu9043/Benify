@@ -285,7 +285,7 @@ describe("imágenes", () => {
   it("pide el campo file, un formulario y un tipo de imagen conocido", async () => {
     expect((await upload("logo", new FormData())).status).toBe(400);
     const json = await call(images.PUT, { method: "PUT", cookie: owner.cookie, params: { kind: "logo" }, body: {} });
-    expect(json.status).toBe(400);
+    expect([json.status, json.json.error.code]).toEqual([415, "UNSUPPORTED_MEDIA_TYPE"]); // D-40
     expect((await upload("banner", form(new Uint8Array(4)))).status).toBe(404);
   });
 

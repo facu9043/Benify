@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { ApiError, validationError } from "./http/errors";
+import { ApiError, unsupportedMediaType, validationError } from "./http/errors";
 import { readBytes } from "./http/route";
 import { keyFromUrl, storage } from "./storage";
 
@@ -15,7 +15,7 @@ export const IMAGE_SIZES = {
 } as const;
 
 const tooLarge = () => new ApiError(413, "FILE_TOO_LARGE", "La imagen no puede pesar más de 2 MB.");
-const unsupported = () => new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "Subí una imagen JPG, PNG o WebP.");
+const unsupported = () => unsupportedMediaType("Subí una imagen JPG, PNG o WebP.");
 
 export function detectImageType(bytes: Uint8Array): "jpeg" | "png" | "webp" | null {
   const starts = (signature: number[], at = 0) => signature.every((byte, i) => bytes[at + i] === byte);
@@ -26,8 +26,8 @@ export function detectImageType(bytes: Uint8Array): "jpeg" | "png" | "webp" | nu
 }
 
 export async function readImageUpload(request: Request): Promise<Uint8Array> {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.startsWith("multipart/form-data")) throw validationError({ file: "Enviá un formulario multipart" });
+  // El tipo multipart ya lo exigió el envoltorio de la ruta.
+  const contentType = request.headers.get("content-type")!;
   const body = await readBytes(request, MAX_IMAGE_BYTES + MULTIPART_OVERHEAD);
   if (!body) throw tooLarge();
   let form: FormData;
