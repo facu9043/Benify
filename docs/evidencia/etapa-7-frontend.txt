@@ -1,0 +1,130 @@
+Etapa 7, Frontend: /gestion/[token] y link de gestion en la confirmacion. Rama etapa-7/gestion, worktree BENi-wt-backend.
+Servidor: next start (build de produccion) en 127.0.0.1:3111, BETTER_AUTH_URL=http://127.0.0.1:3111, TRUSTED_IP_HEADER=x-real-ip,
+EMAIL_DRIVER=outbox, base de desarrollo del worktree (beni-wt, 5433, base "beni"; migraciones al dia con npm run db:migrate).
+E2E: CAPTURAS=1 FE_BASE_URL=http://127.0.0.1:3111 E2E_DATABASE_URL=postgres://beni_app:...@localhost:5433/beni npx playwright test -c playwright.frontend.config.ts
+Navegador real: Chromium de Playwright, proyectos escritorio-1280 y movil-375 (iPhone 13 emulado a 375 px).
+En cada pantalla revisada: axe (wcag2a/aa, 21a/aa, 22aa) sin violaciones serias o criticas + texto rojo (#e7000b) solo sobre paper
++ sin scroll horizontal + en movil, objetivos de 44 px y campos .control en 16 px.
+
+Que cubre tests/e2e/frontend/gestion.spec.ts (negocios propios creados por la API y borrados por id al final):
+- No valido: token de 43 caracteres inexistente y token mal formado ("/gestion/abc") -> "Este link no es valido", sin --color-brand en
+  ningun elemento, titulo "Tu turno · BENi", meta robots noindex. Cabeceras de la respuesta del documento en el navegador:
+  Referrer-Policy no-referrer, Cache-Control no-store, X-Robots-Tag noindex.
+- Recorrido: reserva por pantalla con email -> confirmacion con el link "Ver, cancelar o reprogramar tu turno" (href = manageUrl, sin caja
+  destacada porque emailSent=true) -> email "Tu turno en ..." en .data/outbox con el link /gestion/{43} -> abrir el link (cabeceras privadas
+  verificadas otra vez) -> turno (color #1d4ed8, link a /{slug} con rel=noreferrer, icono lucide-scissors del rubro) -> reprogramar: el
+  horario actual aparece "tu turno", deshabilitado, aria-label "HH:MM, tu turno" -> POST 200, URL reemplazada por el manageUrl nuevo,
+  "Antes era el ... Te mandamos un email con el link nuevo." -> email "cambio de horario" en la bandeja -> "Ver mi turno" con la hora nueva.
+  B9: el link del email que se uso sigue sirviendo, el nuevo tambien, y el de la confirmacion (no usado) da "Este link no es valido".
+  Cancelar: "No, mantenerlo" vuelve; con la red cortada el POST falla, se ve "No pudimos cancelar el turno" y el motivo queda escrito;
+  "Reintentar" -> 200 -> "Listo, cancelamos tu turno", badge "Cancelado por vos", "Reservar otro turno" a /{slug} con rel=noreferrer,
+  email "Turno cancelado" en la bandeja, y en la base status=cancelado_por_cliente y cancel_reason="Me surgio un viaje".
+  Al recargar: "Este turno esta cancelado", sin acciones.
+  Ningun pedido de la pagina fue a otro origen (se registran todos los requests de la pagina).
+- Sin email: confirmacion con la caja "Guarda este link: con el podes cambiar o cancelar tu turno.", campo con la URL absoluta,
+  "Copiar link" -> "Link copiado." y el portapapeles tiene la URL. Desde la caja se abre la gestion, se reprograma (emailSent=false) y
+  aparece "Guarda este link para volver a tu turno" con la URL nueva de la pagina.
+- 409 real: se elige un horario, otra persona lo reserva por la API, POST reschedule 409 SLOT_TAKEN -> "Ese horario se acaba de ocupar."
+  "Tu turno sigue el ... a las HH:MM.", sigue en "Elegi el nuevo horario", ese horario ya no esta, y en la base el turno sigue confirmado
+  con el mismo starts_at.
+- Fuera de plazo real (negocio con cancelLimitHours=72, turno al dia siguiente): "Tu turno es manana a las ...", "... acepta cambios hasta
+  72 horas antes. Para cancelar, comunicate con el negocio.", WhatsApp https://wa.me/5491155550000 y tel:+541144440000, sin botones de accion.
+  Plazo de 0 horas: GET real interceptado con cancelDeadline=startsAt -> "acepta cambios hasta el horario del turno".
+- Estado cambiado con la pagina abierta: el duenio sube el plazo a 72 h con la pantalla de cancelar abierta -> POST cancel 409
+  ACTION_NOT_ALLOWED -> la pagina hace un GET (pedidos registrados: POST cancel, GET) y muestra fuera de plazo con el foco en el titulo.
+- Reservas pausadas real (onlineBookingEnabled=false): reason unavailable -> "Por ahora no se puede cambiar el horario desde aca...", solo
+  "Cancelar turno" y el contacto.
+- Respuesta real del GET interceptada y modificada (no se puede producir sin tocar la base o el reloj): realizado (con bookingOpen false sin
+  "Reservar otro turno" y con contacto; con true, el boton) y cancelado por el negocio. GET abortado: "No pudimos cargar tu turno" sin marca
+  y "Reintentar" carga el turno. GET 429 con Retry-After 30: "Muchas consultas seguidas" / "Espera 30 segundos y proba de nuevo."
+No cubre: Safari y Firefox reales; un portapapeles que falle (la rama de respaldo deja el link seleccionado, sin prueba); el 429 de las
+acciones (misma rama que la reserva, sin prueba propia); emails reales (adaptador outbox).
+
+reserva.spec.ts (F14): la confirmacion sin email ahora afirma la caja destacada, el link /gestion/{43} y "Copiar link" en lugar de "sin link".
+Selector de horarios extraido a src/ui/horarios.tsx (F12): las E2E de la reserva de la etapa 6 pasan sin otros cambios.
+
+== Suite completa de Frontend (playwright.frontend.config.ts), con CAPTURAS=1 ==
+  ok  1 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (3.1s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email (1.9s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (3.4s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:91:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mensaje (también ante el 403) (2.8s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:144:1 › DIR-02: la pantalla de bloqueos usa canDelete del servidor (2.9s)
+  ok  6 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:196:1 › DIR-03: teléfonos extranjeros con el mensaje propio en la reserva, el alta y la configuración (3.9s)
+  ok  7 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:286:1 › DIR-04: un ícono por rubro en la página pública y en el talón de la reserva (6.5s)
+  ok  8 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (731ms)
+  ok  9 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (8.0s)
+  ok 10 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:394:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.5s)
+  ok 11 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:439:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (2.1s)
+  ok 12 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:477:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.5s)
+  ok 13 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:504:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.4s)
+  ok 14 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:532:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.5s)
+  ok 15 [escritorio-1280] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.9s)
+  ok 16 [escritorio-1280] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (30.9s)
+  ok 17 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (5.0s)
+  ok 18 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (3.2s)
+  ok 19 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.7s)
+  ok 20 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:244:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.9s)
+  ok 21 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:305:1 › profesional único: el paso del profesional no aparece (477ms)
+  ok 22 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:320:1 › estados del envío: 422, 429 y error de red con reintento (3.3s)
+  ok 23 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:378:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.5s)
+  ok 24 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:410:1 › reservas pausadas (página) y 423 al confirmar (3.1s)
+  ok 25 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:454:1 › slug inexistente: 404 sin color de marca (519ms)
+  ok 26 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi (2.8s)
+  ok 27 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación (1.3s)
+  ok 28 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio (1.2s)
+  -  29 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -  30 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email
+  -  31 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  ok 32 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:91:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mensaje (también ante el 403) (2.8s)
+  ok 33 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:144:1 › DIR-02: la pantalla de bloqueos usa canDelete del servidor (2.8s)
+  ok 34 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:196:1 › DIR-03: teléfonos extranjeros con el mensaje propio en la reserva, el alta y la configuración (3.7s)
+  ok 35 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:286:1 › DIR-04: un ícono por rubro en la página pública y en el talón de la reserva (9.0s)
+  ok 36 [movil-375] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (861ms)
+  ok 37 [movil-375] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (9.1s)
+  ok 38 [movil-375] › tests\e2e\frontend\gestion.spec.ts:394:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.9s)
+  ok 39 [movil-375] › tests\e2e\frontend\gestion.spec.ts:439:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (2.5s)
+  ok 40 [movil-375] › tests\e2e\frontend\gestion.spec.ts:477:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.8s)
+  ok 41 [movil-375] › tests\e2e\frontend\gestion.spec.ts:504:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.6s)
+  ok 42 [movil-375] › tests\e2e\frontend\gestion.spec.ts:532:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (4.4s)
+  ok 43 [movil-375] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.9s)
+  ok 44 [movil-375] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (39.3s)
+  ok 45 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (6.5s)
+  ok 46 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (3.6s)
+  ok 47 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (4.1s)
+  ok 48 [movil-375] › tests\e2e\frontend\reserva.spec.ts:244:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.9s)
+  ok 49 [movil-375] › tests\e2e\frontend\reserva.spec.ts:305:1 › profesional único: el paso del profesional no aparece (481ms)
+  ok 50 [movil-375] › tests\e2e\frontend\reserva.spec.ts:320:1 › estados del envío: 422, 429 y error de red con reintento (3.9s)
+  ok 51 [movil-375] › tests\e2e\frontend\reserva.spec.ts:378:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.7s)
+  ok 52 [movil-375] › tests\e2e\frontend\reserva.spec.ts:410:1 › reservas pausadas (página) y 423 al confirmar (3.4s)
+  ok 53 [movil-375] › tests\e2e\frontend\reserva.spec.ts:454:1 › slug inexistente: 404 sin color de marca (649ms)
+  -  54 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+  -  55 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+  -  56 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+  6 skipped
+  50 passed (3.8m)
+(los 6 omitidos son cuenta.spec y siguiente.spec en movil: test.skip propio de esos archivos, previo a este cambio)
+
+== Cabeceras de /gestion/{token} en next start (curl, ademas de la verificacion en el navegador de arriba) ==
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+X-Robots-Tag: noindex
+
+== npm run lint ==
+> beni@0.1.0 lint
+> eslint
+
+exit 0
+== npm run typecheck ==
+
+Generating route types...
+✓ Types generated successfully
+== npm test ==
+ Test Files  18 passed (18)
+      Tests  260 passed (260)
+== npm run build ==
+✓ Compiled successfully in 1366ms
+├   /gestion/[token]
+│ └ ◐ /gestion/[token]
+typecheck exit 0
+npm test exit 0
