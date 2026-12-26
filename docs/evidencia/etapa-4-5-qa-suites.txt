@@ -1,0 +1,76 @@
+=== npm run lint
+
+> beni@0.1.0 lint
+> eslint
+
+exit=0
+=== npm run typecheck
+
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+exit=0
+=== npm run test
+
+> beni@0.1.0 test
+> vitest run --project unit
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+
+ Test Files  6 passed (6)
+      Tests  95 passed (95)
+   Start at  02:17:26
+   Duration  676ms (import 63%, tests 25%, transform 8%, worker 4%)
+
+exit=0
+=== npm run test:db
+
+> beni@0.1.0 test:db
+> vitest run --project db
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+
+ Test Files  8 passed (8)
+      Tests  284 passed (284)
+   Start at  02:17:27
+   Duration  69.83s (tests 88%, import 12%, transform 1%)
+
+exit=0
+=== npm run build
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/auth/[...all]
+├ ƒ /api/cron/maintenance
+├ ƒ /api/v1/invitations/[token]/accept
+├ ƒ /api/v1/panel/active-business
+├ ƒ /api/v1/panel/business
+├ ƒ /api/v1/panel/business/brand
+├ ƒ /api/v1/panel/business/brand/preview
+├ ƒ /api/v1/panel/business/images/[kind]
+├ ƒ /api/v1/panel/business/slug-check
+├ ƒ /api/v1/panel/me
+├ ƒ /api/v1/panel/professionals
+├ ƒ /api/v1/panel/professionals/[id]
+├ ƒ /api/v1/panel/professionals/[id]/invite
+├ ƒ /api/v1/panel/professionals/[id]/photo
+├ ƒ /api/v1/panel/professionals/[id]/schedule
+├ ƒ /api/v1/panel/professionals/[id]/services
+├ ƒ /api/v1/panel/services
+├ ƒ /api/v1/panel/services/[id]
+├ ƒ /api/v1/panel/services/[id]/professionals
+├ ƒ /api/v1/panel/time-off
+├ ƒ /api/v1/panel/time-off/[id]
+└ ƒ /media/[...key]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+exit=0

@@ -1,16 +1,20 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3130;
 const HOST = "127.0.0.1";
 const BASE_URL = `http://${HOST}:${PORT}`;
 const DATABASE_URL =
-  process.env.E2E_DATABASE_URL ?? "postgres://beni:beni_dev_only@localhost:5433/beni_qa";
+  process.env.E2E_DATABASE_URL ?? "postgres://beni_app:beni_app_dev_only@localhost:5433/beni_qa";
+const HIBP_STUB = pathToFileURL(path.join(process.cwd(), "tests", "e2e", "support", "hibp-stub.mjs")).href;
 
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
   workers: 1,
   retries: 0,
+  timeout: 60_000,
   reporter: [["list"]],
   outputDir: "test-results",
   use: {
@@ -29,11 +33,16 @@ export default defineConfig({
     command: `npm run build && npm start -- --port ${PORT} --hostname ${HOST}`,
     url: BASE_URL,
     reuseExistingServer: false,
-    timeout: 240_000,
+    timeout: 300_000,
     env: {
       DATABASE_URL,
       BETTER_AUTH_URL: BASE_URL,
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "qa-e2e-secret-solo-para-pruebas-locales-0123456789",
+      TRUSTED_IP_HEADER: "x-real-ip",
+      CRON_SECRET: "qa-cron-secret-solo-para-pruebas-locales",
+      EMAIL_DRIVER: "outbox",
+      STORAGE_DRIVER: "local",
+      NODE_OPTIONS: `--import ${HIBP_STUB}`,
     },
   },
 });

@@ -30,6 +30,8 @@ Seguridad (2026-12-26, auditoría etapas 4-5), ya parados: `beni-wt-db-1` (5433)
 
 Backend (2026-12-26), ya parados: contenedores `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434), removidos con volúmenes `beni-wt_*` conservados; `next start` en 3100 (PID 10784 y 17420) y el servidor de Playwright en 3105. Docker Desktop estaba apagado, lo inició Backend y queda encendido (al arrancar levantó solo los contenedores `supabase_*` de otro proyecto; no se tocaron).
 
+QA etapas 4–5 (2026-12-26): informe en `docs/qa/etapa-4-5.md` (aprobado con reservas; QA-E45-01 Media y QA-E45-02 Baja, ambos Backend). Procesos de QA, ya parados: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) con stop + rm (volúmenes conservados), base `beni_qa` borrada, servidor de Playwright en 3130 (lo para Playwright). Docker Desktop sigue encendido; `supabase_*` sin tocar.
+
 ## Backend etapas 4–5 (rama `etapa-4-5/api`)
 API implementada; referencia y diferencias con el contrato en `docs/api/etapa-4-5-implementacion.md`; evidencia en `docs/evidencia/etapa-4-5-backend.txt`.
 Pendiente: QA actualiza `tests/e2e/auth.spec.ts` (el registro ya no inicia sesión); Frontend construye `/invitacion/{token}`; programar el cron de mantenimiento.
