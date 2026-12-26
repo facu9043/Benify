@@ -9,6 +9,9 @@ process.env.BETTER_AUTH_SECRET = "secreto-solo-para-pruebas-de-integracion-01234
 process.env.CRON_SECRET = "cron-solo-para-pruebas";
 delete process.env.TRUSTED_IP_HEADER;
 
+// `revalidateTag` solo funciona dentro de un pedido de Next; acá se registran las llamadas.
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), cacheTag: vi.fn(), cacheLife: vi.fn() }));
+
 /** Doble sin red de haveIBeenPwned: "filtrada" marca como comprometida cualquier contraseña. */
 export type PwnedMode = "ok" | "filtrada" | "caida" | "colgada";
 

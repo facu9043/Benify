@@ -51,8 +51,8 @@ export async function insertAppointment(sql: Sql, a: AppointmentInput) {
   const occupied = a.occupiedUntil ?? a.endsAt;
   const status = a.status ?? "confirmado";
   await sql`
-    insert into appointment (business_id, client_id, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, status, source)
-    values (${a.businessId}, ${a.clientId}, ${a.professionalId}, ${a.serviceId}, ${a.startsAt}, ${a.endsAt}, ${occupied}, 30, 800000, ${status}::appointment_status, 'online')`;
+    insert into appointment (business_id, client_id, client_name, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, status, source)
+    values (${a.businessId}, ${a.clientId}, 'Cliente', ${a.professionalId}, ${a.serviceId}, ${a.startsAt}, ${a.endsAt}, ${occupied}, 30, 800000, ${status}::appointment_status, 'online')`;
 }
 
 export function sqlState(error: unknown): string | undefined {

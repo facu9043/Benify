@@ -58,21 +58,37 @@ export function initials(name: string): string {
   return letters.toUpperCase();
 }
 
+const NEXT_BASE = "http://beni.local";
+const NEXT_UNSAFE = /[\u0000-\u001f\u007f\\]/;
+const NEXT_UNSAFE_ESCAPE = /%(?:2e|2f|5c|[01][0-9a-f]|7f)/i;
+
+function allowedNextPath(path: string): boolean {
+  if (path === "/panel" || path.startsWith("/panel/")) return true;
+  return path.startsWith("/invitacion/") && path.length > "/invitacion/".length;
+}
+
 /**
- * Destino interno seguro para `?siguiente=`: solo rutas de la propia app.
- * Rechaza "//otro.sitio", "/\\otro", esquemas y cualquier cosa que no empiece con "/".
+ * Destino interno seguro para `?siguiente=`: solo `/panel` (y sus subrutas) o `/invitacion/{token}`.
+ * Valida el resultado DESPUÉS de que `new URL` resuelva `..`, `%2e%2e`, tabs y saltos (SEG-E6-01):
+ * si la ruta normalizada empieza con `//` o `/\`, trae otro origen, credenciales, caracteres de
+ * control, escapes de punto, barra o contrabarra, o no está en la lista, devuelve `fallback`.
  */
 export function safeNextPath(raw: string | null | undefined, fallback = "/panel"): string {
   if (!raw || raw.length > 512) return fallback;
-  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return fallback;
-  if (/[\u0000-\u001f\\]/.test(raw)) return fallback;
+  if (NEXT_UNSAFE.test(raw) || !raw.startsWith("/") || raw.startsWith("//")) return fallback;
+  let url: URL;
   try {
-    const url = new URL(raw, "http://beni.local");
-    if (url.origin !== "http://beni.local") return fallback;
-    return url.pathname + url.search;
+    url = new URL(raw, NEXT_BASE);
   } catch {
     return fallback;
   }
+  if (url.origin !== NEXT_BASE || url.username || url.password) return fallback;
+  const path = url.pathname;
+  if (path.startsWith("//") || NEXT_UNSAFE.test(path) || NEXT_UNSAFE_ESCAPE.test(path)) return fallback;
+  if (!allowedNextPath(path)) return fallback;
+  const result = path + url.search;
+  if (result.startsWith("//") || NEXT_UNSAFE.test(result)) return fallback;
+  return result;
 }
 
 const dayFormatter = new Intl.DateTimeFormat("es-AR", {

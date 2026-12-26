@@ -2,6 +2,7 @@ import { notFound } from "@/server/http/errors";
 import { OWNER, requireMembership } from "@/server/http/guards";
 import { noContent, route } from "@/server/http/route";
 import { discardImage, IMAGE_SIZES, readImageUpload, storeImage } from "@/server/images";
+import { invalidatePublicPage } from "@/server/public-cache";
 import { swapBusinessImage } from "@/server/repos/business";
 
 interface KindContext {
@@ -18,13 +19,17 @@ export const PUT = route<KindContext>(async (request, context) => {
   const { businessId } = await requireMembership(request, OWNER);
   const kind = await imageKind(context);
   const { url } = await storeImage(businessId, await readImageUpload(request), IMAGE_SIZES[kind]);
-  await discardImage(await swapBusinessImage(businessId, kind, url));
+  const previous = await swapBusinessImage(businessId, kind, url);
+  invalidatePublicPage(businessId);
+  await discardImage(previous);
   return Response.json({ url });
 }, { body: "multipart" });
 
 export const DELETE = route<KindContext>(async (request, context) => {
   const { businessId } = await requireMembership(request, OWNER);
   const kind = await imageKind(context);
-  await discardImage(await swapBusinessImage(businessId, kind, null));
+  const previous = await swapBusinessImage(businessId, kind, null);
+  invalidatePublicPage(businessId);
+  await discardImage(previous);
   return noContent();
 });

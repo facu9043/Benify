@@ -1,0 +1,239 @@
+# Re-auditoría de Seguridad etapa 6, pruebas de API en ejecución (2026-12-26T10:29:12.401Z)
+App: next start 127.0.0.1:3120 (build de f0da1ee), BETTER_AUTH_URL=http://localhost:3120, NODE_ENV=production, TRUSTED_IP_HEADER=x-real-ip.
+Base: beni-fe-db-1 127.0.0.1:5435, migraciones hasta 0007. Fixtures por SQL (como tests/integration/publico.test.ts). IPs 198.51.100.0/24 y 203.0.113.0/24.
+Día de prueba: 2026-12-29 (hoy+3 en America/Argentina/Buenos_Aires). Un profesional (Ana), 09:00-18:00 todos los días, servicio de 60 min.
+
+## R0. Fixtures
+seg-r6-a ed2c1b18-af24-4a9d-83e4-7d90637e07fb (max_future_per_phone=2); seg-r6-c b3fc8a58-62e4-419a-9168-c8a0e7efd3dc (nunca visitado, para el proxy)
+
+## R2. SEG-E6-02 de punta a punta (D-47)
+1) V reserva 10:00 con '11 4000-0001', 'Victima Uno' y su email: {"status":201,"code":null,"appointmentId":"634dccb0-41d0-4bb2-8fc3-092c37cab354"}
+2) Atacante reserva 12:00 con '+54 9 11 4000 0001', 'Atacante' y su email: {"status":201,"code":null,"appointmentId":"43134926-1aa1-4929-afc5-76f6ca5f832f"}
+   fichas del negocio: [{"name":"Victima Uno","email":"seg.r6.victima@example.com","phone":"+5491140000001"}]
+   turnos: [{"hora":"10:00","client_name":"Victima Uno","client_email":"seg.r6.victima@example.com","mismaFicha":true},{"hora":"12:00","client_name":"Atacante","client_email":"seg.r6.atacante@example.com","mismaFicha":true}]
+   => la ficha NO cambió (sigue 'Victima Uno')
+3) mismo turno de V, nombre 'atacante' y email del atacante (el ataque original): {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | ¿trae el id de V? false
+4) nombre exacto de V y email del atacante: {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | ¿trae el id de V? false
+5) nombre exacto de V sin email: {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | ¿trae el id de V? false
+6) 'victima uno' (minúsculas) y email de V: {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | ¿trae el id de V? false
+7) 'Victima Uno ' con espacio final y email de V: {"status":201,"code":null,"appointmentId":"634dccb0-41d0-4bb2-8fc3-092c37cab354"} | ¿trae el id de V? true
+8) nombre exacto de V y email de V en mayúsculas: {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | ¿trae el id de V? false
+9) igual que 3 con professionalId 'any': {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | ¿trae el id de V? false
+10) reintento legítimo de V (mismos datos, <10 min): {"status":201,"code":null,"appointmentId":"634dccb0-41d0-4bb2-8fc3-092c37cab354"} | mismo id: true | emailSent: true
+    turnos en el negocio tras 3..10: 2 (esperado 2)
+11) mismo reintento de V con el turno creado hace 11 min (created_at movido solo en el turno de V): {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | ¿trae el id de V? false
+12) control: el atacante con nombre Y email exactos de V (turno con más de 10 min): {"status":409,"code":"SLOT_TAKEN","appointmentId":null}
+13) residual: el atacante con nombre Y email exactos de V, turno reciente (<10 min): {"status":201,"code":null,"appointmentId":"634dccb0-41d0-4bb2-8fc3-092c37cab354"} | ¿id de V? true
+14) notificaciones: [{"kind":"confirmacion","to":"seg.r6.victima@example.com","turno":"V"},{"kind":"aviso_negocio_nueva","to":"seg-r6-a@example.com","turno":"V"},{"kind":"confirmacion","to":"seg.r6.atacante@example.com","turno":"A"},{"kind":"aviso_negocio_nueva","to":"seg-r6-a@example.com","turno":"A"}]
+    aviso al negocio: Nueva reserva: Corte, martes, 29 de dici | Cliente: Victima Uno
+    aviso al negocio: Nueva reserva: Corte, martes, 29 de dici | Cliente: Atacante
+    confirmación a: seg.r6.victima@example.com | Tu turno en Seg R6 seg-r6-a
+    confirmación a: seg.r6.atacante@example.com | Tu turno en Seg R6 seg-r6-a
+    confirmación a: seg.r6.victima@example.com | Tu turno en Seg R6 seg-r6-a
+    confirmación a: seg.r6.atacante@example.com | Tu turno en Seg R6 seg-r6-a
+15) V quiere otro turno (14:00): la ficha ya tiene 2 futuros (el suyo y el del atacante), tope 2: {"status":422,"code":"TOO_MANY_FUTURE_APPOINTMENTS","appointmentId":null}
+
+## R3. SEG-E6-03: el oráculo TOO_MANY_FUTURE_APPOINTMENTS (D-48)
+P = teléfono de V (2 turnos futuros, tope 2). F = teléfonos nuevos, uno por fila.
+hora pasada (ayer 10:00): P -> {"status":422,"code":"OUTSIDE_BOOKING_WINDOW","appointmentId":null} | F -> {"status":422,"code":"OUTSIDE_BOOKING_WINDOW","appointmentId":null}
+más allá de la anticipación máxima (hoy+60): P -> {"status":422,"code":"OUTSIDE_BOOKING_WINDOW","appointmentId":null} | F -> {"status":422,"code":"OUTSIDE_BOOKING_WINDOW","appointmentId":null}
+fuera de horario (03:00): P -> {"status":422,"code":"OUTSIDE_WORKING_HOURS","appointmentId":null} | F -> {"status":422,"code":"OUTSIDE_WORKING_HOURS","appointmentId":null}
+horario tomado (10:00, el de V): P -> {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | F -> {"status":409,"code":"SLOT_TAKEN","appointmentId":null}
+horario libre y válido (15:00): P -> {"status":422,"code":"TOO_MANY_FUTURE_APPOINTMENTS","appointmentId":null} | F -> {"status":201,"code":null,"appointmentId":"b1bea7a2-1962-478b-aad5-50b9e68e30ef"}
+turnos de P después de las sondas: 2 (eran 2)
+
+## R9. SEG-E6-09: honeypot (website lleno)
+hora pasada: honeypot -> {"status":422,"code":"OUTSIDE_BOOKING_WINDOW","appointmentId":null} | real -> {"status":422,"code":"OUTSIDE_BOOKING_WINDOW","appointmentId":null}
+fuera de horario: honeypot -> {"status":422,"code":"OUTSIDE_WORKING_HOURS","appointmentId":null} | real -> {"status":422,"code":"OUTSIDE_WORKING_HOURS","appointmentId":null}
+horario tomado (10:00): honeypot -> {"status":409,"code":"SLOT_TAKEN","appointmentId":null} | real -> {"status":409,"code":"SLOT_TAKEN","appointmentId":null}
+horario libre (16:00), teléfono nuevo: honeypot -> {"status":201,"code":null,"appointmentId":"5ec5d52c-53f4-4dd8-84ac-3a9e8659a779"}  
+turnos/fichas/notificaciones antes: {"a":3,"c":2,"n":5} después: {"a":3,"c":2,"n":5} (el único cambio esperado: ninguno, las filas 'real' fallan)
+email al bot en la bandeja: false
+residual: teléfono P (en el tope) en horario libre 17:00: honeypot -> {"status":201,"code":null,"appointmentId":"89270ca5-d89f-4005-aba6-5fbbc490975f"} | real -> {"status":422,"code":"TOO_MANY_FUTURE_APPOINTMENTS","appointmentId":null}
+11 honeypots desde una IP (límite 10/10 min): 422,422,422,422,422,422,422,422,422,422,429
+Nota R2.14: la bandeja muestra cada confirmación dos veces porque una primera corrida del script se cortó en el paso 14 (error del propio script, columna inexistente); sus fixtures se borraron por id y se repitió desde cero. Los emails de esa corrida se borraron en la limpieza final.
+
+# Re-auditoría etapa 6: proxy, caché y 429 (2026-12-26T10:29:56.170Z)
+Cada slug inventado es 'zz-' + 12 hex aleatorios. Consultas a la base medidas con idx_scan+seq_scan de la tabla business (pg_stat_user_tables), sin otro tráfico en la base local.
+
+## P1. 70 slugs inexistentes desde 203.0.113.10
+estados: {"404":60,"429":10} | orden: los 404 primero: true
+consultas a business durante los 70: 1
+respuesta 429: {"status":429,"retry-after":"60","content-type":"text/plain; charset=utf-8","cache-control":"no-store","csp":"frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'","xfo":"DENY","nosniff":"nosniff","body":"Demasiados intentos, probá de nuevo en un rato."}
+50 más con el cupo agotado: {"429":50} | consultas a business: 0
+
+## P2. ¿El 429 sirve para enumerar? (IP 203.0.113.10 con el cupo agotado)
+otra IP (203.0.113.11) visita /seg-r6-a: 200
+  /seg-r6-c -> 429 retry-after 56
+  /seg-r6-c/reservar -> 429 retry-after 56
+  /<inexistente> -> 429 retry-after 56
+  /<inexistente>/reservar -> 429 retry-after 56
+  /seg-r6-a -> 200
+  /seg-r6-a/reservar -> 200
+  /package.json -> 429 retry-after 55
+  /.env -> 429 retry-after 55
+  /SEG-R6-C -> 429 retry-after 55
+consultas a business por /seg-r6-c con el cupo agotado: 0
+  /ingresar -> 200 (fuera del proxy)
+  /registro -> 200 (fuera del proxy)
+  /panel -> 200 (fuera del proxy)
+  /api/v1/public/seg-r6-c -> 200 (fuera del proxy)
+  /api/v1/public/<inexistente> -> 404 (fuera del proxy)
+  /favicon.ico -> 200 (fuera del proxy)
+control, IP nueva: /seg-r6-c -> 200 | /<inexistente> -> 404 | texto 404: true
+
+## P3. Los negocios existentes no gastan cupo
+70 visitas alternando seg-r6-a y seg-r6-c desde 203.0.113.13: {"200":70} | luego 1 inexistente: 404
+
+## P4. Sin IP confiable (sin x-real-ip; o solo X-Forwarded-For)
+70 inexistentes sin x-real-ip: {"404":70}
+70 inexistentes con X-Forwarded-For fijo y sin x-real-ip: {"404":70}
+
+## P5. Barrido de 6000 slugs inventados: ¿desaloja a los negocios reales de la caché?
+visita a /seg-r6-a (IP 203.0.113.15): 200
+6000 pedidos desde 100 IP en 7049 ms: {"404":6000}
+IP 203.0.113.16 agota su cupo; a 7253 ms de la visita: /seg-r6-a -> 200 (200 = sigue en la caché de positivos) | /seg-r6-c (no visitado en 60 s) -> 200
+página real desde una IP nueva: 200 16 ms
+
+## P6. Fin de la ventana
+Retry-After de 203.0.113.10: 43 s; se espera y se reintenta
+después: 404
+Nota P1: la cuenta de consultas de P1 (1) no es válida: las estadísticas de un backend ocioso se publican con demora. Se repitió en P1b esperando 12 s.
+Nota P5: el control /seg-r6-c no sirve porque se había visitado en P3 dentro de los 60 s. Se repitió en P5b con /demo-unas.
+
+## P1b. Consultas a la base, repetido esperando 12 s antes de cada lectura (las estadísticas de un backend ocioso se publican con demora; la medición de P1 no es válida)
+70 inexistentes desde 203.0.113.20: {"404":60,"429":10} | consultas a business: 60 (esperado 60)
+50 más con el cupo agotado: {"429":50} | consultas a business: 0 (esperado 0)
+
+## P5b. Barrido con control correcto (demo-unas no se visitó en los últimos 60 s; en P5 seg-r6-c sí se había visitado en P3)
+visita a /seg-r6-a: 200
+6000 inexistentes desde 100 IP en 7172 ms: {"404":6000}
+203.0.113.22 agota su cupo; a 7389 ms de la visita: /seg-r6-a -> 200 | /demo-unas (existe, no visitado) -> 429 | /<inexistente> -> 429
+
+## I. SEG-E6-08: generarIcs (src/ui/reserva.ts, build f0da1ee) con saltos en titulo, lugar y descripcion (npx tsx, script de Seguridad fuera del repo)
+CR suelto: CR/LF crudos fuera de los separadores = 0 | propiedades = solo las esperadas: true | SUMMARY = "SUMMARY:Corte\\nEND:VEVENT\\nBEGIN:VEVENT\\nSUMMARY:inyectado"
+LF suelto: CR/LF crudos fuera de los separadores = 0 | propiedades = solo las esperadas: true | SUMMARY = "SUMMARY:Corte\\nATTACH:http://evil.example/x"
+CRLF: CR/LF crudos fuera de los separadores = 0 | propiedades = solo las esperadas: true | SUMMARY = "SUMMARY:Corte\\nORGANIZER:mailto:evil@example.com"
+LF CR: CR/LF crudos fuera de los separadores = 0 | propiedades = solo las esperadas: true | SUMMARY = "SUMMARY:Corte\\n\\nX:y"
+CR CR LF: CR/LF crudos fuera de los separadores = 0 | propiedades = solo las esperadas: true | SUMMARY = "SUMMARY:Corte\\n\\nX:y"
+U+2028/U+2029/U+0085: CR/LF crudos fuera de los separadores = 0 | propiedades = solo las esperadas: true | SUMMARY = "SUMMARY:Corte X:a Y:bZ:c"
+VT FF: CR/LF crudos fuera de los separadores = 0 | propiedades = solo las esperadas: true | SUMMARY = "SUMMARY:Corte\u000bX\fY"
+(VT y FF quedan crudos pero no son separadores de línea en iCalendar; la API rechaza todo \p{Cc} en esos campos, runtime §15/§22 de la auditoría.)
+
+# Re-auditoría etapa 6: pruebas en navegador (2026-12-26T10:34:37.426Z)
+Chromium 161.0.8219.4 headless (Playwright del repo). Pedidos a evil.example interceptados con context.route y abortados: no salen a la red.
+Cada contexto usa su propia x-real-ip de 192.0.2.0/24 (TEST-NET-1). Contraseña aleatoria por corrida, no se registra.
+
+## N0. Preparación
+sign-up: 200
+verificación: abierta; URL final /
+sign-in: 200
+negocio Reaudit Uno: 201
+negocio Reaudit Dos: 201
+
+## N1. SEG-E6-01: /ingresar?siguiente=<payload>, ingreso real con la cuenta de prueba
+"/..//evil.example/robo" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/%2e%2e//evil.example/robo" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/%2E%2E/%2Fevil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/.%2e//evil.example/robo" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/a/../..//evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/.//evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/panel/../..//evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/panel/%2e%2e/%2e%2e//evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/invitacion/../..//evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/invitacion/x/..%2f..%2f%2fevil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/%5C%5Cevil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/\\evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/\t/evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"//evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"///evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"https://evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"／／evil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+"/panel/..;/..//evil.example" -> /panel/evil.example | pedidos a evil.example: 0
+"/panel/%2F%2Fevil.example" -> /panel/elegir?siguiente=%2Fpanel | pedidos a evil.example: 0
+control "/invitacion/x" -> /invitacion/x (esperado /invitacion/x) | pedidos a evil.example: 0
+control "/panel/horarios" -> /panel/elegir?siguiente=%2Fpanel%2Fhorarios (esperado /panel/horarios) | pedidos a evil.example: 0
+control "/panel?x=//evil.example" -> /panel/elegir?siguiente=%2Fpanel (esperado /panel) | pedidos a evil.example: 0
+control "/panel#//evil.example" -> /panel/elegir?siguiente=%2Fpanel (esperado /panel) | pedidos a evil.example: 0
+
+## N2. SEG-E6-01: /panel/elegir?siguiente=<payload>, tocando un negocio
+sign-in: 200
+"/..//evil.example/robo" -> /panel/agenda | pedidos a evil.example: 0
+"/%2e%2e//evil.example/robo" -> /panel/agenda | pedidos a evil.example: 0
+"/%2E%2E/%2Fevil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/.%2e//evil.example/robo" -> /panel/agenda | pedidos a evil.example: 0
+"/a/../..//evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/.//evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/panel/../..//evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/panel/%2e%2e/%2e%2e//evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/invitacion/../..//evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/invitacion/x/..%2f..%2f%2fevil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/%5C%5Cevil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/\\evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/\t/evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"//evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"///evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"https://evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"／／evil.example" -> /panel/agenda | pedidos a evil.example: 0
+"/panel/..;/..//evil.example" -> /panel/evil.example | pedidos a evil.example: 0
+"/panel/%2F%2Fevil.example" -> /panel/agenda | pedidos a evil.example: 0
+
+## N3. SEG-E6-01: /registro?siguiente=<payload>: el callbackURL de la verificación
+sign-up: 200 | callbackURL enviado: /ingresar?verificado=1&siguiente=%2Fpanel | URL siguiente: /registro/revisa-tu-email?siguiente=%2Fpanel
+link del email: callbackURL = /ingresar?verificado=1&siguiente=%2Fpanel
+al abrir el link -> /ingresar?verificado=1&siguiente=%2Fpanel | pedidos a evil.example: 0
+
+## N4. SEG-E6-08 en el flujo real: reserva en /seg-r6-a/reservar y descarga del .ics
+POST de la reserva: 201
+archivo: turno-seg-r6-a-2026-12-28.ics | CR/LF sueltos: 0 | líneas > 75 octetos: 0
+contenido:
+    BEGIN:VCALENDAR
+    VERSION:2.0
+    PRODID:-//BENi//Turnos//ES
+    CALSCALE:GREGORIAN
+    METHOD:PUBLISH
+    BEGIN:VEVENT
+    UID:2a5f58d1-3385-4946-9980-c520c10b0f9a@beni
+    DTSTAMP:20261226T103522Z
+    DTSTART:20261228T120000Z
+    DTEND:20261228T130000Z
+    SUMMARY:Corte en Seg R6 seg-r6-a
+    DESCRIPTION:Te atiende Ana. Reservado con BENi.
+    END:VEVENT
+    END:VCALENDAR
+    
+Nota N1: el usuario tiene 2 negocios y ninguno activo, así que tras ingresar el panel lo lleva a /panel/elegir con el siguiente ya saneado (siguiente=%2Fpanel). Con '/panel/..;/..//evil.example' el navegador normaliza a /panel/evil.example: mismo origen (404 del panel).
+Nota N1-N3: el script se corrió dos veces porque la primera se cortó en N4 (selector de hora); N1-N3 dieron lo mismo en las dos corridas. Los 4 usuarios y 4 negocios de las dos corridas se borraron por id.
+
+## G. Regresiones (2026-12-26T10:35:52.607Z), negocio seg-r6-a, día 2026-12-31
+G1. 8 reservas simultáneas al mismo horario, teléfonos distintos: 201,409,409,409,409,409,409,409
+G2. 8 pedidos idénticos simultáneos (doble toque): 201,201,201,201,201,429,429,429 | ids distintos entre los 201: 1
+    turnos creados a las 11:00: 1
+G3. 409: 409 SLOT_TAKEN | ¿contiene nombres, emails o teléfonos de otros clientes? false | claves: ["code","message"]
+G4. POST público con text/plain: 415
+G4. POST público con application/x-www-form-urlencoded: 415
+G5. 11 pedidos con la misma x-real-ip y X-Forwarded-For distinto: 422,422,422,422,422,422,422,422,422,422,429
+G6. cabeceras de /seg-r6-a: {"status":200,"csp":"frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'","xfo":"DENY","nosniff":"nosniff","hsts":"max-age=63072000; includeSubDomains","referrer":"strict-origin-when-cross-origin","x-powered-by":null}
+G7. marca x-beni-slug-inexistente enviada por el cliente sobre un negocio real: 200
+G8. negocio suspendido (solo seg-r6-a, restaurado a 'prueba' enseguida): POST -> 423 BOOKING_UNAVAILABLE | availability -> 423
+G9. GET público de seg-r6-a: ¿expone client_name/clientName o emails de clientes? false
+
+## U. Pruebas unitarias de las correcciones (vitest, proyecto unit)
+npx vitest run --project unit src/ui/format.test.ts src/ui/reserva.test.ts src/proxy.test.ts src/server/slug-cache.test.ts
+ Test Files  4 passed (4) | Tests  68 passed (68)
+
+## D. Dependencias y secretos en b8ea19f..f0da1ee
+git diff --stat b8ea19f..HEAD -- package.json package-lock.json: sin cambios. Búsqueda de postgres://, SECRET=, sk_, BEGIN key y contraseñas literales en el diff: 0 coincidencias.
+
+## L. Limpieza (por id: negocios y usuarios guardados por los scripts; claves de límite por IP de prueba y por HMAC de teléfono)
+Limpieza intermedia, tras la primera corrida cortada de R: {"businesses":2,"deleted":{"notification":4,"appointment":2,"client":1,"service_professional":2,"weekly_schedule":14,"service":2,"professional":2,"subscription":2,"business":2,"outbox":2}}
+Limpieza final:
+{"businesses":6,"users":4,"ips":233,"deleted":{"notification":9,"manage_token":0,"appointment_change":0,"appointment":6,"client":5,"time_off":0,"invitation":0,"membership":4,"service_professional":2,"weekly_schedule":14,"service":2,"professional":6,"subscription":6,"business":6,"session":50,"account":4,"two_factor":0,"membership_user":0,"user":4,"verification":0,"app_rate_limit_ip":58,"app_rate_limit":40,"rate_limit(auth)":58,"outbox":14},"left":{"biz":0,"users":0,"clients":0}}
+0|0|0|2|0|0
+Además: 2 contadores public-get de IP de prueba (198.51.100.250, 192.0.2.36) y 1 email de prueba (seg.r6.doble@) que no estaban en las listas: borrados por clave y por archivo.
+Verificación final: 0 negocios seg-r6-*, 0 usuarios seg.r6.*, 0 fichas, 0 contadores de las IP de prueba, 0 emails seg.r6/seg-r6 en .data/outbox. Las 6 filas de verification recientes son de 10:12-10:18 UTC, antes de esta corrida (10:28): no son de Seguridad y no se tocaron.
+
+## Procesos
+beni-fe-db-1 (127.0.0.1:5435): COMPOSE_PROJECT_NAME=beni-fe DB_PORT=5435 docker compose up -d --wait db; db:migrate (8 migraciones, incluida 0007) y db:seed. Al final: docker compose stop db y rm -f db. Volúmenes beni-fe_beni_pgdata y beni-fe_beni_pgdata_test conservados.
+next start 127.0.0.1:3120: PID 20372 (hijo de cmd 20760), parado con taskkill /PID 20760 /T /F; puerto 3120 libre.
+.next/ regenerado con npm run build sobre f0da1ee. Sin tocar supabase_* ni BENi-wt-backend.

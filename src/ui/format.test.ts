@@ -57,6 +57,72 @@ describe("safeNextPath", () => {
     expect(safeNextPath("javascript:alert(1)")).toBe("/panel");
     expect(safeNextPath(null, "/x")).toBe("/x");
   });
+
+  it("acepta las rutas legítimas de la lista", () => {
+    expect(safeNextPath("/panel")).toBe("/panel");
+    expect(safeNextPath("/panel/agenda?dia=2026-12-26")).toBe("/panel/agenda?dia=2026-12-26");
+    expect(safeNextPath("/panel/horarios")).toBe("/panel/horarios");
+    expect(safeNextPath("/invitacion/x")).toBe("/invitacion/x");
+    expect(safeNextPath("/panel/./agenda")).toBe("/panel/agenda");
+  });
+
+  it("SEG-E6-01: valida después de normalizar (payloads del informe)", () => {
+    for (const payload of [
+      "/..//evil.example/robo",
+      "/%2e%2e//evil.example/robo",
+      "/%2E%2E//evil.example/robo",
+      "/.%2e//evil.example/robo",
+      "/a/../..//x",
+      "/.//x",
+      "/panel/../..//evil.example",
+      "/panel/%2e%2e/%2e%2e//evil.example",
+      "/invitacion/../..//evil.example",
+    ]) {
+      expect(safeNextPath(payload), payload).toBe("/panel");
+    }
+  });
+
+  it("rechaza contrabarras, esquemas, hosts, control y escapes", () => {
+    for (const payload of [
+      "\\\\evil.example",
+      "/\\evil.example",
+      "/\\/evil.example",
+      "/%5Cevil.example",
+      "/%5cevil.example",
+      "/panel/%5C%5Cevil.example",
+      "/%2F%2Fevil.example",
+      "/panel%2F..%2F..%2F%2Fevil.example",
+      "https://evil.example",
+      "HTTPS://evil.example",
+      "https:evil.example",
+      "https:/evil.example",
+      "javascript:alert(1)",
+      "JavaScript:alert(1)",
+      " /panel",
+      "/\t/evil.example",
+      "/\n/evil.example",
+      "/\r/evil.example",
+      "/panel\u0000",
+      "/panel/%09",
+      "/panel/%00",
+      "//evil.example/panel",
+      "///evil.example",
+      "/@evil.example",
+      "/PANEL",
+      "/Panel/agenda",
+      "/INVITACION/x",
+      "/panelx",
+      "/invitacion/",
+      "/invitacion",
+      "/registro",
+      "/",
+      "panel",
+      "",
+      "/" + "a".repeat(600),
+    ]) {
+      expect(safeNextPath(payload), JSON.stringify(payload)).toBe("/panel");
+    }
+  });
 });
 
 describe("formatArPhone", () => {

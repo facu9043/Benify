@@ -166,6 +166,15 @@ test("cada pantalla: axe, responsive, 44px y 16px en celular", async ({ browser,
     await expect(page.getByText("Se superpone con el tramo de 10:00 a 13:00.")).toBeVisible();
     await revisar(page, "panel-horarios-error", movil, ancho, { panel: true });
 
+    await page.goto("/panel/configuracion");
+    const recordatorio = page.getByRole("checkbox", { name: "Mandar recordatorio por email" });
+    if (!(await recordatorio.isChecked())) await recordatorio.check();
+    await page.getByLabel("¿Cuánto antes?").fill("0");
+    await page.getByRole("button", { name: "Guardar ajustes" }).click();
+    await expect(page.getByText("Entre 1 y 72 horas.")).toBeVisible();
+    await page.getByLabel("¿Cuánto antes?").scrollIntoViewIfNeeded();
+    await revisar(page, "panel-configuracion-error", movil, ancho, { panel: true });
+
     await page.goto("/panel/pagina");
     await page.getByLabel("Color", { exact: true }).fill("#f5e642");
     await expect(page.getByText("Ajustamos tu color para que se lea bien")).toBeVisible();

@@ -72,12 +72,41 @@ export async function idDeUsuario(actor: Actor): Promise<string> {
 
 /** Violaciones serias o críticas de axe (WCAG 2.x A/AA). */
 export async function revisarAxe(page: Page, pantalla: string) {
+  // A mitad de un fundido axe mide el contraste con la opacidad parcial: se espera a que terminen.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const graves = result.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
   expect(graves, `${pantalla}: violaciones serias de axe`).toEqual([]);
+  await textoRojoSobrePaper(page, pantalla);
   return result.violations.length;
+}
+
+/**
+ * QA-E6-01: todo texto rojo (#e7000b) visible se apoya en paper (#fff, 4,77:1).
+ * El fondo efectivo es el primer fondo opaco subiendo por los ancestros.
+ */
+export async function textoRojoSobrePaper(page: Page, pantalla: string) {
+  const fuera = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("body *")) {
+      if (getComputedStyle(el).color !== "rgb(231, 0, 11)") continue;
+      const conTexto = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "");
+      if (!conTexto || el.getBoundingClientRect().width === 0) continue;
+      let fondo = "rgb(255, 255, 255)";
+      for (let a: HTMLElement | null = el; a; a = a.parentElement) {
+        const bg = getComputedStyle(a).backgroundColor;
+        if (bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") {
+          fondo = bg;
+          break;
+        }
+      }
+      if (fondo !== "rgb(255, 255, 255)") out.push(`${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 40)}" sobre ${fondo}`);
+    }
+    return out;
+  });
+  expect(fuera, `${pantalla}: texto rojo fuera de paper`).toEqual([]);
 }
 
 /** Sin scroll horizontal: nada se sale del ancho de la pantalla. */
@@ -96,6 +125,7 @@ export async function objetivos44(page: Page, pantalla: string) {
     for (const el of nodes) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
+      if (el.closest("[aria-hidden=true]")) continue;
       if (el.matches("input[type=checkbox], input[type=radio]")) {
         const label = el.closest("label");
         const lr = label?.getBoundingClientRect();

@@ -25,7 +25,7 @@ Dueño: Backend. El contrato es `etapa-6.md` (del Líder). Tipos y esquemas para
 | 422 | `TOO_MANY_FUTURE_APPOINTMENTS` | Ese teléfono ya tiene `maxFuturePerPhone` turnos futuros confirmados |
 | 423 | `BOOKING_UNAVAILABLE` | Reservas pausadas, negocio sin publicar o suspendido |
 
-Orden de los controles del `POST`: `Content-Type`, límite por IP, slug, reservas abiertas, validación, honeypot, límite por teléfono, ids, transacción.
+Orden de los controles del `POST`: `Content-Type`, límite por IP, slug, reservas abiertas, validación, límite por teléfono, ids y, en la transacción, reintento, anticipación y horario (422), hueco libre (409) y tope de turnos futuros (422). El honeypot recorre los mismos controles salvo reintento y tope, sin crear turno ni ficha ni enviar nada.
 
 ## Detalles que Frontend necesita
 - `priceCents: null` = precios ocultos; `0` = "Consultar".
@@ -39,9 +39,14 @@ Orden de los controles del `POST`: `Content-Type`, límite por IP, slug, reserva
 
 ## Reservas
 - Las altas online de un mismo negocio se procesan de a una (candado de transacción); la disponibilidad se recalcula adentro. La restricción `appointment_no_overlap` cubre las demás escrituras.
-- **Reintentos** (HU-RES-03, CL-18): mismo teléfono, mismo nombre, mismo servicio, mismo inicio (y profesional, si se eligió uno) sobre un turno confirmado devuelve ese turno con 201, sin crear ni enviar nada. Con otro nombre es una reserva nueva.
-- Ficha del cliente (D-39): se unifica por `phone_key`; nombre y email se actualizan si la reserva se concreta.
-- La confirmación por email va solo al email escrito en ese pedido (no al guardado en la ficha), así `emailSent` no revela datos de la ficha.
+- **Reintentos** (HU-RES-03, CL-18, D-47): devuelve el turno existente con 201, sin crear ni enviar nada, solo si coinciden el teléfono (`phone_key`), servicio, inicio (y profesional, si se eligió uno) y, exactamente, `client_name` y `client_email` guardados en ESE turno, que además tiene que ser online, estar confirmado y haberse creado hace menos de 10 minutos. Si no, es una reserva nueva (409 si el hueco está ocupado).
+- Ficha del cliente (D-39, D-47): se unifica por `phone_key`; se crea con los datos del pedido y una reserva anónima no la modifica. Cada turno guarda `client_name` y `client_email`.
+- Confirmación y aviso al negocio usan los datos del turno (no los de la ficha).
+
+## 404 de la página pública (D-45, D-48)
+- El Proxy responde 404 para slugs inexistentes. Con la IP confiable, a partir del 404 número 61 en un minuto responde **429** (texto plano, `Retry-After`, `no-store`) sin consultar la base. Los negocios que ya están en caché siguen respondiendo; uno que no está en caché también recibe 429 desde esa IP hasta que venza la ventana. Sin IP confiable no se limita.
+- Caché de la página (`src/app/[slug]/datos.ts`): tag `pagina-publica:{businessId}`. Las mutaciones llaman a `invalidatePublicPage` (`src/server/public-cache.ts`, `revalidateTag` con `expire: 0`); una prueba unitaria exige que toda ruta que guarda lo haga o esté exceptuada. Lo que se cambie fuera de la API (p. ej. suspender una suscripción en la base) tarda hasta 60 s. La invalidación es por proceso: con varias instancias hace falta un manejador de caché compartido.
+- Caché de slugs: positivos (60 s) y negativos (10 s) separados, LRU, 5000 entradas cada uno. Caché y contador son en memoria, por proceso.
 
 ## Notificaciones
 `confirmacion` al cliente (si dejó email) y `aviso_negocio_nueva` al `contactEmail` del negocio (o al dueño) y al profesional con login. Se registran en `notification` dentro de la transacción y se envían después: `enviado` o `fallido`. Un envío fallido no deshace el turno. Todavía nadie reintenta los `fallido`/`pendiente` (etapa 7).

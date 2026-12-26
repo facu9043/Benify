@@ -14,10 +14,30 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // QA-G-04: en `next dev` el indicador y el aviso de "Insights" tapaban el pie del menú del panel.
+  // `devIndicators` no oculta los Insights: para eso, solo se validan las rutas que exportan `instant`.
+  devIndicators: false,
+  experimental: { instantInsights: { validationLevel: "manual-warning" } },
   // `next dev` registra cada URL: las que llevan el token de invitación quedan afuera.
   logging: { incomingRequests: { ignore: [/\/api\/v1\/invitations\//, /\/invitacion\//] } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
+  },
+  // D-45: lo que `src/proxy.ts` marcó como inexistente va a una dirección sin ruta, que responde 404. Las
+  // direcciones son las mismas de su matcher, así ningún pedido llega acá sin pasar por el Proxy.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        "/((?!(?:panel|ingresar|registro|favicon\\.ico)(?:/|\\.rsc|$))[^/]+)",
+        "/((?!(?:media|invitacion)/)[^/]+)/reservar",
+      ].map((source) => ({
+        source,
+        has: [{ type: "header" as const, key: "x-beni-slug-inexistente" }],
+        destination: "/negocio--no-encontrado/sin-ruta",
+      })),
+      afterFiles: [],
+      fallback: [],
+    };
   },
   cacheComponents: true,
   partialPrefetching: true,

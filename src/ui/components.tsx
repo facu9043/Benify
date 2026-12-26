@@ -2,12 +2,9 @@
 
 import { CircleCheck, CircleX, RotateCw, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
+import { Icono } from "./icono";
 
-export const STROKE = 1.75;
-
-export function Icono({ icon: Icon, small = false, className = "" }: { icon: LucideIcon; small?: boolean; className?: string }) {
-  return <Icon aria-hidden="true" focusable="false" strokeWidth={STROKE} className={`icono ${small ? "icono--s" : ""} ${className}`} />;
-}
+export { Icono } from "./icono";
 
 export interface FieldProps {
   id: string;

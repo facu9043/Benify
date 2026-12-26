@@ -1,0 +1,64 @@
+# Seguridad etapa 6 — pruebas en navegador real (2026-12-26T09:49:43.618Z)
+Chromium 161.0.8219.4 (Playwright del repo, headless). App en http://localhost:3120 (next start, producción). Las visitas a evil.example se interceptan con page.route y nunca salen a la red.
+
+## N1. XSS almacenado: página pública, flujo de reserva y confirmación
+/seg-e6-a: {"imgX":0,"svg":0,"inlineHandlers":0,"title":"<img src=x onerror=alert('nombre')> · Reservá tu turno","marca":"#be185d"} diálogos: 0
+/seg-e6-a/reservar: diálogos 0 img[src=x]: 0
+honeypot visible para un humano: true | tabindex: -1
+confirmación mostrada; diálogos: 0 | img[src=x]: 0 | errores JS: 0
+archivo: turno-seg-e6-a-2026-12-28.ics
+contenido del .ics (CRLF mostrados como ⏎):
+  BEGIN:VCALENDAR
+  VERSION:2.0
+  PRODID:-//BENi//Turnos//ES
+  CALSCALE:GREGORIAN
+  METHOD:PUBLISH
+  BEGIN:VEVENT
+  UID:b6d80a71-c68d-47c6-9393-184941aa8289@beni
+  DTSTAMP:20261226T094946Z
+  DTSTART:20261228T130000Z
+  DTEND:20261228T133000Z
+  SUMMARY:<img src=x onerror=alert('serv')>\;\,\\ en <img src=x onerror=alert
+   ('nombre')>
+  LOCATION:"><img src=x onerror=alert('dir')> \; \, \\ calle
+  DESCRIPTION:Te atiende <script>alert('pro')</script>. Reservado con BENi.
+  END:VEVENT
+  END:VCALENDAR
+  
+propiedades: BEGIN,VERSION,PRODID,CALSCALE,METHOD,BEGIN,UID,DTSTAMP,DTSTART,DTEND,SUMMARY,LOCATION,DESCRIPTION,END,END | ¿líneas sueltas sin CRLF? false | ¿CR sueltos? false
+
+## N2. XSS almacenado en el panel (dueño A)
+cookies en el navegador: [{"name":"better-auth.session_token","httpOnly":true,"secure":false,"sameSite":"Lax"}]
+document.cookie ve la sesión: false
+/panel/agenda diálogos acumulados: 0 img[src=x]: 0
+/panel/servicios diálogos acumulados: 0 img[src=x]: 0
+/panel/servicios/2232f1b4-382e-421c-a127-68565fc661cf diálogos acumulados: 0 img[src=x]: 0
+/panel/equipo diálogos acumulados: 0 img[src=x]: 0
+/panel/equipo/3300abe0-84f5-4478-a569-7d51a31a75ab diálogos acumulados: 0 img[src=x]: 0
+/panel/horarios diálogos acumulados: 0 img[src=x]: 0
+/panel/bloqueos diálogos acumulados: 0 img[src=x]: 0
+/panel/pagina diálogos acumulados: 0 img[src=x]: 0
+/panel/configuracion diálogos acumulados: 0 img[src=x]: 0
+/panel/mas diálogos acumulados: 0 img[src=x]: 0
+
+
+## N3. Open redirect con ?siguiente=
+ingresar?siguiente=/..//evil.example/robo -> URL final: http://evil.example/robo | pedidos a evil.example: 1
+ingresar?siguiente=/%2e%2e//evil.example/robo -> URL final: http://evil.example/robo | pedidos a evil.example: 1
+ingresar?siguiente=//evil.example/robo -> URL final: http://localhost:3120/panel/agenda | pedidos a evil.example: 0
+ingresar?siguiente=/\evil.example/robo -> URL final: http://localhost:3120/panel/agenda | pedidos a evil.example: 0
+ingresar?siguiente=https://evil.example/robo -> URL final: http://localhost:3120/panel/agenda | pedidos a evil.example: 0
+ingresar?siguiente=/panel/servicios -> URL final: http://localhost:3120/ingresar?siguiente=%2Fpanel%2Fservicios | pedidos a evil.example: 0
+panel/elegir?siguiente=/..//evil.example/robo (clic en el negocio) -> URL final: http://evil.example/robo | pedidos a evil.example: 1
+control (otra IP; el anterior agotó el límite de 5 ingresos por minuto de esa IP): ingresar?siguiente=/panel/servicios -> URL final: http://localhost:3120/panel/servicios
+
+## N4. Comprobación directa de las funciones del cliente (npx tsx, src/ui/format.ts y src/ui/reserva.ts)
+safeNextPath("/..//evil.example/robo") = "//evil.example/robo"
+safeNextPath("/%2e%2e//evil.example") = "//evil.example"
+safeNextPath("/./evil") = "/evil"
+safeNextPath("/panel/../..//evil.example") = "//evil.example"
+safeNextPath("//evil.example") = "/panel"
+safeNextPath("/\\evil.example") = "/panel"
+safeNextPath("/panel/servicios?x=1") = "/panel/servicios?x=1"
+generarIcs con CR suelto en el título (solo si el dato llegara sin pasar por la API): "SUMMARY:A\rB"
+Honeypot: el campo está en .trampa (globals.css:523, position:absolute; left:-10000px), con tabindex=-1, aria-hidden y autocomplete=off. Playwright lo informa 'visible' porque tiene tamaño 1x1 fuera de pantalla.

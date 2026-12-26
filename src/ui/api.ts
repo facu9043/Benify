@@ -7,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     readonly fields: Record<string, string> = {},
     readonly retryAfter: number | null = null,
+    /** Cuerpo completo de la respuesta (p. ej. `availability` en el 409 `SLOT_TAKEN`). */
+    readonly body: unknown = null,
   ) {
     super(message);
   }
@@ -58,6 +60,7 @@ export async function request<T>(method: string, path: string, body?: Body): Pro
       error.message ?? "",
       raw.error?.fields ?? {},
       parseRetryAfter(res),
+      data,
     );
   }
   return data as T;

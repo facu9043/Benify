@@ -1,0 +1,161 @@
+== Etapa 6, D-45: 404 real con src/proxy.ts (Backend)
+
+Documentación de Next 16 leída (node_modules/next/dist/docs/app):
+- api-reference/file-conventions/proxy.md: src/proxy.ts, export proxy + config.matcher (constantes); corre en Node.js por defecto y 'runtime' no se puede configurar, así que usa el driver postgres.
+- getting-started/proxy.md: no es para consultas lentas; 'use cache' no tiene efecto (por eso la caché en memoria propia).
+- guides/streaming.md: con Cache Components la respuesta sale con 200; para un 404 usar Proxy.
+
+Alternativas probadas en build de producción (next start -H 127.0.0.1) y descartadas:
+1) NextResponse.rewrite(..., {status:404}): 500/timeout. Next normaliza 127.0.0.1 a localhost, el origen no coincide con el del servidor, trata el rewrite como externo y lo reenvía por HTTP a sí mismo ('Failed to proxy http://localhost:3100/...', bucle).
+2) NextResponse.next({status:404}): el render de /[slug] pisa el estado con 200.
+3) Rewrite a una página propia que renderiza la pantalla: 200. Con notFound() en ella: 404 pero HTML <html id=__next_error__> sin contenido renderizado en el servidor.
+Elegida: el Proxy marca el pedido con una cabecera (y descarta la que mande el navegador); next.config.ts reescribe (beforeFiles) a una dirección sin ruta; Next responde 404 con app/not-found.tsx renderizada en el servidor.
+
+== curl contra build de producción en 127.0.0.1:3100 (base 5435)
+columnas: estado, content-type | ruta | apariciones de: pantalla 'No encontramos este negocio' (h1), contenido de package.json, --color-brand:
+200 text/html; charset=utf-8                     | /demo-barberia                       | h1:0 pkg:0 marca:1
+200 text/html; charset=utf-8                     | /demo-barberia/reservar              | h1:0 pkg:0 marca:1
+200 text/html; charset=utf-8                     | /demo-unas                           | h1:0 pkg:0 marca:1
+404 text/html; charset=utf-8                     | /no-existe-xyz                       | h1:1 pkg:0 marca:0
+404 text/html; charset=utf-8                     | /no-existe-xyz/reservar              | h1:1 pkg:0 marca:0
+404 text/html; charset=utf-8                     | /package.json                        | h1:1 pkg:0 marca:0
+404 text/html; charset=utf-8                     | /robots.txt                          | h1:1 pkg:0 marca:0
+404 text/html; charset=utf-8                     | /panel/reservar                      | h1:1 pkg:0 marca:0
+404 text/html; charset=utf-8                     | /api                                 | h1:1 pkg:0 marca:0
+404 text/html; charset=utf-8                     | /media                               | h1:1 pkg:0 marca:0
+404 text/html; charset=utf-8                     | /ruta-que-no-existe-qa               | h1:1 pkg:0 marca:0
+404 text/html; charset=utf-8                     | /media/%2e%2e/%2e%2e/package.json    | h1:1 pkg:0 marca:0
+404                                              | /media/..%2f..%2fpackage.json        | h1:0 pkg:0 marca:0
+308                                              | /media/                              | h1:0 pkg:0 marca:0
+404 application/json                             | /api/v1/public/no-existe             | h1:0 pkg:0 marca:0
+200 text/html; charset=utf-8                     | /panel                               | h1:0 pkg:0 marca:0
+200 text/html; charset=utf-8                     | /panel/agenda                        | h1:0 pkg:0 marca:0
+200 text/html; charset=utf-8                     | /ingresar                            | h1:0 pkg:0 marca:0
+200 text/html; charset=utf-8                     | /registro                            | h1:0 pkg:0 marca:0
+200 text/html; charset=utf-8                     | /invitacion/abc                      | h1:0 pkg:0 marca:0
+200 image/x-icon                                 | /favicon.ico                         | h1:0 pkg:0 marca:0
+401 application/json                             | /api/v1/panel/me                     | h1:0 pkg:0 marca:0
+
+-- Sin --path-as-is (curl/navegador normalizan los puntos)
+404 http://127.0.0.1:3100/media/%2e%2e/%2e%2e/package.json
+-- /api/v1/public/no-existe (cuerpo)
+{"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}} [404]
+-- Cabeceras de /no-existe-xyz
+HTTP/1.1 404 Not Found
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+x-nextjs-cache: HIT
+x-nextjs-prerender: 1
+x-nextjs-prerender: 1
+x-nextjs-stale-time: 300
+Content-Type: text/html; charset=utf-8
+Content-Length: 9115
+
+-- La cabecera interna mandada por el cliente se ignora
+200 /demo-barberia
+-- Pedidos RSC (navegación del cliente)
+307 /demo-barberia
+404 /no-existe-xyz
+-- Conexiones a la base por rol (un solo proceso de app)
+beni|1
+beni_app|1
+-- Log del servidor
+▲ Next.js 16.5.3
+- Local:         http://127.0.0.1:3100
+- Network:       http://127.0.0.1:3100
+✓ Ready in 213ms
+
+✓ Running next.config.ts took 47ms
+
+== npm test
+ Test Files  13 passed (13)
+      Tests  225 passed (225)
+== npm run test:db (db-test en 5436)
+ Test Files  15 passed (15)
+      Tests  389 passed (389)
+== npm run lint
+> eslint
+
+== npm run typecheck
+Generating route types...
+✓ Types generated successfully
+== npm run build
+✓ Compiled successfully in 1318ms
+├ ○ /_not-found
+ƒ Proxy (Middleware)
+
+== E2E de QA: E2E_DATABASE_URL=...localhost:5435/beni npm run test:e2e (puerto 3130)
+  ok  16 [escritorio] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout (149ms)
+  ok  18 [escritorio] › tests\e2e\cabeceras.spec.ts:20:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Powered-By (621ms)
+  ok  19 [escritorio] › tests\e2e\cabeceras.spec.ts:38:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › las respuestas de la API (JSON 401, error de auth, media 404) tambien las traen y no se cachean (196ms)
+  ok  20 [escritorio] › tests\e2e\cabeceras.spec.ts:53:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › el navegador hace cumplir X-Frame-Options/frame-ancestors: la pagina no se puede incrustar (655ms)
+  ok  21 [escritorio] › tests\e2e\cabeceras.spec.ts:68:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › CORS: una pagina de otro origen no puede leer la API con las cookies del usuario (85ms)
+  ok  22 [escritorio] › tests\e2e\cabeceras.spec.ts:89:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › HSTS: se informa que trae el servidor en modo produccion local (98ms)
+  ok  37 [escritorio] › tests\e2e\flujo-dueno.spec.ts:239:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-NEG-04 / RNF-SEG-07: logo y portada reales se reprocesan a WebP sin EXIF; los falsos dan 415; los de mas de 2 MB dan 413 (16.6s)
+  ok  38 [escritorio] › tests\e2e\flujo-dueno.spec.ts:317:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › RNF-SEG-07: /media solo sirve .webp propios y rechaza recorridos de directorio (32ms)
+  ok  59 [escritorio] › tests\e2e\frontend\reserva.spec.ts:451:1 › slug inexistente: 404 sin color de marca (385ms)
+  ok  65 [escritorio] › tests\e2e\multi-negocio.spec.ts:122:3 › multi-negocio y aislamiento (HU-MT-01, decision 14) › IDs cruzados: con A activo, cada ruta con ids de otro negocio responde 404 igual que un id inexistente y no cambia nada (825ms)
+  ok  75 [escritorio] › tests\e2e\retest-etapa-4-5.spec.ts:216:3 › re-test de las correcciones de QA de las etapas 4-5 › OBS-1 / D-41: el profesional lee y edita su horario; el de otro 403; otro negocio 404 (325ms)
+  ok  98 [movil-pixel] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout (123ms)
+  ok 100 [movil-pixel] › tests\e2e\cabeceras.spec.ts:20:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Powered-By (638ms)
+  ok 101 [movil-pixel] › tests\e2e\cabeceras.spec.ts:38:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › las respuestas de la API (JSON 401, error de auth, media 404) tambien las traen y no se cachean (228ms)
+  ok 102 [movil-pixel] › tests\e2e\cabeceras.spec.ts:53:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › el navegador hace cumplir X-Frame-Options/frame-ancestors: la pagina no se puede incrustar (649ms)
+  ok 103 [movil-pixel] › tests\e2e\cabeceras.spec.ts:68:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › CORS: una pagina de otro origen no puede leer la API con las cookies del usuario (73ms)
+  ok 104 [movil-pixel] › tests\e2e\cabeceras.spec.ts:89:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › HSTS: se informa que trae el servidor en modo produccion local (97ms)
+  -  119 [movil-pixel] › tests\e2e\flujo-dueno.spec.ts:239:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-NEG-04 / RNF-SEG-07: logo y portada reales se reprocesan a WebP sin EXIF; los falsos dan 415; los de mas de 2 MB dan 413
+  -  120 [movil-pixel] › tests\e2e\flujo-dueno.spec.ts:317:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › RNF-SEG-07: /media solo sirve .webp propios y rechaza recorridos de directorio
+  ok 141 [movil-pixel] › tests\e2e\frontend\reserva.spec.ts:451:1 › slug inexistente: 404 sin color de marca (392ms)
+  -  147 [movil-pixel] › tests\e2e\multi-negocio.spec.ts:122:3 › multi-negocio y aislamiento (HU-MT-01, decision 14) › IDs cruzados: con A activo, cada ruta con ids de otro negocio responde 404 igual que un id inexistente y no cambia nada
+  -  157 [movil-pixel] › tests\e2e\retest-etapa-4-5.spec.ts:216:3 › re-test de las correcciones de QA de las etapas 4-5 › OBS-1 / D-41: el profesional lee y edita su horario; el de otro 403; otro negocio 404
+  ok 180 [movil-iphone] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout (125ms)
+  ok 182 [movil-iphone] › tests\e2e\cabeceras.spec.ts:20:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Powered-By (627ms)
+  ok 183 [movil-iphone] › tests\e2e\cabeceras.spec.ts:38:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › las respuestas de la API (JSON 401, error de auth, media 404) tambien las traen y no se cachean (165ms)
+  ok 184 [movil-iphone] › tests\e2e\cabeceras.spec.ts:53:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › el navegador hace cumplir X-Frame-Options/frame-ancestors: la pagina no se puede incrustar (636ms)
+  ok 185 [movil-iphone] › tests\e2e\cabeceras.spec.ts:68:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › CORS: una pagina de otro origen no puede leer la API con las cookies del usuario (73ms)
+  ok 186 [movil-iphone] › tests\e2e\cabeceras.spec.ts:89:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › HSTS: se informa que trae el servidor en modo produccion local (100ms)
+  -  201 [movil-iphone] › tests\e2e\flujo-dueno.spec.ts:239:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-NEG-04 / RNF-SEG-07: logo y portada reales se reprocesan a WebP sin EXIF; los falsos dan 415; los de mas de 2 MB dan 413
+  -  202 [movil-iphone] › tests\e2e\flujo-dueno.spec.ts:317:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › RNF-SEG-07: /media solo sirve .webp propios y rechaza recorridos de directorio
+  ok 223 [movil-iphone] › tests\e2e\frontend\reserva.spec.ts:451:1 › slug inexistente: 404 sin color de marca (383ms)
+  -  229 [movil-iphone] › tests\e2e\multi-negocio.spec.ts:122:3 › multi-negocio y aislamiento (HU-MT-01, decision 14) › IDs cruzados: con A activo, cada ruta con ids de otro negocio responde 404 igual que un id inexistente y no cambia nada
+  -  239 [movil-iphone] › tests\e2e\retest-etapa-4-5.spec.ts:216:3 › re-test de las correcciones de QA de las etapas 4-5 › OBS-1 / D-41: el profesional lee y edita su horario; el de otro 403; otro negocio 404
+
+  114 skipped
+  132 passed (4.3m)
+== E2E de Frontend: FE_BASE_URL=http://127.0.0.1:3101 playwright test -c playwright.frontend.config.ts
+Running 28 tests using 1 worker
+  ok  1 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (2.8s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email (1.8s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (3.2s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.8s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (26.2s)
+  ok  6 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (3.7s)
+  ok  7 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (2.9s)
+  ok  8 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.5s)
+  ok  9 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:241:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok 10 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:302:1 › profesional único: el paso del profesional no aparece (472ms)
+  ok 11 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:317:1 › estados del envío: 422, 429 y error de red con reintento (2.9s)
+  ok 12 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:375:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 13 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:407:1 › reservas pausadas (página) y 423 al confirmar (3.0s)
+  ok 14 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:451:1 › slug inexistente: 404 sin color de marca (392ms)
+  -  15 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -  16 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email
+  -  17 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  ok 18 [movil-375] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.9s)
+  ok 19 [movil-375] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (26.8s)
+  ok 20 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (3.5s)
+  ok 21 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (2.9s)
+  ok 22 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.2s)
+  ok 23 [movil-375] › tests\e2e\frontend\reserva.spec.ts:241:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok 24 [movil-375] › tests\e2e\frontend\reserva.spec.ts:302:1 › profesional único: el paso del profesional no aparece (476ms)
+  ok 25 [movil-375] › tests\e2e\frontend\reserva.spec.ts:317:1 › estados del envío: 422, 429 y error de red con reintento (2.8s)
+  ok 26 [movil-375] › tests\e2e\frontend\reserva.spec.ts:375:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 27 [movil-375] › tests\e2e\frontend\reserva.spec.ts:407:1 › reservas pausadas (página) y 423 al confirmar (2.8s)
+  ok 28 [movil-375] › tests\e2e\frontend\reserva.spec.ts:451:1 › slug inexistente: 404 sin color de marca (383ms)
+  3 skipped
+  25 passed (1.9m)

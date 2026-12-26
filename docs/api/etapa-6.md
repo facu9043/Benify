@@ -33,7 +33,7 @@ Comunes:
 - El negocio se resuelve por slug (minúsculas). No existe → `404 NOT_FOUND` (sin distinguir "no publicado").
 - Bloqueos de reserva: `onlineBookingEnabled=false`, `publishedAt` null o `subscription.status='suspendida'` (pregunta K) → `GET` de la página responde con `bookingOpen:false` y `bookingClosedReason: "paused" | "unavailable"`; `availability` y `POST appointments` → `423 BOOKING_UNAVAILABLE`. El fin de prueba NO bloquea.
 - Rate limit por IP (con la IP confiable de D-36): `GET` 120/min, `POST appointments` 10/10 min por IP y 5/10 min por teléfono+negocio. Excedido → `429` con `Retry-After`.
-- Cache: `GET /public/{slug}` puede cachearse 60 s; `availability` `no-store`.
+- Cache: los datos de la página pública (`/{slug}` y `/{slug}/reservar`) se cachean hasta 60 s en el servidor y **se invalida al guardar** (HU-COL-02): marca, datos, logo y portada, servicios, profesionales, horarios, bloqueos, pausa y cada reserva nueva. La siguiente carga ya ve el cambio. La respuesta JSON de `GET /public/{slug}` sigue mandando `Cache-Control: public, max-age=60` (la página no la usa; una copia en el navegador o en un intermediario no se puede invalidar). `availability` es `no-store`.
 
 ### `GET /api/v1/public/{slug}`
 ```json
@@ -71,9 +71,9 @@ Body:
   "client": { "name": "Ana", "phone": "11 5555-0000", "email": null },
   "comment": null, "acceptPrivacy": true, "website": "" }
 ```
-- `website` es un honeypot: si viene con texto → responder 201 falso sin crear nada (y log).
+- `website` es un honeypot: si viene con texto → responder 201 falso sin crear nada (y log). Antes pasa por los mismos controles que una reserva real (límite por teléfono, ids, anticipación, horario y hueco libre: 404, 422, 409, 429), para no distinguirse.
 - Validación: nombre 2–80, teléfono normalizado con `src/domain/phone.ts` (obligatorio), email opcional válido, comentario ≤ 300, `acceptPrivacy === true`.
-- En una transacción: buscar o crear el cliente con `findOrCreateClientByPhone` (D-39: unifica por `phone_key`, con y sin 9; la ficha existente conserva su teléfono; nombre y email se actualizan si vienen); verificar `maxFuturePerPhone` (→ `422 TOO_MANY_FUTURE_APPOINTMENTS`); recalcular disponibilidad del inicio pedido con el motor (fuera de horario/bloqueo → `422 OUTSIDE_WORKING_HOURS`; fuera de anticipación → `422 OUTSIDE_BOOKING_WINDOW`); con "any" elegir profesional según §1; insertar `appointment` (`source=online`, snapshot de duración y precio, `occupied_until = ends_at + buffer`, `payment_status=sin_pago`). Violación `23P01` → con "any" reintentar con el siguiente profesional libre (máx. N profesionales); si no queda → `409 SLOT_TAKEN` con `{ error, availability }` de ese día para no perder los datos (HU-DIS-06).
+- En una transacción: buscar o crear el cliente con `findOrCreateClientByPhone` (D-39: unifica por `phone_key`, con y sin 9; la ficha existente conserva su teléfono; y su nombre y email **no se modifican** con una reserva anónima, D-47); si es el mismo pedido reciente, devolver ese turno (reintento); recalcular disponibilidad del inicio pedido con el motor (fuera de horario/bloqueo → `422 OUTSIDE_WORKING_HOURS`; fuera de anticipación → `422 OUTSIDE_BOOKING_WINDOW`); recién entonces verificar `maxFuturePerPhone` (→ `422 TOO_MANY_FUTURE_APPOINTMENTS`, D-48); con "any" elegir profesional según §1; insertar `appointment` (`source=online`, `client_name` y `client_email` de este pedido, snapshot de duración y precio, `occupied_until = ends_at + buffer`, `payment_status=sin_pago`). Violación `23P01` → con "any" reintentar con el siguiente profesional libre (máx. N profesionales); si no queda → `409 SLOT_TAKEN` con `{ error, availability }` de ese día para no perder los datos (HU-DIS-06).
 - Al confirmar: notificaciones por el adaptador local (D-27) — `confirmacion` al cliente si tiene email, `aviso_negocio_nueva` al `contactEmail` del negocio o al dueño, y al profesional si tiene login (decisión 12). Registrar en `notification` (estado `enviado` en el adaptador local). Contenido mínimo de HU-EML-01; sin link de gestión hasta la etapa 7.
 - 201:
 ```json
@@ -101,4 +101,4 @@ Dónde y cómo se mide la línea base: build de producción local (`npm run buil
 No cambian el contrato; el detalle de lo implementado está en `etapa-6-implementacion.md`.
 1. **Borde de la anticipación máxima.** Se implementó §1 (`start < startOfDay(now) + maxAdvanceDays`): con 30, el último día reservable es hoy + 29. HU-DIS-04 ("no más de N días") y CL-04 ("límite inclusivo") admitirían hoy + 30.
 2. **Reintento sin duplicar (HU-RES-03, CL-18).** El contrato no lo dice y la spec lo exige: ver `etapa-6-implementacion.md`, "Reintentos".
-3. **Nombre anterior en el turno (CL-12).** La spec pide conservar en cada turno el nombre usado, pero `appointment` no tiene esa columna. No se implementó (requiere migración y cambiar el modelo de datos).
+3. **Nombre anterior en el turno (CL-12).** Resuelto con D-47: `appointment.client_name` y `client_email` (migración 0007). La ficha ya no toma "el nombre más reciente" desde la reserva pública: se cambia solo desde el panel.

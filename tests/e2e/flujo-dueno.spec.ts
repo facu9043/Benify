@@ -404,8 +404,8 @@ test.describe("flujo completo del duenio por HTTP en el navegador (etapas 4 y 5)
     const [cliente] = await sql<{ id: string }[]>`
       insert into client (business_id, name, phone_e164) values (${state.businessId}, 'Cliente QA', '+5491100000001') returning id`;
     await sql`
-      insert into appointment (business_id, client_id, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, source)
-      values (${state.businessId}, ${cliente!.id}, ${state.professionalId}, ${state.serviceId}, '2030-01-07T13:00:00Z', '2030-01-07T13:45:00Z', '2030-01-07T13:45:00Z', 45, 1500000, 'manual')`;
+      insert into appointment (business_id, client_id, client_name, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, source)
+      values (${state.businessId}, ${cliente!.id}, 'Cliente QA', ${state.professionalId}, ${state.serviceId}, '2030-01-07T13:00:00Z', '2030-01-07T13:45:00Z', '2030-01-07T13:45:00Z', 45, 1500000, 'manual')`;
     const conHistorial = await owner.del(`/api/v1/panel/services/${state.serviceId}`);
     expect(conHistorial.status).toBe(200);
     expect(conHistorial.json).toEqual({ deactivated: true });

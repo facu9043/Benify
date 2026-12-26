@@ -1,0 +1,83 @@
+# Backend: correcciones de QA etapa 6 (2026-12-26, etapa-6/frontend)
+
+## lint
+
+> beni@0.1.0 lint
+> eslint
+
+
+## tc
+
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+
+## unit
+> beni@0.1.0 test
+> vitest run --project unit
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi
+
+
+ Test Files  16 passed (16)
+      Tests  241 passed (241)
+   Start at  08:28:54
+   Duration  1.00s (import 66%, tests 19%, transform 10%, worker 4%)
+
+
+## testdb
+> beni@0.1.0 test:db
+> vitest run --project db
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi
+
+
+ Test Files  16 passed (16)
+      Tests  394 passed (394)
+   Start at  08:26:22
+   Duration  126.50s (tests 85%, import 14%, transform 1%)
+
+
+## build
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+
+## npm run test:e2e (puerto 3130, base beni_qa en 5435)
+Running 315 tests using 1 worker
+  ok  36 [escritorio] › tests\e2e\flujo-dueno.spec.ts:214:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados (232ms)
+  x   80 [escritorio] › tests\e2e\qa-etapa-6.spec.ts:438:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo (2.5s)
+  ok  87 [escritorio] › tests\e2e\qa-etapa-6.spec.ts:722:1 › HU-COL-02: después de guardar el color, la página pública lo usa en la siguiente carga (293ms)
+  -  141 [movil-pixel] › tests\e2e\flujo-dueno.spec.ts:214:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados
+  x  185 [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:438:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo (2.5s)
+  ok 192 [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:722:1 › HU-COL-02: después de guardar el color, la página pública lo usa en la siguiente carga (299ms)
+  -  246 [movil-iphone] › tests\e2e\flujo-dueno.spec.ts:214:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-COL-02: la vista previa no guarda; PUT guarda los tres colores y el contraste; el cliente no puede mandar los calculados
+  x  290 [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:438:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo (2.5s)
+  ok 297 [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:722:1 › HU-COL-02: después de guardar el color, la página pública lo usa en la siguiente carga (277ms)
+    Error: datos con errores: axe
+    +   "color-contrast: #_R_minpfivb_-error > span | #_R_uinpfivb_-error > span",
+    Error: datos con errores: axe
+    +   "color-contrast: #_R_minpfivb_-error > span | #_R_uinpfivb_-error > span",
+    Error: datos con errores: axe
+    +   "color-contrast: #_R_minpfivb_-error > span | #_R_uinpfivb_-error > span",
+  3 failed
+    [escritorio] › tests\e2e\qa-etapa-6.spec.ts:438:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo 
+    [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:438:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo 
+    [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:438:1 › 409 conserva todo lo escrito; validación junto al campo; 422 real tras un bloqueo 
+  123 skipped
+  189 passed (5.8m)
+
+## QA-G-04, next dev en 3100: panel con sesion
+antes (next.config.ts de HEAD):
+  /panel, /panel/servicios, /panel/configuracion, /panel/equipo, /panel/pagina => badge=true aviso=1 Insight
+despues (con devIndicators e instantInsights):
+  /panel, /panel/servicios, /panel/configuracion, /panel/equipo, /panel/pagina => badge=false aviso=no

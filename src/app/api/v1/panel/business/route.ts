@@ -3,6 +3,7 @@ import { parseSlug } from "@/domain/slug";
 import { forbidden, parseInput, pgError, slugTaken, validationError } from "@/server/http/errors";
 import { OWNER, requireMembership, requireSession } from "@/server/http/guards";
 import { readJson, route } from "@/server/http/route";
+import { invalidatePublicPage } from "@/server/public-cache";
 import { createBusiness, getBusinessDto, getBusinessRow, updateBusiness } from "@/server/repos/business";
 
 export const POST = route(async (request) => {
@@ -42,5 +43,6 @@ export const PATCH = route(async (request) => {
     if (!phone && !whatsapp) throw validationError({ phone: "Cargá un teléfono o WhatsApp de contacto" });
   }
   await updateBusiness(businessId, patch);
+  invalidatePublicPage(businessId);
   return Response.json(await getBusinessDto(businessId, role));
 });
