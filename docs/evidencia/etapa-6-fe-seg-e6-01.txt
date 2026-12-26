@@ -1,0 +1,125 @@
+SEG-E6-01 — evidencia Frontend. 2026-12-26T07:01:42-03:00. Rama etapa-6/frontend, base d5ee599 + cambios de este commit.
+Base de datos: beni-fe-db-1 en 127.0.0.1:5435 (beni). Navegador: Chromium de Playwright, proyecto escritorio-1280 (movil-375 se salta a propósito: lógica, no layout).
+
+== npm run lint
+> beni@0.1.0 lint
+> eslint
+exit=0
+
+== npm run typecheck
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+Generating route types...
+✓ Types generated successfully
+exit=0
+
+== npx vitest run --project unit src/ui/format.test.ts --reporter verbose
+ ✓ |unit| src/ui/format.test.ts > textos > slug sugerido 0ms
+ ✓ |unit| src/ui/format.test.ts > textos > iniciales 0ms
+ ✓ |unit| src/ui/format.test.ts > textos > suma dias 0ms
+ ✓ |unit| src/ui/format.test.ts > safeNextPath > solo rutas internas 0ms
+ ✓ |unit| src/ui/format.test.ts > safeNextPath > acepta las rutas legítimas de la lista 0ms
+ ✓ |unit| src/ui/format.test.ts > safeNextPath > SEG-E6-01: valida después de normalizar (payloads del informe) 0ms
+ ✓ |unit| src/ui/format.test.ts > safeNextPath > rechaza contrabarras, esquemas, hosts, control y escapes 0ms
+ ✓ |unit| src/ui/format.test.ts > formatArPhone > se lee y se vuelve a aceptar 0ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:01:55
+   Duration  192ms (import 57%, tests 17%, transform 16%, worker 9%)
+exit=0
+
+== npm test
+> beni@0.1.0 test
+> vitest run --project unit
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi
+ Test Files  13 passed (13)
+      Tests  228 passed (228)
+   Start at  07:01:57
+   Duration  1.01s (import 67%, tests 19%, transform 8%, worker 6%)
+exit=0
+
+== npm run build
+├ ○ /registro
+└ ○ /registro/revisa-tu-email
+ƒ Proxy (Middleware)
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+exit=0
+
+== CONTROL: los tests nuevos contra la versión anterior de safeNextPath (git show HEAD:src/ui/format.ts), después restaurada
+== npx vitest run --project unit src/ui/format.test.ts
+Expected: "/panel"
+Received: "/%5Cevil.example"
+ ❯ src/ui/format.test.ts:123:62
+    121|       "/" + "a".repeat(600),
+    122|     ]) {
+    123|       expect(safeNextPath(payload), JSON.stringify(payload)).toBe("/pa…
+       |                                                              ^
+    124|     }
+    125|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+   Start at  07:02:09
+   Duration  203ms (import 51%, tests 24%, transform 15%, worker 9%)
+exit=1
+
+-- E2E control (build con el código viejo):
+  x  1 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi (1.5s)
+  ok 2 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación (1.2s)
+  x  3 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio (1.1s)
+    Error: pedidos a un host ajeno con /..//evil.example/robo
+    +   "http://evil.example/robo",
+    Error: pedidos a un host ajeno con /panel/elegir?siguiente=/..//evil.example/robo
+    +   "http://evil.example/robo",
+  2 failed
+  1 passed (15.1s)
+warning: in the working copy of 'src/ui/format.ts', LF will be replaced by CRLF the next time Git touches it
+restaurado:  1 file changed, 23 insertions(+), 7 deletions(-)
+
+== E2E con la corrección: siguiente.spec.ts + cuenta.spec.ts (Playwright levanta build + next start en 127.0.0.1:3111 y lo cierra)
+  ok  1 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (2.6s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email (1.7s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (3.0s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi (2.7s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación (1.3s)
+  ok  6 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio (1.1s)
+  -   7 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -   8 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email
+  -   9 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  -  10 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+  -  11 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+  -  12 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+  6 skipped
+  6 passed (23.4s)
+exit=0
+
+== CONTROL unitario, las dos aserciones que fallan con el código viejo:
+AssertionError: /..//evil.example/robo: expected '//evil.example/robo' to be '/panel' // Object.is equality
+AssertionError: "/%5Cevil.example": expected '/%5Cevil.example' to be '/panel' // Object.is equality
+
+== Consumidores de ?siguiente= (todos pasan por safeNextPath o arman la ruta con un valor propio):
+src/app/(cuenta)/ingresar/ingresar-form.tsx:9:import { safeNextPath } from "@/ui/format";
+src/app/(cuenta)/ingresar/ingresar-form.tsx:22:  const siguiente = rawNext ? safeNextPath(rawNext) : null;
+src/app/(cuenta)/ingresar/ingresar-form.tsx:72:  const registroHref = siguiente ? `/registro?siguiente=${encodeURIComponent(siguiente)}` : "/registro";
+src/app/(cuenta)/invitacion/[token]/invitacion.tsx:99:            <Link className="btn btn--tinta" href={`/ingresar?siguiente=${encodeURIComponent(here)}`}>
+src/app/(cuenta)/invitacion/[token]/invitacion.tsx:102:            <Link className="btn btn--borde" href={`/registro?siguiente=${encodeURIComponent(here)}`}>
+src/app/(cuenta)/invitacion/[token]/invitacion.tsx:125:                        window.location.assign(new URL(`/ingresar?siguiente=${encodeURIComponent(here)}`, window.location.origin).href);
+src/app/(cuenta)/registro/registro-form.tsx:9:import { safeNextPath } from "@/ui/format";
+src/app/(cuenta)/registro/registro-form.tsx:19:  const siguiente = rawNext ? safeNextPath(rawNext) : null;
+src/app/(cuenta)/registro/registro-form.tsx:45:      router.push(siguiente ? `/registro/revisa-tu-email?siguiente=${encodeURIComponent(siguiente)}` : "/registro/revisa-tu-email");
+src/app/(cuenta)/registro/registro-form.tsx:99:        <Link className="enlace" href={siguiente ? `/ingresar?siguiente=${encodeURIComponent(siguiente)}` : "/ingresar"}>
+src/app/(cuenta)/registro/revisa-tu-email/revisa-tu-email.tsx:10:import { safeNextPath } from "@/ui/format";
+src/app/(cuenta)/registro/revisa-tu-email/revisa-tu-email.tsx:15:  const siguiente = rawNext ? safeNextPath(rawNext) : null;
+src/app/(cuenta)/registro/revisa-tu-email/revisa-tu-email.tsx:66:        <Link className="btn btn--sec" href={siguiente ? `/ingresar?siguiente=${encodeURIComponent(siguiente)}` : "/ingresar"}>
+src/app/panel/(sin-negocio)/alta/alta-negocio.tsx:59:        if (error instanceof ApiError && error.status === 401) router.replace("/ingresar?siguiente=%2Fpanel%2Falta");
+src/app/panel/(sin-negocio)/elegir/elegir-negocio.tsx:10:import { initials, safeNextPath } from "@/ui/format";
+src/app/panel/(sin-negocio)/elegir/elegir-negocio.tsx:15:  const siguiente = safeNextPath(params.get("siguiente"), "/panel");
+src/app/panel/(sin-negocio)/elegir/elegir-negocio.tsx:29:        if (e instanceof ApiError && e.status === 401) router.replace("/ingresar?siguiente=%2Fpanel%2Felegir");
+src/app/panel/_componentes/panel-context.tsx:30:  return `/ingresar?siguiente=${encodeURIComponent(pathname)}`;
+src/app/panel/_componentes/panel-context.tsx:60:          router.replace(`/panel/elegir?siguiente=${encodeURIComponent(pathname)}`);
+src/app/[slug]/reservar/reserva.tsx:774:        siguiente={siguiente}
+src/app/[slug]/reservar/reserva.tsx:791:        siguiente={siguiente}
+src/ui/format.ts:71: * Destino interno seguro para `?siguiente=`: solo `/panel` (y sus subrutas) o `/invitacion/{token}`.
+src/ui/format.ts:76:export function safeNextPath(raw: string | null | undefined, fallback = "/panel"): string {
