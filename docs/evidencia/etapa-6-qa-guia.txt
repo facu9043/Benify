@@ -1,0 +1,170 @@
+# Validación de docs/PROBAR-EN-TU-PC.md (2026-12-26 08:10:47), PowerShell sobre Windows
+
+PS> git branch --show-current
+etapa-6/frontend
+exit=0
+
+PS> npm ci
+npm warn node_modules/eslint
+npm warn   peer eslint@"^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7" from eslint-plugin-react@7.37.5
+npm warn   node_modules/eslint-config-next/node_modules/eslint-plugin-react
+npm warn     eslint-plugin-react@"^7.37.0" from eslint-config-next@16.5.3
+npm warn     node_modules/eslint-config-next
+npm warn deprecated @esbuild-kit/esm-loader@2.6.5: Merged into tsx: https://tsx.hirok.io
+npm warn deprecated @esbuild-kit/core-utils@3.3.2: Merged into tsx: https://tsx.hirok.io
+
+added 423 packages, and audited 424 packages in 32s
+
+151 packages are looking for funding
+  run `npm fund` for details
+
+4 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn install-scripts 3 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.18.20 (postinstall: node install.js)
+npm warn install-scripts   esbuild@0.25.12 (postinstall: node install.js)
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+exit=0
+
+PS> npm run db:up
+
+> beni@0.1.0 db:up
+> docker compose up -d --wait db
+
+ Network beni-fe_default Creating 
+ Network beni-fe_default Creating 
+ Network beni-fe_default Created 
+ Network beni-fe_default Created 
+ Container beni-fe-db-1 Creating 
+ Container beni-fe-db-1 Created 
+ Container beni-fe-db-1 Starting 
+ Container beni-fe-db-1 Started 
+ Container beni-fe-db-1 Waiting 
+ Container beni-fe-db-1 Healthy 
+exit=0
+
+PS> npm run db:migrate
+
+> beni@0.1.0 db:migrate
+> tsx scripts/migrate.ts
+
+◇ injected env (16) from .env.local
+{
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P06',
+  message: 'schema "drizzle" already exists, skipping',
+  file: 'schemacmds.c',
+  line: '132',
+  routine: 'CreateSchemaCommand'
+}
+{
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P07',
+  message: 'relation "__drizzle_migrations" already exists, skipping',
+  file: 'parse_utilcmd.c',
+  line: '207',
+  routine: 'transformCreateStmt'
+}
+Migraciones aplicadas
+exit=0
+
+PS> npm run db:seed
+
+> beni@0.1.0 db:seed
+> tsx scripts/seed.ts
+
+◇ injected env (16) from .env.local
+demo-barberia: ya existe, se completa lo que falte
+demo-unas: ya existe, se completa lo que falte
+demo-pestanas: ya existe, se completa lo que falte
+SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no definidos: no se crea super-admin
+exit=0
+
+PS> npm run db:down
+
+> beni@0.1.0 db:down
+> docker compose down
+
+ Container beni-fe-db-1 Stopping 
+ Container beni-fe-db-1 Stopped 
+ Container beni-fe-db-1 Removing 
+ Container beni-fe-db-1 Removed 
+ Network beni-fe_default Removing 
+ Network beni-fe_default Removed 
+exit=0
+
+## Navegador, pasada 1 (link copiado como la primera URL http://127.0.0.1:3100/ del archivo, la de la línea "html")
+OK   abrir / 200 BENi
+OK   abrir /demo-barberia 200 Barberia Demo
+OK   abrir /demo-unas 200 Unas Demo
+OK   abrir /demo-pestanas 200 Pestanas Demo
+OK   abrir /no-existe 404 No encontramos este negocio
+OK   reserva como cliente (demo-barberia) 
+OK   registro 
+  contenido del archivo (token recortado):
+{
+  "to": "qa-guia-my4bktwg@example.com",
+  "subject": "Confirmá tu email en BENi",
+  "html": "<p>Para activar tu cuenta confirmá tu email. El enlace vence en 1 hora.</p>\n<p><a href=\"http://127.0.0.1:3100/api/auth/verify-email?token=<token>&amp;callbackURL=%2Fingresar%3Fverificado%3D1\">Confirmar mi email</a></p>",
+  "text": "Para activar tu cuenta confirmá tu email. El enlace vence en 1 hora.\n\nConfirmar mi email: http://127.0.0.1:3100/api/auth/verify-email?token=<token>&callbackURL=%2Fingresar%3Fverificado%3D1"
+}
+FALLA verificación: archivo más nuevo de .data/outbox, copiar link locator.waitFor: Timeout 60000ms exceeded. / Call log: / [2m  - waiting for getByText('Tu email quedó confirmado') to be visible[22m / 
+  url http://127.0.0.1:3100/api/auth/verify-email?token=<redactado>&amp;callbackURL=%2Fingresar%3Fverificado%3D1 {"status":true,"user":null}
+FALLA ingresar locator.fill: Timeout 30000ms exceeded. / Call log: / [2m  - waiting for getByLabel('Email')[22m / 
+  url http://127.0.0.1:3100/api/auth/verify-email?token=<redactado>&amp;callbackURL=%2Fingresar%3Fverificado%3D1 {"status":true,"user":null}
+FALLA alta del negocio locator.fill: Timeout 30000ms exceeded. / Call log: / [2m  - waiting for getByLabel('Nombre del negocio')[22m / 
+  url http://127.0.0.1:3100/api/auth/verify-email?token=<redactado>&amp;callbackURL=%2Fingresar%3Fverificado%3D1 {"status":true,"user":null}
+FALLA cargar un servicio locator.click: Timeout 30000ms exceeded. / Call log: / [2m  - waiting for getByRole('link', { name: 'Nuevo servicio' }).first()[22m / 
+  url http://127.0.0.1:3100/ingresar?siguiente=%2Fpanel%2Fservicios Saltar al contenido BENi Ingresá a tu panel Email Contraseña ¿Te olvidaste la contraseña? Ingresar ¿No tenés cuenta? Creala acá
+FALLA cargar horario (lunes a viernes no: solo 'agregar tramo' el lunes) locator.click: Timeout 30000ms exceeded. / Call log: / [2m  - waiting for getByRole('button', { name: 'Agregar tramo el lunes' })[22m / 
+  url http://127.0.0.1:3100/ingresar?siguiente=%2Fpanel%2Fhorarios Saltar al contenido BENi Ingresá a tu panel Email Contraseña ¿Te olvidaste la contraseña? Ingresar ¿No tenés cuenta? Creala acá
+FALLA bloqueos, equipo y color locator.waitFor: Timeout 60000ms exceeded. / Call log: / [2m  - waiting for getByRole('radio', { name: 'Un día entero' }) to be visible[22m / 
+  url http://127.0.0.1:3100/ingresar?siguiente=%2Fpanel%2Fbloqueos Saltar al contenido BENi Ingresá a tu panel Email Contraseña ¿Te olvidaste la contraseña? Ingresar ¿No tenés cuenta? Creala acá
+OK   agenda dice Próximamente / llega pronto Ingresá a tu panel Email Contraseña ¿Te olvidaste la contraseña? Ingresar ¿No tenés cuenta? Creala acá
+  página: No encontramos este negocio Revisá que la dirección esté bien escrita. Si te pasaron el link, pedilo de nuevo. Turnos online con BENi
+FALLA abrir su página pública y reservar locator.click: Timeout 30000ms exceeded. / Call log: / [2m  - waiting for locator('.talon a.btn--marca')[22m / 
+  url http://127.0.0.1:3100/qa-guia-my4bktwg No encontramos este negocio Revisá que la dirección esté bien escrita. Si te pasaron el link, pedilo de nuevo. Turnos online con BENi
+
+## Navegador, pasada 2 (link tomado de la línea "text")
+OK   abrir / 200 BENi
+OK   abrir /demo-barberia 200 Barberia Demo
+OK   abrir /demo-unas 200 Unas Demo
+OK   abrir /demo-pestanas 200 Pestanas Demo
+OK   abrir /no-existe 404 No encontramos este negocio
+OK   reserva como cliente (demo-barberia) 
+OK   registro 
+OK   verificación: archivo más nuevo de .data/outbox, copiar link 
+OK   ingresar 
+OK   alta del negocio 
+OK   cargar un servicio 
+OK   cargar horario (lunes a viernes no: solo 'agregar tramo' el lunes) 
+OK   bloqueos, equipo y color menú: Agenda Clientes Servicios Horarios Bloqueos y feriados Equipo Mi página y color Configuración TU PÁGINA /qa-guia-my4br0g4 (se abre en otra pestaña)
+OK   agenda dice Próximamente / llega pronto Agenda La agenda llega pronto Próximamente Acá vas a ver los turnos del día y de la semana, marcar quién vino y cargar turnos a mano. Mientras tanto, prepará tu página 1 Elegí el color y subí tu logo 
+OK   abrir su página pública y reservar 
+errores de consola: [
+IDS {"run":"my4br0g4","email":"qa-guia-my4br0g4@example.com","slug":"qa-guia-my4br0g4"}
+
+## Log de next dev (errores y avisos)
+      2 Error: Route "/panel": Could not validate that a segment in your UI has instant navigation.
+      2 Error: Route "/panel/agenda": Could not validate that a segment in your UI has instant navigation.
+      1 Error: Route "/panel/bloqueos": Could not validate that a segment in your UI has instant navigation.
+      1 Error: Route "/panel/equipo": Could not validate that a segment in your UI has instant navigation.
+      1 Error: Route "/panel/horarios": Could not validate that a segment in your UI has instant navigation.
+      1 Error: Route "/panel/pagina": Could not validate that a segment in your UI has instant navigation.
+      4 Error: Route "/panel/servicios": Could not validate that a segment in your UI has instant navigation.
+      1 Error: Route "/panel/servicios/nuevo": Could not validate that a segment in your UI has instant navigation.
+      1 [api] error no previsto | Error: aborted
+      1 ⚠ Warning: Next.js ignored package-lock.json in C:\Users\facundo because it is outside the current Git repository (C:\Users\facundo\Desktop\tiendas web\BENi).
+
+## Acceso desde otro dispositivo de la red (la guía dice 'probalo desde el celular')
+curl http://192.168.1.102:3100/demo-barberia -> 000 (conexión rechazada: npm run dev escucha solo en 127.0.0.1)
+
+## Apagado: en lugar de Ctrl+C se terminó por PID el árbol de npm run dev (2820>2388>13060>14468); después npm run db:down, exit=0

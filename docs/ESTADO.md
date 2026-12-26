@@ -42,6 +42,8 @@ Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110
 
 - Seguridad, re-auditoría de la etapa 6 (2026-12-26, `etapa-6/frontend`, build de `f0da1ee`): usó y ya paró `beni-fe-db-1` (127.0.0.1:5435; migrado hasta 0007, detenido y borrado, volúmenes conservados) y `next start` en 127.0.0.1:3120 (PID 20372, hijo de cmd 20760, parado con taskkill /T). Datos `seg-r6-*` y `seg.r6.*` borrados por id. Informe: `docs/security/etapa-6.md` §Re-auditoría (Apto con reservas: SEG-E6-01/02/03/06/08/09 cerrados; siguen SEG-E6-05 Media y SEG-E6-04 Baja para el Director, SEG-E6-07 diferido por D-49; nuevos SEG-E6-13 y SEG-E6-14, Baja). Evidencia: `docs/evidencia/etapa-6-seg-reaudit.txt`.
 
+- QA, etapa 6 y pantallas 4–5 (2026-12-26, `etapa-6/frontend`): etapa 6 **Rechazada** (QA-E6-01 Media, contraste del texto de error; además QA-E6-02 y 03 Baja), pantallas 4–5 **Aprobadas**; la guía `PROBAR-EN-TU-PC.md` necesita correcciones (QA-G-01 a 04). Informe: `docs/qa/etapa-6.md`. Procesos, todos parados: `next start` en 127.0.0.1:3131 (PID 10384) y 3132 (PID 17768), E2E en 3130 (lo cierra Playwright) y, solo para validar la guía, `npm run dev` en 127.0.0.1:3100 (PIDs 2388>13060>14468). `beni-fe-db-1` (5435) y `beni-fe-db-test-1` (5436) detenidos y borrados, volúmenes conservados; base `beni_qa` creada y borrada; datos de prueba borrados por id.
+
 ## Abierto para el Director
 - SEG-E45-12: ¿un dueño suspendido puede crear otro negocio?
 - ¿El profesional puede borrar bloqueos de su agenda creados por el dueño?
