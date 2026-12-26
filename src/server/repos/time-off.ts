@@ -3,7 +3,7 @@ import type { CreateTimeOffInput, TimeOffDto } from "@/contracts/time-off";
 import { startOfDayInZone, toZonedIso } from "@/domain/time";
 import { db } from "../db/client";
 import { timeOff } from "../db/schema";
-import { notFound } from "../http/errors";
+import { forbidden, notFound } from "../http/errors";
 import { getTimeZone } from "./business";
 import { assertProfessionals } from "./professionals";
 
@@ -40,8 +40,15 @@ export async function listTimeOff(businessId: string, from: string, to: string, 
   return rows.map((row) => toDto(row, timeZone));
 }
 
-export async function createTimeOff(businessId: string, input: CreateTimeOffInput) {
+/**
+ * `ownOnly`: undefined = el dueño; un id o null = un profesional, que solo toca su propia agenda
+ * (HU-PRO-03). Un id de otro negocio sigue siendo 404.
+ */
+export async function createTimeOff(businessId: string, input: CreateTimeOffInput, ownOnly?: string | null) {
   if (input.professionalId) await assertProfessionals(businessId, [input.professionalId]);
+  if (ownOnly !== undefined && (ownOnly === null || input.professionalId !== ownOnly)) {
+    throw forbidden("Solo podés bloquear tu propia agenda.");
+  }
   const timeZone = await getTimeZone(businessId);
   const range =
     "date" in input
@@ -60,10 +67,12 @@ export async function createTimeOff(businessId: string, input: CreateTimeOffInpu
   return toDto(row!, timeZone);
 }
 
-export async function deleteTimeOff(businessId: string, id: string) {
-  const rows = await db
-    .delete(timeOff)
-    .where(and(eq(timeOff.businessId, businessId), eq(timeOff.id, id)))
-    .returning({ id: timeOff.id });
-  if (rows.length === 0) throw notFound();
+export async function deleteTimeOff(businessId: string, id: string, ownOnly?: string | null) {
+  const scoped = and(eq(timeOff.businessId, businessId), eq(timeOff.id, id));
+  const [found] = await db.select({ professionalId: timeOff.professionalId }).from(timeOff).where(scoped);
+  if (!found) throw notFound();
+  if (ownOnly !== undefined && (ownOnly === null || found.professionalId !== ownOnly)) {
+    throw forbidden("Solo podés quitar bloqueos de tu propia agenda.");
+  }
+  await db.delete(timeOff).where(scoped);
 }
