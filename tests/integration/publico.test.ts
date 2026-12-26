@@ -254,6 +254,7 @@ describe("POST /public/{slug}/appointments", () => {
       professional: { id: s.professionals[0], displayName: "Ana" },
       business: { name: `Negocio ${s.slug}`, address: null, phone: "+5491100000001", whatsapp: null },
       emailSent: true,
+      manageUrl: expect.stringMatching(/^\/gestion\/[A-Za-z0-9_-]{43}$/),
     });
     const [row] = await appointments(s.businessId);
     expect(row).toMatchObject({
@@ -269,15 +270,16 @@ describe("POST /public/{slug}/appointments", () => {
       where business_id = ${s.businessId} order by kind`;
     expect(notes.map((n) => [n.kind, n.to_email, n.status])).toEqual([
       ["confirmacion", "cliente@example.com", "enviado"],
+      ["recordatorio", "cliente@example.com", "pendiente"],
       ["aviso_negocio_nueva", "negocio@example.com", "enviado"],
     ]);
-    expect(notes.every((n) => n.sent_at && n.appointment_id === res.json.appointmentId)).toBe(true);
+    expect(notes.every((n) => (n.kind === "recordatorio" || n.sent_at) && n.appointment_id === res.json.appointmentId)).toBe(true);
     const mails = outbox().slice(sent);
     const toClient = mails.find((m) => m.to === "cliente@example.com")!;
     expect(toClient.replyTo).toBe("negocio@example.com");
     expect(toClient.text).toContain("10:00 (hora de Argentina)");
     expect(toClient.text).toContain("Corte");
-    expect(toClient.text).not.toMatch(/gestion|cancelar\?/);
+    expect(toClient.text).toMatch(/http:\/\/localhost:3100\/gestion\/[A-Za-z0-9_-]{43}/);
     expect(mails.find((m) => m.to === "negocio@example.com")!.text).toContain("Cliente Ficticio (+54 9 11 4999-0002)");
   });
 
@@ -299,7 +301,7 @@ describe("POST /public/{slug}/appointments", () => {
     expect(notes.map((n) => n.to_email).sort()).toEqual(users.map((u) => u.email).sort());
   });
 
-  it("si el envío falla, el turno queda y la notificación se marca como fallida", async () => {
+  it("si el envío falla, el turno queda y la notificación queda para reintentar", async () => {
     const s = await shop({ business: { contact_email: "negocio@example.com" } });
     const original = emailSender();
     setEmailSender({ send: async () => Promise.reject(new Error("proveedor caído")) });
@@ -311,8 +313,9 @@ describe("POST /public/{slug}/appointments", () => {
       setEmailSender(original);
     }
     expect(await count("appointment", s.businessId)).toBe(1);
-    const notes = await sql`select status, attempts from notification where business_id = ${s.businessId}`;
-    expect(notes.map((n) => [n.status, n.attempts])).toEqual([["fallido", 1], ["fallido", 1]]);
+    const notes = await sql`select status, attempts from notification
+      where business_id = ${s.businessId} and kind <> 'recordatorio'`;
+    expect(notes.map((n) => [n.status, n.attempts])).toEqual([["pendiente", 1], ["pendiente", 1]]);
   });
 
   it("horario tomado: 409 con la disponibilidad del día y sin guardar la ficha", async () => {
@@ -390,7 +393,8 @@ describe("POST /public/{slug}/appointments", () => {
     const [again, twin] = await Promise.all([book(s, payload), book(s, payload)]);
     for (const res of [again, twin]) {
       expect(res.status).toBe(201);
-      expect(res.json).toEqual(first.json);
+      // D-52: el reintento no entrega un link.
+      expect(res.json).toEqual({ ...first.json, manageUrl: null });
     }
     expect(await count("appointment", s.businessId)).toBe(1);
     expect(outbox().length).toBe(sent);
@@ -449,7 +453,7 @@ describe("POST /public/{slug}/appointments", () => {
     const age = (minutes: number) =>
       sql`update appointment set created_at = now() - make_interval(mins => ${minutes}) where business_id = ${s.businessId}`;
     await age(9);
-    expect((await book(s, payload)).json).toEqual(first.json);
+    expect((await book(s, payload)).json).toEqual({ ...first.json, manageUrl: null });
     await age(11);
     const late = await book(s, payload);
     expect([late.status, late.json.error.code]).toEqual([409, "SLOT_TAKEN"]);

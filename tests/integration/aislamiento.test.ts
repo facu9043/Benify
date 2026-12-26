@@ -133,6 +133,10 @@ const SESSION_HANDLERS = [business.POST, slugCheck.GET, me.GET, activeBusiness.P
 /** Sin sesión: el negocio sale del slug (publico.test.ts) o del token (invitacion.test.ts). */
 const PUBLIC_ROUTES = [
   "GET invitations/[token]",
+  "GET manage/[token]",
+  "GET manage/[token]/availability",
+  "POST manage/[token]/cancel",
+  "POST manage/[token]/reschedule",
   "GET public/[slug]",
   "GET public/[slug]/availability",
   "POST public/[slug]/appointments",
