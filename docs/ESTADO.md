@@ -29,7 +29,9 @@ Ronda 2: Frontend página pública y reserva. Ronda 3: Seguridad, QA, línea bas
 
 ## Procesos levantados
 Ninguno corriendo. Frontend, ronda 2 (etapa-6/frontend), usó y ya paró: `next dev` en 127.0.0.1:3110, `next start` en 127.0.0.1:3112 (E2E propios con FE_BASE_URL, capturas y Lighthouse), los E2E de QA en 3130 (Playwright lo cierra) y el contenedor `beni-fe-db-1` (127.0.0.1:5435): detenido y borrado, con su volumen `beni-fe_beni_pgdata` conservado.
-- Abierto por Frontend (ronda 2): con `cacheComponents`, `/[slug]` responde 200 + `noindex` (no 404) a slugs inexistentes y a cualquier ruta de un segmento; rompe 7 E2E de QA (base, cabeceras, RNF-SEG-07 de flujo-dueno). Decide el Líder: Proxy con chequeo del slug o aceptar 200+noindex. Evidencia: `docs/evidencia/etapa-6-frontend.txt`.
+- Resuelto (D-45, Backend, `etapa-6/frontend`, commits `50ff70b` y `ca88cac`): 404 real para slugs inexistentes con `src/proxy.ts` + rewrite en `next.config.ts` + `src/app/not-found.tsx`. lint, typecheck, 225 unit, 389 db, build, E2E de QA 132 ok (114 omitidas) y de Frontend 25 ok (3 omitidas), sin modificar tests. Evidencia: `docs/evidencia/etapa-6-proxy-404.txt`.
+- A confirmar (Director): `app/not-found.tsx` hace que toda dirección sin ruta (p. ej. `/a/b/c`) muestre "No encontramos este negocio" en lugar del 404 en inglés de Next.
+- Procesos del Backend (D-45): `next start` en 127.0.0.1:3100 y 3101 (parados por PID), E2E de QA en 3130 (lo cierra Playwright), `beni-fe-db-1` (5435) y `beni-fe-db-test-1` (5436) detenidos y borrados, con sus volúmenes `beni-fe_beni_pgdata` y `beni-fe_beni_pgdata_test` conservados.
 
 Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110, los builds de E2E en 3111 y 3130 (Playwright los cierra) y el contenedor `beni-fe-db-1` (127.0.0.1:5435, proyecto compose `beni-fe`, override fuera del repo). Quedó detenido con su volumen `beni-fe_beni_pgdata`; se borra con `docker compose -p beni-fe down -v` cuando el Líder lo decida.
 
