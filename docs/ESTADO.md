@@ -37,7 +37,7 @@ Ajustes D-29..D-35 (2026-12-26): implementados; lint, typecheck, 90 unitarias, 2
 Backend levantó de nuevo `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434): parados y removidos (volúmenes conservados). Docker Desktop sigue encendido.
 
 Correcciones de Seguridad etapas 4–5 (2026-12-26): SEG-E45-01 a 05, informativo 09 y pregunta K implementados; evidencia en `docs/evidencia/etapa-4-5-backend-correcciones.txt`. Falta re-auditoría. QA: el E2E necesita `TRUSTED_IP_HEADER` (la app no arranca sin él en producción).
-Procesos de esta tanda: `beni-wt-db-1`, `beni-wt-db-test-1` y `next start` en 3100 (PID 17572 y 16740), todos parados; volúmenes conservados. Docker Desktop sigue encendido.
+Procesos de esta tanda: `beni-wt-db-1`, `beni-wt-db-test-1` y `next start` en 3100 (PID 17572, 16740 y 20280), todos parados; volúmenes conservados. Docker Desktop sigue encendido.
 
 ## Hallazgos / riesgos abiertos
 - Pregunta K (nueva, para el Director): ¿la suspensión manual del super-admin sigue bloqueando reservas nuevas y deja el panel en solo lectura? Propuesta del PO: sí, solo para `suspendida`.
