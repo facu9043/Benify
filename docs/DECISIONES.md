@@ -73,3 +73,15 @@ Interpretación del Líder (no del Director; informada al Director): sin forma d
 | D-33 | 2026-12-26 | `published_at` se fija al crear el negocio (el alta ya exige email verificado). | Modelo: se publica cuando el dueño verificó su email. | Dejarlo en null. | Vigente |
 | D-34 | 2026-12-26 | haveIBeenPwned envuelto: timeout 3 s y fail-open (el plugin oficial es fail-closed). Bloqueo por cuenta propio con tabla `login_attempt`. | D-26; Better Auth no trae bloqueo por cuenta para email y contraseña. | — | Vigente |
 | D-35 | 2026-12-26 | Límite de altas de negocio: 3 por usuario cada 24 h. | Evitar el acaparamiento de slugs (riesgo informado por Backend). | Sin límite. | Vigente |
+
+## Decisiones del Director (2026-12-26, segunda tanda)
+
+- Dirección de arte APROBADA ("apruebo el diseño, sigamos"): las 22 decisiones de `docs/design/direccion-de-arte.md` §10 con sus propuestas, incluidos 16px en el panel en celular (6), "próximo lugar libre" (7) y cantidad de lugares por día (10), que se agregan al contrato de disponibilidad de la etapa 6. Merge de `etapa-3/direccion-de-arte` a `main` autorizado.
+- Observaciones del Director sobre las capturas, a resolver en las pantallas reales: quitar o darle sentido al ícono tipo radio de la tarjeta "Próximo lugar libre"; en la agenda de escritorio el nombre del servicio no puede quedar cortado (probar turnos de 15, 30, 45 y 60 min).
+- Pregunta K APROBADA según la propuesta: un negocio `suspendida` no recibe reservas nuevas y el panel del dueño queda en solo lectura (bloqueado también en el servidor); los turnos existentes se mantienen. Solo aplica a `suspendida`; el fin de prueba no bloquea. Pantalla y acción de suspender: etapa 9. La API pública de reservas (etapa 6) y las escrituras del panel deben rechazar desde ya, con pruebas.
+- El merge del backend 4–5 a `main` requiere los veredictos y el OK del Director; mientras tanto se integra en una rama de integración.
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-36 | 2026-12-26 | En producción la app no arranca sin `TRUSTED_IP_HEADER` (SEG-E45-01); en desarrollo, aviso. | Sin IP confiable un atacante bloquea login y registro de toda la plataforma. | Solo aviso en el log. | Vigente |
+| D-37 | 2026-12-26 | Logger de Better Auth que solo registra código de Postgres y restricción (SEG-E45-02); `verification.storeIdentifier: "hashed"` (SEG-E45-03); `name` de usuario 1–80 (SEG-E45-04); aviso por email al bloquearse una cuenta, con link a restablecer contraseña (SEG-E45-05); clave de `login_attempt` con HMAC (SEG-E45 informativo 09). | Hallazgos bajos de Seguridad, baratos de corregir ahora. | Diferir. | Vigente |
