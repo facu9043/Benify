@@ -79,7 +79,34 @@ export async function revisarAxe(page: Page, pantalla: string) {
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
   expect(graves, `${pantalla}: violaciones serias de axe`).toEqual([]);
+  await textoRojoSobrePaper(page, pantalla);
   return result.violations.length;
+}
+
+/**
+ * QA-E6-01: todo texto rojo (#e7000b) visible se apoya en paper (#fff, 4,77:1).
+ * El fondo efectivo es el primer fondo opaco subiendo por los ancestros.
+ */
+export async function textoRojoSobrePaper(page: Page, pantalla: string) {
+  const fuera = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("body *")) {
+      if (getComputedStyle(el).color !== "rgb(231, 0, 11)") continue;
+      const conTexto = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "");
+      if (!conTexto || el.getBoundingClientRect().width === 0) continue;
+      let fondo = "rgb(255, 255, 255)";
+      for (let a: HTMLElement | null = el; a; a = a.parentElement) {
+        const bg = getComputedStyle(a).backgroundColor;
+        if (bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") {
+          fondo = bg;
+          break;
+        }
+      }
+      if (fondo !== "rgb(255, 255, 255)") out.push(`${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 40)}" sobre ${fondo}`);
+    }
+    return out;
+  });
+  expect(fuera, `${pantalla}: texto rojo fuera de paper`).toEqual([]);
 }
 
 /** Sin scroll horizontal: nada se sale del ancho de la pantalla. */

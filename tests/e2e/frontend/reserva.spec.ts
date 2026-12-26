@@ -210,6 +210,7 @@ for (const demo of DEMOS) {
         await page.getByRole("button", { name: "Confirmar turno" }).click();
         await expect(page.getByText("Escribí tu nombre (al menos 2 letras).")).toBeVisible();
         await expect(page.getByLabel("Nombre y apellido")).toBeFocused();
+        await revisar(page, "reserva-datos-error", info);
       }
       await completarDatos(page, `Ana ${MARCA}`);
       if (demo.slug === "demo-barberia") await revisar(page, "reserva-datos", info);
