@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatDuration, formatPrice, initials, parsePriceInput, priceInputValue, safeNextPath, slugify } from "./format";
+import { addDays, formatArPhone, formatDuration, formatPrice, initials, parsePriceInput, priceInputValue, safeNextPath, slugify } from "./format";
 
 describe("precios", () => {
   it("formato argentino con espacio duro y 0 = Consultar", () => {
@@ -56,5 +56,14 @@ describe("safeNextPath", () => {
     expect(safeNextPath("https://evil.example")).toBe("/panel");
     expect(safeNextPath("javascript:alert(1)")).toBe("/panel");
     expect(safeNextPath(null, "/x")).toBe("/x");
+  });
+});
+
+describe("formatArPhone", () => {
+  it("se lee y se vuelve a aceptar", () => {
+    expect(formatArPhone("+5491155550000")).toBe("+54 9 11 5555-0000");
+    expect(formatArPhone("+541145551234")).toBe("+54 11 4555-1234");
+    expect(formatArPhone("+5493515550000")).toBe("+54 9 3515550000");
+    expect(formatArPhone(null)).toBe("");
   });
 });

@@ -80,7 +80,7 @@ export function PanelShell({ children }: { children: ReactNode }) {
       </a>
       <aside className="app-lateral" aria-label="Menú del panel">
         <div className="app-lateral__interior">
-          <Link className="selector-negocio" href="/panel/elegir" aria-label={`${membership.businessName}. Cambiar de negocio`}>
+          <Link className="selector-negocio" href="/panel/elegir">
             <span className="avatar avatar--neutro" aria-hidden="true">
               {initials(membership.businessName)}
             </span>

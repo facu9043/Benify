@@ -166,7 +166,7 @@ function Editor({
           return (
             <li key={day} className="flex flex-col gap-2 px-5 py-3.5 lg:flex-row lg:items-start lg:gap-4">
               <p className="pt-0 font-medium lg:w-28 lg:flex-none lg:pt-3">{dayName}</p>
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-start lg:gap-x-4">
                 {tramos.length === 0 ? <p className="t-muted lg:pt-3">No atiende</p> : null}
                 {tramos.map((tramo, index) => {
                   const error = problems[tramo.key];

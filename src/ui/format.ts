@@ -126,3 +126,14 @@ export function addDays(day: string, amount: number): string {
   const date = new Date(Date.UTC(y, m - 1, d + amount));
   return date.toISOString().slice(0, 10);
 }
+
+/** Teléfono guardado (+549… o +54…) en un formato que la persona reconoce y que se vuelve a aceptar al guardar. */
+export function formatArPhone(e164: string | null | undefined): string {
+  if (!e164) return "";
+  const mobile = e164.startsWith("+549");
+  const national = e164.slice(mobile ? 4 : 3);
+  if (!/^\d{10}$/.test(national)) return e164;
+  const prefix = mobile ? "+54 9" : "+54";
+  if (national.startsWith("11")) return `${prefix} 11 ${national.slice(2, 6)}-${national.slice(6)}`;
+  return `${prefix} ${national}`;
+}
