@@ -39,7 +39,7 @@ describe("D-44: destino del enlace de reseteo", () => {
   ])("rechaza %s y no manda ningún email", async (redirectTo) => {
     const before = mails().length;
     const response = await request(redirectTo);
-    expect(response.status).toBe(403);
+    expect([response.status, response.json.code]).toEqual([403, "INVALID_REDIRECT_URL"]);
     expect(mails()).toHaveLength(before);
   });
 

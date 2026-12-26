@@ -10,6 +10,8 @@ Fuera de alcance: todo lo de pagos (decisión del Director 2026-12-26), reservas
 - Id de otro negocio → `404 NOT_FOUND`.
 - Mutaciones: `Origin` igual al origen de la app (`BETTER_AUTH_URL`), si no `403 FORBIDDEN`.
 - Entrada validada con Zod en `src/contracts/` (exportados para Frontend).
+- Ningún texto de entrada lleva caracteres de control, incluido NUL (`400 VALIDATION_ERROR`, D-43). Las descripciones admiten saltos de línea y tabulación.
+- Las mutaciones JSON exigen `Content-Type: application/json` y las subidas `multipart/form-data`; si no, `415 UNSUPPORTED_MEDIA_TYPE` (D-40). `DELETE` y `accept` de invitaciones van sin cuerpo.
 - Respuestas en `camelCase`. Horas de horario `"HH:MM"` (24 h). Fechas-hora ISO 8601 con offset.
 - Error nuevo: `409 NO_ACTIVE_BUSINESS` (usuario sin negocio activo elegido o sin negocios).
 - El fin de la prueba no bloquea nada: la suscripción se crea en `prueba` con `trial_ends_at`; no hay chequeos de vencimiento (interpretación del Líder 2026-12-26).
@@ -23,6 +25,7 @@ Endpoints de Better Auth (`sign-up/email`, `sign-in/email`, `sign-out`, `get-ses
 |---|---|---|
 | Verificación de email | `requireEmailVerification: true`; el registro no inicia sesión hasta verificar; la respuesta del registro es la misma exista o no el email; con email existente se manda un aviso al dueño real (`onExistingUserSignUp`, si existe en la versión instalada; verificar) | SEG-E2-01, decisión 31 |
 | Email de verificación y reseteo | Por el adaptador de email (§5). Reseteo: vence en 1 h, un solo uso | decisiones 7 y 32 |
+| Destino del reseteo | `redirectTo` opcional: sin él se usa `/ingresar/restablecer`. De otro origen → 403 (D-44) | QA-E45-02 |
 | Contraseña | Mínimo 10. Plugin `haveIBeenPwned`: rechaza contraseñas filtradas con su código propio; si el servicio falla, deja pasar y registra aviso (D-26). Verificar en el código del plugin qué hace ante falla; si no es fail-open, envolverlo o documentar la diferencia al Líder. En tests, doble sin red (respuesta OK, filtrada, caída) | decisión 2026-12-26 |
 | Rate limit | `rateLimit.storage = "database"` (tabla de Better Auth, migración incluida). Reglas: `sign-in` 5/min por IP, `sign-up` 3/min por IP, `request-password-reset` 3/15 min. Además bloqueo por cuenta: 10 fallos de login en 15 min bloquean esa cuenta 15 min, sin revelar si existe | SEG-E2-02 |
 | IP confiable | `advanced.ipAddress.ipAddressHeaders` desde la variable `TRUSTED_IP_HEADER` (local: sin definir; no confiar en `X-Forwarded-For`; Vercel: se define al desplegar) | SEG-E2-02 |
@@ -38,7 +41,7 @@ Endpoints de Better Auth (`sign-up/email`, `sign-in/email`, `sign-out`, `get-ses
   "contactEmail": null, "description": null }
 ```
 - `slug`: `parseSlug` (trim, minúsculas, formato, reservados D-19). Tomado o reservado → `409 SLUG_TAKEN`.
-- Teléfonos: aceptar formatos argentinos comunes (`11 5555-0000`, `+54 9 11 5555 0000`, `011 15 5555-0000`) y normalizar a E.164 `+5491155550000`; si no se puede → `VALIDATION_ERROR`. Lógica en `src/domain/phone.ts` con tests.
+- Teléfonos (D-38, lógica en `src/domain/phone.ts`): `+54 9`, nacional con 15 o nacional sin 15 → celular `+549…`; `+54` (o `0054`, `54`) sin 9 ni 15 → fijo `+54…`; sin código de área → `VALIDATION_ERROR`. `phone` acepta fijos; `whatsapp` solo celulares.
 - En una transacción crea: `business` (colores por defecto), `membership` (`dueno`), un `professional` con el nombre del usuario vinculado a la membresía, `subscription` (`prueba`, `trial_ends_at = now + plan.trial_days`), y fija `session.activeBusinessId`.
 - 201 → `BusinessDto`.
 
@@ -54,14 +57,14 @@ PATCH acepta subconjunto de: `name, category, description, address, phone, whats
   "settings": { "slotIntervalMin": 30, "bufferMin": 0, "minAdvanceMin": 120, "maxAdvanceDays": 30,
     "cancelLimitHours": 12, "reminderEnabled": true, "reminderHoursBefore": 24,
     "maxFuturePerPhone": 3, "showPrices": true, "onlineBookingEnabled": true },
-  "publishedAt": null, "trialEndsAt": "ISO", "role": "dueno" }
+  "publishedAt": null, "trialEndsAt": "ISO", "suspended": false, "role": "dueno" }
 ```
 
 ### `GET /api/v1/panel/business/slug-check?slug=` (sesión)
 200 `{ "slug": "barberia-pulgar", "available": false, "reason": "taken" | "reserved" | "invalid" | null }`. Rate limit 30/min por usuario.
 
 ### `GET /api/v1/panel/me`, `PUT /api/v1/panel/active-business`
-`me`: `{ user: { id, name, email, emailVerified }, memberships: [{ businessId, businessName, slug, role }], activeBusinessId }`. Sin datos de suscripción/pagos.
+`me`: `{ user: { id, name, email, emailVerified }, memberships: [{ businessId, businessName, slug, role, suspended }], activeBusinessId }`. Sin datos de suscripción/pagos salvo `suspended` (D-42: el negocio está en solo lectura).
 `PUT { businessId }`: solo si hay membresía (si no, 404); actualiza la sesión.
 
 ### Color de marca: `POST /api/v1/panel/business/brand/preview` y `PUT /api/v1/panel/business/brand` (dueño)
@@ -105,7 +108,7 @@ Números con 2 decimales; los del ejemplo son ilustrativos (los reales los fija 
 | `PATCH /api/v1/panel/professionals/{id}` | dueño | `{ displayName?, active?, sortOrder? }` |
 | `PUT/DELETE /api/v1/panel/professionals/{id}/photo` | dueño | como imágenes del negocio (≤ 512×512) |
 | `GET /api/v1/panel/professionals/{id}/schedule` | dueño; profesional (el propio) | `{ weekly: [{ weekday, start, end }] }` |
-| `PUT /api/v1/panel/professionals/{id}/schedule` | dueño | `{ weekly: [{ weekday: 0-6, start: "09:00", end: "13:00" }] }` reemplaza todo en una transacción; tramos superpuestos el mismo día → `VALIDATION_ERROR` con el índice (además de la restricción en base); `start >= end` → error; `end` ≤ `23:59` |
+| `PUT /api/v1/panel/professionals/{id}/schedule` | dueño; profesional (el propio, D-41; otro del negocio 403, de otro negocio 404) | `{ weekly: [{ weekday: 0-6, start: "09:00", end: "13:00" }] }` reemplaza todo en una transacción; tramos superpuestos el mismo día → `VALIDATION_ERROR` con el índice (además de la restricción en base); `start >= end` → error; `end` ≤ `23:59` |
 | `POST /api/v1/panel/professionals/{id}/invite` | dueño | `{ email }` crea invitación de un solo uso (vence en 7 días, token guardado como hash) y la envía por el adaptador de email. Aceptación: `POST /api/v1/invitations/{token}/accept` con sesión del invitado cuyo email verificado coincide; crea la membresía `profesional` con `professional_id`. Tabla nueva `invitation` (`id, business_id, professional_id, email, token_hash, expires_at, accepted_at, created_by, created_at`) |
 
 `ProfessionalDto`: `{ id, displayName, photoUrl, active, sortOrder, serviceIds, hasLogin }`.
@@ -132,6 +135,9 @@ Scripts `dev`/`start` con `-H 127.0.0.1` (SEG-E2-11).
 ## 7. Base de datos (SEG-E2-03)
 - Dos roles: `beni_owner` (migra, dueño del esquema) y `beni_app` (no dueño; `SELECT/INSERT/UPDATE/DELETE` en las tablas de la app, salvo `admin_audit_log`: solo `SELECT, INSERT`). La app usa `DATABASE_URL` (`beni_app`); migraciones `DATABASE_URL_OWNER`.
 - Creación por script de inicialización de Docker + migración de `GRANT`. Test en `tests/db`: como `beni_app` no puede `UPDATE/DELETE/TRUNCATE/ALTER` sobre `admin_audit_log` ni `SET session_replication_role`.
+
+### Ficha de cliente (D-39)
+`client.phone_key`: columna generada con área + número (10 dígitos, sin 54 ni 9), única por negocio. `findOrCreateClientByPhone(businessId, phone, { name, email? })` (`src/server/repos/clients.ts`) devuelve `{ client, created }` y no modifica una ficha existente. Todavía no la usa ninguna ruta (etapa 6).
 
 ## 8. Pruebas mínimas (Backend)
 - Unidad: `phone`, `brand-color` (5 colores de QA + bordes), `slug`, validación de tramos.

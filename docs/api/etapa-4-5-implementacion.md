@@ -10,6 +10,28 @@ Tipos y esquemas Zod para el cliente: `src/contracts/`.
 - Sin sesión 401; sin negocio activo válido 409 `NO_ACTIVE_BUSINESS`; rol insuficiente 403; id ajeno, inexistente o mal formado 404.
 - Negocio `suspendida`: toda mutación de `/panel/*` sobre él responde 403 `READ_ONLY` (se decide en `requireMembership`, antes de validar el cuerpo). Siguen los GET y `brand/preview`. `POST /panel/business` y `PUT /panel/active-business` no se ven afectados. La prueba vencida no bloquea.
 - Cuerpos estrictos: un campo no declarado da 400. Máximo 64 KB de JSON.
+- `Content-Type` (D-40): `POST`, `PUT` y `PATCH` exigen `application/json` (se admiten parámetros, p. ej. `; charset=utf-8`); las subidas de imágenes, `multipart/form-data`; `DELETE` y `accept` no llevan cuerpo. Se controla después del `Origin` y antes de la sesión: 415 `UNSUPPORTED_MEDIA_TYPE`.
+- Caracteres de control (D-43): 400 `VALIDATION_ERROR` con el campo en `fields`. Solo las descripciones (negocio y servicio) admiten `\n`, `\r` y `\t`.
+- Teléfonos (D-38): se guardan como `+549…` (celular) o `+54…` (fijo, solo en `phone`).
+
+Ejemplos:
+
+```
+PATCH /api/v1/panel/business   Content-Type: application/json
+{ "whatsapp": "+54 11 4555-1234" }
+400 { "error": { "code": "VALIDATION_ERROR", "message": "Revisá los datos ingresados.",
+      "fields": { "whatsapp": "WhatsApp necesita un número de celular. Escribilo así: 11 5555-0000 o +54 9 11 5555 0000" } } }
+
+{ "phone": "5555-0000" }
+400 fields: { "phone": "Escribí el número con el código de área, por ejemplo 11 5555-0000 o +54 9 11 5555 0000" }
+
+POST /api/v1/panel/services    Content-Type: text/plain
+415 { "error": { "code": "UNSUPPORTED_MEDIA_TYPE", "message": "El pedido tiene que ser application/json." } }
+
+GET /api/v1/panel/me
+200 { "user": { ... }, "memberships": [{ "businessId": "uuid", "businessName": "Barbería Demo",
+      "slug": "demo-barberia", "role": "dueno", "suspended": false }], "activeBusinessId": "uuid" }
+```
 - Respuestas con `Cache-Control: no-store` (salvo `/media`).
 - Una sesión nueva no tiene negocio activo: leer `GET /panel/me` y elegir con `PUT /panel/active-business`.
 
@@ -38,7 +60,7 @@ Rol: D = dueño, P = profesional, S = cualquier sesión. Además de 401/403/409 
 | PUT / DELETE `/panel/professionals/{id}/photo` | D | multipart `file` | 200 `{ url }` / 204 | 400, 404, 413, 415 |
 | PUT `/panel/professionals/{id}/services` | D | `{ serviceIds }` | 200 `ProfessionalDto` | 400, 404 |
 | GET `/panel/professionals/{id}/schedule` | D, P (el propio; otro del negocio 403) | | 200 `{ weekly }` | 404 |
-| PUT `/panel/professionals/{id}/schedule` | D | `{ weekly }` | 200 `{ weekly }` | 400, 404 |
+| PUT `/panel/professionals/{id}/schedule` | D, P (el propio; otro del negocio 403) | `{ weekly }` | 200 `{ weekly }` | 400, 404 |
 | POST `/panel/professionals/{id}/invite` | D | `{ email }` | 201 `{ email, expiresAt }` | 400 (ya tiene cuenta), 404, 429 (10/h) |
 | POST `/invitations/{token}/accept` | S, email invitado | sin cuerpo | 200 `{ businessId, role, professionalId }` | 400 (ya es parte), 403 (otro email), 404, 410 `TOKEN_EXPIRED`, 429 (10/15 min) |
 | GET `/panel/time-off?from=&to=` | D (todos), P (propios y del negocio) | rango de hasta 366 días | 200 `TimeOffDto[]` | 400 |
@@ -62,7 +84,8 @@ Fuera de `/api/v1`:
 | Cuenta bloqueada | además se avisa por email (una vez por bloqueo) con enlace a `/ingresar/restablecer`, pantalla que construye Frontend |
 | 10 fallos en 15 min | 429 `TOO_MANY_ATTEMPTS` con `Retry-After` |
 | Límite por IP | 429 con `X-Retry-After`, sin `code` |
-| `request-password-reset` | requiere `redirectTo`; el enlace vuelve a esa URL con `?token=` |
+| `request-password-reset` | `{ email, redirectTo? }`: el enlace vuelve a `redirectTo` (por defecto `/ingresar/restablecer`) con `?token=`. Destino de otro origen: 403 `INVALID_REDIRECT_URL` |
+| Caracteres de control en cualquier texto (salvo contraseñas) | 400 `VALIDATION_ERROR` |
 
 La invitación enlaza a `/invitacion/{token}`: esa pantalla la tiene que construir Frontend y llamar a `accept`.
 
@@ -75,4 +98,5 @@ Los puntos 1 y 2 quedaron aprobados en D-30 y D-31. El contrato §2 y §4 ya ref
 3. **Teléfono**: el alta exige teléfono o WhatsApp (HU-NEG-03) y el PATCH no deja borrar los dos.
 4. **Duración de servicio**: múltiplo de 5 (HU-SRV-01).
 5. **Rate limit de Better Auth**: la ventana se mide desde el último pedido aceptado, así que es algo más estricto que "N por minuto".
-6. Extras no pedidos: límites en invitar y aceptar; el reseteo de contraseña cierra las sesiones abiertas.
+6. **Ficha de cliente**: `findOrCreateClientByPhone` recibe además `{ name, email? }`, porque `client.name` es obligatorio.
+7. Extras no pedidos: límites en invitar y aceptar; el reseteo de contraseña cierra las sesiones abiertas.
