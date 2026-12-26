@@ -19,6 +19,22 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // D-45: lo que `src/proxy.ts` marcó como inexistente va a una dirección sin ruta, que responde 404. Las
+  // direcciones son las mismas de su matcher, así ningún pedido llega acá sin pasar por el Proxy.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        "/((?!(?:panel|ingresar|registro|favicon\\.ico)(?:/|\\.rsc|$))[^/]+)",
+        "/((?!(?:media|invitacion)/)[^/]+)/reservar",
+      ].map((source) => ({
+        source,
+        has: [{ type: "header" as const, key: "x-beni-slug-inexistente" }],
+        destination: "/negocio--no-encontrado/sin-ruta",
+      })),
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
