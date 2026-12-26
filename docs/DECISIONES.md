@@ -99,3 +99,10 @@ Interpretación del Líder (no del Director; informada al Director): sin forma d
 | D-44 | 2026-12-26 | `request-password-reset` sin `redirectTo` usa por defecto `/ingresar/restablecer`; un `redirectTo` ajeno al origen de la app se rechaza. | QA-E45-02. | Exigir el campo. | Vigente |
 
 Abiertas para el Director (no cambiar el comportamiento actual hasta que conteste): SEG-E45-12 (dueño suspendido creando otro negocio) y si un profesional puede borrar bloqueos de su agenda creados por el dueño. Pregunta nueva, no bloquea: ¿se aceptan teléfonos extranjeros de clientes? Hoy solo se aceptan argentinos. Diferido con pagos: QA OBS-2 (estado `cancelada`).
+
+## Etapa 6 (2026-12-26)
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-45 | 2026-12-26 | `src/proxy.ts` (Next 16) limitado a `/:slug` y `/:slug/reservar`: si el slug no cumple el formato de `parseSlug`, es reservado o no existe un negocio con ese slug, responde 404 antes de renderizar. La existencia se consulta con un servicio liviano (`slugExists`) con caché en memoria corta (60 s para positivos, 10 s para negativos). | Con `cacheComponents` la página ya envió 200 antes de `notFound()`; un slug inexistente o rutas como `/package.json` deben dar 404 real (tests de QA y RNF-SEG-07). Es la opción que propone la documentación de Next 16. | Aceptar 200 + noindex; desactivar `cacheComponents`. | Vigente |
+| D-46 | 2026-12-26 | Anticipación máxima: el último día reservable es hoy + `maxAdvanceDays − 1` (contrato), aunque HU-DIS-04/CL-04 admitirían hoy + N. | Contrato vigente; diferencia de un día, anotada para el PO. | — | Vigente (a revisar con el PO) |
