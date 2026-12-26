@@ -71,7 +71,7 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Para la etapa 8: mostrar al dueño los emails `fallido` en el detalle del turno (HU-EML-06).
 
 ## Pendiente bloqueado por el Director
-- **DIR-05, cuentas de cliente por invitación por email.** El Director va a explicar cómo funciona. Hasta entonces no se diseña nada y no se toca el registro abierto actual.
+- (DIR-05 desbloqueada el 2026-12-26: alta de dueños por invitación en construcción, rama `invitaciones/duenos`.)
 
 ## Abierto para el Director
 - SEG-E6-05 y SEG-E6-13 (reservas falsas, y bloquear a un cliente usando su teléfono) y SEG-E6-04 (emails a terceros). El Líder le presenta opciones.

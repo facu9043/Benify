@@ -222,3 +222,10 @@ Cada punto: observación → propuesta y estado. "Aplicado" mantiene el comporta
 - **B14 (CA-06.5, visible):** el aviso "ya tiene una cuenta" solo llega después de enviar (`hasAccount`). Si tiene que estar antes, hace falta una consulta previa. → Mostrarlo en la confirmación, o agregar el endpoint.
 - **B15 (CA-10.x, visible):** una cuenta existente sin verificar no puede ingresar a aceptar sin reenviar la verificación. → `/ingresar` ofrece reenviarla (`/api/auth/send-verification-email`).
 - **B16 (PA-7):** no se borran los pedidos descartados a los 12 meses; falta la decisión.
+
+### Decisiones del Líder sobre B12–B16 (2026-12-26)
+- B12: SE APLICA. El alta de cuenta de profesional exige el token de su invitación (campo en el sign-up desde `/invitacion/[token]`), con email coincidente; sin token válido, la misma respuesta 403 que cualquier sign-up rechazado (sin distinguir si el email tiene invitación). D-62.
+- B13: SE APLICA. El tope global cuenta todos los pedidos válidos aceptados para procesar (guardados o no, incluida la trampa), no solo los guardados. D-62.
+- B14: se muestra en la confirmación tras invitar ("Ese email ya tiene una cuenta. Va a aceptar ingresando con su contraseña."); sin endpoint previo. Se informa al Director.
+- B15: `/ingresar` ofrece reenviar la verificación (como propone Backend). Se informa al Director.
+- B16: pendiente del Director (PA-7); por ahora no se borra nada.
