@@ -219,12 +219,14 @@ for (const demo of DEMOS) {
       expect(r.status, JSON.stringify(r.json)).toBe(201);
     });
 
-    await test.step("confirmación con .ics y sin link de gestión", async () => {
+    await test.step("confirmación con .ics y el link de gestión destacado (sin email, F13)", async () => {
       await expect(page.locator("main h1")).toHaveText("Te esperamos, Ana");
       await expect(page.locator("main h1")).toBeFocused();
       await expect(page.locator(".flujo-cabecera [role=status]")).toHaveText("Listo");
-      await expect(page.locator("main a[href*='gestion'], main a[href*='manage']")).toHaveCount(0);
-      await expect(page.getByText(/Guardalo/)).toHaveCount(0);
+      const caja = page.locator(".link-guardar");
+      await expect(caja.getByRole("heading")).toHaveText("Guardá este link: con él podés cambiar o cancelar tu turno.");
+      await expect(caja.getByRole("link", { name: "Ver, cancelar o reprogramar tu turno" })).toHaveAttribute("href", /^\/gestion\/[A-Za-z0-9_-]{43}$/);
+      await expect(caja.getByRole("button", { name: "Copiar link" })).toBeVisible();
       const descarga = page.waitForEvent("download");
       await page.getByRole("button", { name: "Agregar a mi calendario" }).click();
       const archivo = await descarga;
