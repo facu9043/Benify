@@ -96,6 +96,8 @@ export const auth = betterAuth({
     },
   },
   advanced: {
+    // Explícito: Better Auth apaga este control solo cuando detecta pruebas, y así no se podrían probar.
+    disableOriginCheck: false,
     // Sin TRUSTED_IP_HEADER no se lee ningún encabezado: X-Forwarded-For lo puede inventar cualquiera.
     ipAddress: { ipAddressHeaders: trustedIpHeader ? [trustedIpHeader] : [] },
   },
@@ -106,6 +108,10 @@ export const auth = betterAuth({
       const body = ctx.body as Record<string, unknown> | undefined;
       if (body && (ctx.path === "/sign-up/email" || (ctx.path === "/update-user" && "name" in body))) {
         return { context: { body: { ...body, name: normalizedName(body.name) } } };
+      }
+      // D-44: sin destino, el enlace del email no funcionaría. Uno ajeno lo rechaza Better Auth.
+      if (body && ctx.path === "/request-password-reset" && !body.redirectTo) {
+        return { context: { body: { ...body, redirectTo: RESET_PAGE_PATH } } };
       }
       if (ctx.path !== SIGN_IN_PATH) return;
       const email = bodyEmail(ctx.body);
