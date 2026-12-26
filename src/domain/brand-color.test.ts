@@ -17,6 +17,7 @@ describe("computeBrandColors", () => {
           "contrast": {
             "brandOnWhite": 4.77,
             "foregroundOnBrand": 4.77,
+            "strongOnCanvas": 4.38,
             "strongOnWhite": 4.77,
           },
         },
@@ -24,11 +25,12 @@ describe("computeBrandColors", () => {
           "adjusted": true,
           "brandColor": "#f5e642",
           "brandForeground": "#0a0a0a",
-          "brandStrong": "#a19500",
+          "brandStrong": "#9a8f00",
           "contrast": {
             "brandOnWhite": 1.29,
             "foregroundOnBrand": 15.35,
-            "strongOnWhite": 3.08,
+            "strongOnCanvas": 3.06,
+            "strongOnWhite": 3.33,
           },
         },
         {
@@ -39,6 +41,7 @@ describe("computeBrandColors", () => {
           "contrast": {
             "brandOnWhite": 6.7,
             "foregroundOnBrand": 6.7,
+            "strongOnCanvas": 6.15,
             "strongOnWhite": 6.7,
           },
         },
@@ -46,11 +49,12 @@ describe("computeBrandColors", () => {
           "adjusted": true,
           "brandColor": "#ffffff",
           "brandForeground": "#0a0a0a",
-          "brandStrong": "#929292",
+          "brandStrong": "#8c8c8c",
           "contrast": {
             "brandOnWhite": 1,
             "foregroundOnBrand": 19.8,
-            "strongOnWhite": 3.11,
+            "strongOnCanvas": 3.08,
+            "strongOnWhite": 3.36,
           },
         },
         {
@@ -61,6 +65,7 @@ describe("computeBrandColors", () => {
           "contrast": {
             "brandOnWhite": 21,
             "foregroundOnBrand": 21,
+            "strongOnCanvas": 19.26,
             "strongOnWhite": 21,
           },
         },
@@ -72,6 +77,7 @@ describe("computeBrandColors", () => {
     const { brandForeground, brandStrong } = computeBrandColors(color);
     expect(wcagContrast(brandForeground, color)).toBeGreaterThanOrEqual(4.5);
     expect(wcagContrast(brandStrong, "#ffffff")).toBeGreaterThanOrEqual(3);
+    expect(wcagContrast(brandStrong, "#f5f5f5")).toBeGreaterThanOrEqual(3);
     expect(brandStrong).toMatch(/^#[0-9a-f]{6}$/);
   });
 
@@ -84,7 +90,16 @@ describe("computeBrandColors", () => {
           const { brandForeground, brandStrong } = computeBrandColors(color);
           expect(wcagContrast(brandForeground, color), color).toBeGreaterThanOrEqual(4.5);
           expect(wcagContrast(brandStrong, "#ffffff"), color).toBeGreaterThanOrEqual(3);
+          expect(wcagContrast(brandStrong, "#f5f5f5"), color).toBeGreaterThanOrEqual(3);
         }
+  });
+
+  it("un color que cumple sobre blanco pero no sobre el canvas se oscurece", () => {
+    expect(wcagContrast("#949494", "#ffffff")).toBeGreaterThanOrEqual(3);
+    expect(wcagContrast("#949494", "#f5f5f5")).toBeLessThan(3);
+    const { brandStrong, adjusted } = computeBrandColors("#949494");
+    expect(adjusted).toBe(true);
+    expect(wcagContrast(brandStrong, "#f5f5f5")).toBeGreaterThanOrEqual(3);
   });
 
   it("#777777: ni blanco ni #0a0a0a llegan a 4,5:1 y se usa negro puro", () => {
