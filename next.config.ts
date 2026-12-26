@@ -14,6 +14,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // QA-G-04: en `next dev` el indicador y el aviso de "Insights" tapaban el pie del menú del panel.
+  // `devIndicators` no oculta los Insights: para eso, solo se validan las rutas que exportan `instant`.
+  devIndicators: false,
+  experimental: { instantInsights: { validationLevel: "manual-warning" } },
   // `next dev` registra cada URL: las que llevan el token de invitación quedan afuera.
   logging: { incomingRequests: { ignore: [/\/api\/v1\/invitations\//, /\/invitacion\//] } },
   async headers() {
