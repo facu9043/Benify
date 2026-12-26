@@ -31,11 +31,14 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Del Director, levantados por el coordinador, no por los agentes: `npm run dev` en 3100 y `beni-fe-db-1` en 5435.
 - Los agentes anotan acá lo que levantan y lo paran al terminar.
 - Backend (2026-12-26): `next start` en 127.0.0.1:3101 (PID 14412, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
+- Frontend (2026-12-26): `next start` (build de producción) en 127.0.0.1:3111 (PID 8696, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados para las E2E, parados y eliminados, volúmenes conservados. No quedó nada levantado.
 
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.
 - Revisión del contrato en `docs/api/etapa-7.md` §9: espera decisiones del Líder (B1 a B9).
-- Falta Frontend: mensaje de `OWNER_SUSPENDED` y `canCreateBusiness`, `canDelete`, `phoneErrorMessage` en la reserva. Dos E2E quedaron desactualizados (ver la evidencia).
+- Frontend de DIR-01..04 hecho y probado (E2E en 375 y 1280 con axe): `docs/evidencia/etapa-7-decisiones-frontend.txt`. Ícono por rubro en `src/ui/rubro.ts`, documentado en `direccion-de-arte.md`.
+- Revisión de Frontend del contrato en `docs/api/etapa-7.md` §9 (F1 a F16): espera decisiones del Líder y textos del Director.
+- Siguen desactualizadas dos E2E de QA (`tests/e2e/flujo-dueno.spec.ts:53`, `tests/e2e/solo-lectura.spec.ts:106-135`): son de QA y no se tocaron.
 
 ## Pendiente bloqueado por el Director
 - **DIR-05, cuentas de cliente por invitación por email.** El Director va a explicar cómo funciona. Hasta entonces no se diseña nada y no se toca el registro abierto actual.
