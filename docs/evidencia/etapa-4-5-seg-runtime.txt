@@ -1,0 +1,233 @@
+Auditoría de Seguridad etapas 4-5, 2026-12-26. Rama etapa-4-5/api (HEAD b69759f). App: npm run build + next start -p 3120 -H 127.0.0.1 con BETTER_AUTH_URL=http://localhost:3120 (NODE_ENV=production), base beni-wt-db-1 (127.0.0.1:5433, la app conecta como beni_app). Solo cuentas seg.e45.*@example.com, borradas al final por email/id. Tokens y cookies redactados.
+
+## 1. Registro: email nuevo vs existente (SEG-E2-01)
+nuevo A: 1163ms 200 {"token":null,"user":{"name":"Seg Dueno A","email":"seg.e45.a@example.com","emailVerified":false,"image":null,"createdAt":"2026-12-26T04:07:35.459Z","updatedAt":"2026-12-26T04:07:35.459Z","twoFactorEnabled":false,"isSuperAdmin":false,"id":"9yUZTmcBKJQvlD7vFjZlpd95yNVJpkmh"}} set-cookie: 0
+repetido A: 531ms 200 {"token":null,"user":{"name":"Seg Dueno A","email":"seg.e45.a@example.com","emailVerified":false,"image":null,"createdAt":"2026-12-26T04:07:36.124Z","updatedAt":"2026-12-26T04:07:36.124Z","twoFactorEnabled":false,"isSuperAdmin":false,"id":"zjxk2jnC1OU8aZ5tl3mvXkPAj2L1Gawv"}} set-cookie: 0
+claves user nuevo: createdAt,email,emailVerified,id,image,isSuperAdmin,name,twoFactorEnabled,updatedAt
+claves user repetido: createdAt,email,emailVerified,id,image,isSuperAdmin,name,twoFactorEnabled,updatedAt
+valores distintos (sin id/fechas): {}
+emails a A en bandeja: si, ultimo asunto: Ya tenés una cuenta en BENi
+## 2. Tercer registro (limite 3/60s compartido sin IP confiable)
+B: 200 {"token":null,"user":{"name":"Seg Dueno B","email":"seg.e45.b@example.com","emailVerified":false,"image":null,"createdAt":"2026-12-26T04:07:37.473Z","updatedAt":"2026-12-26T04:07:37.473Z","twoFactorEnabled":false,"isSuperAdmin":false,"id":"NqE1TCh7RFCBm66eDdY5PWjnA0ImlM3v"}}
+4.o registro en la ventana: 429 {"message":"Too many requests. Please try again later."} retry: 60
+con X-Forwarded-For rotado: 429 {"message":"Too many requests. Please try again later."}
+## 3. Login antes de verificar
+B sin verificar, clave correcta: 403 {"message":"Email not verified","code":"EMAIL_NOT_VERIFIED"} cookie: false
+B sin verificar, clave incorrecta: 401 {"message":"Invalid email or password","code":"INVALID_EMAIL_OR_PASSWORD"}
+## 4. Verificación de email (enlace de la bandeja local)
+enlace de a: http://localhost:3120/api/auth/verify-email?token=<redacted>&callbackURL=%2F
+verify a: 302 location: / cookie: false
+verify a reuso del enlace: 302 location: /
+enlace de b: http://localhost:3120/api/auth/verify-email?token=<redacted>&callbackURL=%2F
+verify b: 302 location: / cookie: false
+verify b reuso del enlace: 302 location: /
+## 5. Altas de P, C y V; callbackURL externo en el registro
+alta p: 200 {"token":null,"user":{"name":"Seg P","email":"seg.e45.p@example.com","emailVerified":false,"image":null,"createdAt":
+alta c: 200 {"token":null,"user":{"name":"Seg C","email":"seg.e45.c@example.com","emailVerified":false,"image":null,"createdAt":
+alta v (callbackURL externo): 403 {"message":"Invalid callbackURL","code":"INVALID_CALLBACK_URL"}
+login a: 200 cookie: true set-cookie attrs:  Max-Age=604800; Path=/; HttpOnly; SameSite=Lax
+login b: 200 cookie: true set-cookie attrs:  Max-Age=604800; Path=/; HttpOnly; SameSite=Lax
+verify p: 302
+login p: 200 cookie: true set-cookie attrs:  Max-Age=604800; Path=/; HttpOnly; SameSite=Lax
+verify c: 302
+login c: 429 cookie: false set-cookie attrs: 
+## 19. Tiempos del registro: email nuevo vs existente (3 rondas, primero calentado)
+ronda 1: nuevo=200/1086ms existe=200/667ms
+ronda 2: existe=200/736ms nuevo=200/686ms
+ronda 3: nuevo=200/759ms existe=200/624ms
+## 20. Largo de campos de Better Auth (update-user.name)
+update-user name de 1.000.000 caracteres: 200 {"status":true}
+largo del nombre guardado: 1000000
+restaurado: 200
+
+alta negocio a: 201 2c9504ed-87e3-4bb5-973c-f556f2c70f68
+me a: 200 activeBusinessId: 2c9504ed-87e3-4bb5-973c-f556f2c70f68
+fixtures a: 201 201 200 201 201 {"business":"2c9504ed-87e3-4bb5-973c-f556f2c70f68","ownerPro":"d9416630-ae93-44b3-97c5-be0bcc187ae5","pro2":"f569ca5c-3734-44db-9dce-042d4f618968","service":"1267b6ad-8ec4-4a0b-a247-b16e35bc0f61","timeOffPro2":"48987603-0e57-47b4-8b00-eb51e2a30e56","timeOffBiz":"13946c35-f965-44ea-b9a7-76c0b17d771b"}
+alta negocio b: 201 72b56dc3-bc80-44f1-a0ee-7df194309d4a
+me b: 200 activeBusinessId: 72b56dc3-bc80-44f1-a0ee-7df194309d4a
+fixtures b: 201 201 200 201 201 {"business":"72b56dc3-bc80-44f1-a0ee-7df194309d4a","ownerPro":"f6a92535-a9af-494d-90dd-c746c3e5bcdf","pro2":"985356bc-e0b9-40c0-99e4-e156b3bbe789","service":"df2eec40-97a1-4e66-863b-58e469143093","timeOffPro2":"18197e42-81a8-4eee-8f32-cd5b3c2c3751","timeOffBiz":"b6f46eac-bb39-4795-a999-1d18866f048f"}
+
+## 6. IDOR: sesión de A con ids del negocio B
+huella de B antes: 08dcc34c92676708c3398acf28a425f0
+PUT /api/v1/panel/active-business -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+PATCH /api/v1/panel/services/{B.service} -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+DELETE /api/v1/panel/services/{B.service} -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+PUT /api/v1/panel/services/{B.service}/professionals -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+PUT /api/v1/panel/services/1267b6ad-8ec4-4a0b-a247-b16e35bc0f61/professionals -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+POST /api/v1/panel/services -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+PATCH /api/v1/panel/professionals/{B.pro2} -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+PUT /api/v1/panel/professionals/{B.pro2}/services -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+PUT /api/v1/panel/professionals/f569ca5c-3734-44db-9dce-042d4f618968/services -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+GET /api/v1/panel/professionals/{B.pro2}/schedule -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+PUT /api/v1/panel/professionals/{B.pro2}/schedule -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+POST /api/v1/panel/professionals/{B.pro2}/invite -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+DELETE /api/v1/panel/professionals/{B.pro2}/photo -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+PUT-FILE /api/v1/panel/professionals/{B.pro2}/photo -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+POST /api/v1/panel/time-off -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+DELETE /api/v1/panel/time-off/{B.timeOffPro2} -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+DELETE /api/v1/panel/time-off/{B.timeOffBiz} -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+GET time-off de A incluye ids de B: false
+GET professionals de A incluye ids de B: false
+GET services de A incluye ids de B: false
+GET business de A devuelve: negocio A
+huella de B después: 08dcc34c92676708c3398acf28a425f0 (sin cambios)
+
+## 7. Invitaciones
+A invita a P (email en mayúsculas): 201 {"email":"seg.e45.p@example.com","expiresAt":"2027-01-02T04:10:35.639Z"}
+largo del token del email: 43
+fila en base (email, token_hash, ¿aparece el token en claro?): seg.e45.p@example.com 64 false false
+sha256(token) = token_hash: t
+segunda invitación al mismo profesional: 201 token cambió: true pendientes: 1
+P acepta con el token anterior (reemplazado): 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+B (otro email) acepta el token de P: 403 {"error":{"code":"FORBIDDEN","message":"Esta invitación es para otro email."}}
+sin sesión: 401 {"error":{"code":"UNAUTHENTICATED","message":"Iniciá sesión para continuar."}}
+P con Origin ajeno: 403 {"error":{"code":"FORBIDDEN","message":"Origen no permitido."}}
+P acepta: 200 {"businessId":"2c9504ed-87e3-4bb5-973c-f556f2c70f68","role":"profesional","professionalId":"f569ca5c-3734-44db-9dce-042d4f618968"}
+P reusa el token: 410 {"error":{"code":"TOKEN_EXPIRED","message":"La invitación venció o ya se usó. Pedí una nueva."}}
+token inventado: 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+token con ../ codificado: 404
+invitación a C para ownerPro (ya vinculado al dueño): 400 {"error":{"code":"VALIDATION_ERROR","message":"Ese profesional ya tiene una cuenta vincula
+## 8. Rol profesional (P en negocio A, profesional pro2)
+me P: [{"businessId":"2c9504ed-87e3-4bb5-973c-f556f2c70f68","businessName":"Seg Negocio A","slug":"seg-e45-a","role":"profesional"}] active: true
+P GET /api/v1/panel/business -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P PATCH /api/v1/panel/business -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P POST /api/v1/panel/business/brand/preview -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P PUT /api/v1/panel/business/brand -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P DELETE /api/v1/panel/business/images/logo -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P POST /api/v1/panel/services -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P PATCH /api/v1/panel/services/{A.service} -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P DELETE /api/v1/panel/services/{A.service} -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P PUT /api/v1/panel/services/{A.service}/professionals -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P POST /api/v1/panel/professionals -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P PATCH /api/v1/panel/professionals/{A.pro2=P} -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P PUT /api/v1/panel/professionals/{A.pro2=P}/services -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P PUT /api/v1/panel/professionals/{A.pro2=P}/schedule -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P DELETE /api/v1/panel/professionals/{A.pro2=P}/photo -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P POST /api/v1/panel/professionals/{A.ownerPro}/invite -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P GET /api/v1/panel/professionals/{A.ownerPro}/schedule -> 403 {"error":{"code":"FORBIDDEN","message":"No tenés permiso para hacer esto."}}
+P GET /api/v1/panel/professionals/{A.pro2=P}/schedule -> 200 {"weekly":[{"weekday":1,"start":"09:00","end":"13:00"}]}
+P POST /api/v1/panel/time-off -> 403 {"error":{"code":"FORBIDDEN","message":"Solo podés bloquear tu propia agenda."}}
+P POST /api/v1/panel/time-off -> 403 {"error":{"code":"FORBIDDEN","message":"Solo podés bloquear tu propia agenda."}}
+P POST /api/v1/panel/time-off -> 403 {"error":{"code":"FORBIDDEN","message":"Solo podés bloquear tu propia agenda."}}
+P DELETE /api/v1/panel/time-off/{A.timeOffBiz} -> 403 {"error":{"code":"FORBIDDEN","message":"Solo podés quitar bloqueos de tu propia 
+P PUT /api/v1/panel/active-business -> 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+P crea bloqueo propio: 201
+P borra bloqueo propio creado por el dueño: 204
+P GET professionals: propio
+P GET time-off ve de ownerPro: false
+## 7b. Invitación vencida (C, profesional nuevo pro3 de A)
+A invita a C: 201 vence: 2027-01-02T04:23:30.911Z
+C acepta con la invitación vencida: 410 {"error":{"code":"TOKEN_EXPIRED","message":"La invitación venció o ya se usó. Pedí una nueva."}}
+membresías de C: 0
+## 7c. Aceptación concurrente del mismo token (dos pedidos a la vez, mismo usuario)
+resultados: 200,410 | membresías de C en A: 1
+
+## 9. CSRF / Origin en mutaciones (sesión válida de A)
+PATCH /api/v1/panel/business: sin Origin=403 ajeno=403 null=403 sufijo=403 127.0.0.1=403 https mismo host=403
+PUT /api/v1/panel/business/brand: sin Origin=403 ajeno=403 null=403 sufijo=403 127.0.0.1=403 https mismo host=403
+POST /api/v1/panel/services: sin Origin=403 ajeno=403 null=403 sufijo=403 127.0.0.1=403 https mismo host=403
+DELETE /api/v1/panel/time-off/{id}: sin Origin=403 ajeno=403 null=403 sufijo=403 127.0.0.1=403 https mismo host=403
+PUT /api/v1/panel/active-business: sin Origin=403 ajeno=403 null=403 sufijo=403 127.0.0.1=403 https mismo host=403
+POST /api/v1/panel/professionals/{id}/invite: sin Origin=403 ajeno=403 null=403 sufijo=403 127.0.0.1=403 https mismo host=403
+DELETE /api/v1/panel/business/images/cover: sin Origin=403 ajeno=403 null=403 sufijo=403 127.0.0.1=403 https mismo host=403
+PATCH text/plain con Origin ajeno: 403
+Better Auth sign-out con Origin ajeno: 403
+Better Auth update-user con Origin ajeno: 403
+Better Auth update-session activeBusinessId (origen propio): {"message":"activeBusinessId is not allowed to be set","code":"FIELD_NOT_ALLOWED"}
+preflight CORS ajeno: 204 ACAO: null ACAC: null
+GET /panel/me con Origin ajeno: status 200 ACAO: null
+descripción de A después (no debe ser 'csrf'): null | marca: #0a0a0a
+
+## 13. Cron /api/cron/maintenance
+sin Authorization: {"error":{"code":"UNAUTHENTICATED","message":"Iniciá sesión para continuar."}} 401
+token malo: {"error":{"code":"UNAUTHENTICATED","message":"Iniciá sesión para continuar."}} 401
+secreto correcto sin 'Bearer ': {"error":{"code":"UNAUTHENTICATED","message":"Iniciá sesión para continuar."}} 401
+secreto correcto + espacio final: {"sessionsDeleted":0,"sessionsCleared":0} 200
+prefijo del secreto (primeros 20 chars): {"error":{"code":"UNAUTHENTICATED","message":"Iniciá sesión para continuar."}} 401
+GET con secreto correcto: 405
+Bearer <CRON_SECRET> correcto: {"sessionsDeleted":0,"sessionsCleared":0} 200
+## 13b. Purga de 30 días (RNF-SEG-13) sobre la sesión de B
+antes: ip= ua_presente=true
+cron: {"sessionsDeleted":0,"sessionsCleared":1}
+después: ip=NULL ua_presente=false
+B sigue con sesión válida: 200
+
+## 14. Alta de V, enumeración en reenvío de verificación
+alta V: 200
+send-verification-email V (existe, sin verificar): 200 {"status":true}
+send-verification-email inexistente: 200 {"status":true}
+send-verification-email A (existe, verificado): 200 {"status":true}
+verify V: 302
+## 15. Login: C, enumeración y tiempos
+login C: 200
+existe/clave mala: 401 INVALID_EMAIL_OR_PASSWORD 159ms | no existe: 401 INVALID_EMAIL_OR_PASSWORD 123ms | existe/clave mala: 401 INVALID_EMAIL_OR_PASSWORD 128ms | no existe: 401 INVALID_EMAIL_OR_PASSWORD 132ms
+## 16. Bloqueo por cuenta (10 fallos en 15 min) sobre V
+fallos: 1:401/INVALID_EMAIL_OR_PASSWORD 2:401/INVALID_EMAIL_OR_PASSWORD 3:401/INVALID_EMAIL_OR_PASSWORD 4:401/INVALID_EMAIL_OR_PASSWORD 5:401/INVALID_EMAIL_OR_PASSWORD 6:401/INVALID_EMAIL_OR_PASSWORD 7:401/INVALID_EMAIL_OR_PASSWORD 8:401/INVALID_EMAIL_OR_PASSWORD 9:401/INVALID_EMAIL_OR_PASSWORD 10:401/INVALID_EMAIL_OR_PASSWORD
+fila login_attempt de V: 10 locked_until_en_900s
+V con la contraseña correcta estando bloqueada: 429 {"code":"TOO_MANY_ATTEMPTS","message":"Demasiados intentos. Probá de nuevo más tarde."} Retry-After: 838
+variante en mayúsculas: 429 TOO_MANY_ATTEMPTS
+con X-Forwarded-For: 429 TOO_MANY_ATTEMPTS
+## 17. Límite por IP de sign-in y X-Forwarded-For
+7 intentos seguidos rotando X-Forwarded-For: 401 401 429 429 429 429 429
+login_attempt del email inexistente (cuenta los no limitados): 4
+
+## 18. Reseteo de contraseña
+redirectTo externo: 403 {"message":"Invalid redirectURL","code":"INVALID_REDIRECT_URL"}
+V existe: 200 {"status":true,"message":"If this email exists in our system, check your email for the reset link"}
+email inexistente: 200 {"status":true,"message":"If this email exists in our system, check your email for the reset link"}
+4.o pedido en 15 min: 429 X-Retry-After: 900
+enlace del email: http://localhost:3120/api/auth/reset-password/<token>?callbackURL=http%3A%2F%2Flocalhost%3A3120%2Frestablecer
+largo del token: 24
+tabla verification: identifier guardado en claro = 1 | expira en (s): 3599
+GET del enlace: 302 location: http://localhost:3120/restablecer?token=<token>
+token vencido: 400 {"message":"Invalid token","code":"INVALID_TOKEN"}
+contraseña filtrada conocida (password1234): 400 {"message":"Invalid token","code":"INVALID_TOKEN"}
+reseteo válido: 400 {"message":"Invalid token","code":"INVALID_TOKEN"}
+reuso del token: 400 {"message":"Invalid token","code":"INVALID_TOKEN"}
+login_attempt de V tras el reseteo (bloqueo limpio): 1
+V entra con la clave nueva: 429
+## 18b. Reseteo: un solo uso, contraseña filtrada, sesiones y bloqueo
+V entra con la clave original (sesión 'vieja'): 429
+V: 10 fallos 429,429,429,429,401,401,401,401,401,401 -> con la clave correcta: 200 
+pedido de reseteo: 200
+contraseña filtrada conocida (password1234, consulta real k-anónima): 400 {"message":"Esa contraseña apareció en filtraciones conocidas. Elegí otra.","code":"PASSWORD_COMPROMISED"}
+reseteo válido con el mismo token: 200 {"status":true}
+reuso del token: 400 {"message":"Invalid token","code":"INVALID_TOKEN"}
+filas reset-password que quedan para V: 0
+sesión vieja de V después del reseteo: 401
+V entra con la clave nueva enseguida (bloqueo limpiado por el reseteo): 200
+(sesiones de V tras el reseteo de 18b: solo la creada a las 04:33:03, posterior al reseteo; la sesión de las ~04:32 se borró)
+## 18c. Repetición: sesión previa y bloqueo activo antes del reseteo
+V entra con la clave original (sesión 'vieja'): 200
+V: 10 fallos 401,401,401,401,401,401,401,401,401,401 -> con la clave correcta: 429 TOO_MANY_ATTEMPTS
+pedido de reseteo: 200
+reseteo válido con el mismo token: 200 {"status":true}
+reuso del token: 400 {"message":"Invalid token","code":"INVALID_TOKEN"}
+filas reset-password que quedan para V: 0
+sesión vieja de V después del reseteo: 401
+V entra con la clave nueva enseguida (bloqueo limpiado por el reseteo): 200
+
+## 21. Seed con SEED_ADMIN_EMAIL de una cuenta existente no admin (SEG-E2-05)
+antes: f
+◇ injected env from .env.local
+Error: SEED_ADMIN_EMAIL ya existe y no es super-admin: no se modifica. Usá otro email.
+exit: 1
+después: f
+
+## 22. Limpieza (2026-12-26 ~04:40Z)
+- next start en 3120: PID 13960 (hijo de 14176), parado con taskkill /T; puerto 3120 libre.
+- Base (superusuario local, una transacción): 11 usuarios seg.e45.* y 2 negocios seg-e45-a/b borrados por id con sus filas
+  (invitation 2, time_off 4, weekly_schedule 2, service_professional 2, service 2, membership 4, subscription 2,
+  professional 5, session 11, account 11). Quedan los 2 usuarios be-smoke-* y los 4 negocios previos (demo-*, be-humo-*).
+- Contadores: login_attempt de los emails de prueba, app_rate_limit de las últimas 3 h (4 filas) y rate_limit completo (4 filas,
+  claves de IP compartida "no-trusted-ip" que también usó Backend; son contadores transitorios que el cron purga).
+- Archivos: .data/uploads de los negocios de prueba y 23 emails a seg.e45.* en .data/outbox; la sonda temporal de HIBP en .data/.
+- Contenedores beni-wt-db-1 y beni-wt-db-test-1: docker compose stop + rm; volúmenes beni-wt_* conservados.
+## 23. brandColorSchema (SEG-E2-12), en proceso con tsx
+"#1D4ED8" -> #1d4ed8
+"#FFFFFF" -> #ffffff
+"#ffffff" -> #ffffff
+"red" -> rechazado
+"#fff" -> rechazado
+"#1d4ed8;color:red" -> rechazado
+"#1D4ED8\n" -> rechazado

@@ -1,0 +1,128 @@
+Auditoría de Seguridad etapas 4-5, 2026-12-26. Rama etapa-4-5/api (HEAD b69759f). App: npm run build + next start -p 3120 -H 127.0.0.1 con BETTER_AUTH_URL=http://localhost:3120 (NODE_ENV=production), base beni-wt-db-1 (127.0.0.1:5433, la app conecta como beni_app). Solo cuentas seg.e45.*@example.com, borradas al final por email/id. Tokens y cookies redactados.
+
+## 10. Subida de imágenes
+SVG con nombre .png y Content-Type image/png: 415 {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Subí una imagen JPG, PNG o 
+HTML con nombre .png: 415 {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Subí una imagen JPG, PNG o 
+Bytes mágicos JPEG + HTML (no es imagen): 415 {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Subí una imagen JPG, PNG o 
+PNG válido + HTML al final (políglota): 200 {"url":"/media/2c9504ed-87e3-4bb5-973c-f556f2c70f68/1bc1fa5b-7c46-420c-a8ac-dce7e6528870.webp"}
+  GET /media/{biz}/{uuid}.webp -> 200 content-type: image/webp nosniff: nosniff cache: public, max-age=31536000, immutable
+  salida es WebP: true | contiene 'SEG-POLIGLOTA': false
+JPEG de prueba lleva EXIF: true
+JPEG con EXIF: 200 | salida: webp 512x384 exif: false icc: false xmp: false | contiene marca: false
+portada 3000x3000: 200 -> salida 900x900
+archivo de 2 MB + 10 bytes: 413 {"error":{"code":"FILE_TOO_LARGE","message":"La imagen no puede pesar más de 2 M
+bomba PNG 10000x10000 (100 Mpx, 292103 bytes): 415 {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Subí una imagen JPG, PNG o  14ms
+PNG 6300x6300 (39,7 Mpx, 116003 bytes, bajo el límite): 200 125ms
+4 subidas de 39,7 Mpx en paralelo: 200/326ms 200/226ms 200/283ms 200/255ms
+bomba WebP 16383x16383 (10304 bytes): 415 {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Subí una imagen JPG, PNG o 
+archivos que quedan en uploads/{A}: 2 (se esperan 2: logo y portada vigentes)
+## 10b. Subida sin Content-Length (chunked)
+3 MB en stream sin Content-Length: 413 {"error":{"code":"FILE_TOO_LARGE","message":"La imagen no puede pesar más de 2 M
+PNG chico en stream sin Content-Length: 200 {"url":"/media/2c9504ed-87e3-4bb5-973c-f556f2c70f68/4b08497e-fa54-4e1a-a7e5-d348
+memoria del servidor (MB actual / pico): 134 / 410
+8 subidas en paralelo de un PNG de 116003 bytes que se descomprime a 6300x6300 (39,7 Mpx): 200/491ms 200/644ms 200/365ms 200/443ms 200/414ms 200/692ms 200/591ms 200/537ms
+memoria del servidor (MB actual / pico): 136 / 410
+
+## 11. /media: path traversal y cabeceras
+archivo válido: {A}/{uuid}.webp
+/media/{A}/{uuid}.webp -> 200 ct=image/webp bytes=1562 contiene_SECRET=0
+/media/../../.env.local -> 404 ct=text/html; charset=utf-8 bytes=8822 contiene_SECRET=0
+/media/..%2F..%2F.env.local -> 404 ct= bytes=0 contiene_SECRET=0
+/media/%2e%2e/%2e%2e/.env.local -> 404 ct=text/html; charset=utf-8 bytes=8822 contiene_SECRET=0
+/media/..%5C..%5C.env.local -> 404 ct= bytes=0 contiene_SECRET=0
+/media/{A}/..%5C..%5C..%5C.env.local -> 404 ct= bytes=0 contiene_SECRET=0
+/media/%252e%252e%252f.env.local -> 404 ct= bytes=0 contiene_SECRET=0
+/media/{A}/..%2F{A}%2F{uuid}.webp -> 404 ct= bytes=0 contiene_SECRET=0
+/media/{A}%2F{uuid}.webp -> 200 ct=image/webp bytes=1562 contiene_SECRET=0
+/media/{A}/{uuid}.WEBP -> 404 ct= bytes=0 contiene_SECRET=0
+/media/{A}/{uuid}.webp%00.png -> 404 ct= bytes=0 contiene_SECRET=0
+/media/{A}/{uuid}.webp/ -> 308 ct= bytes=85 contiene_SECRET=0
+/media/.env.local -> 404 ct= bytes=0 contiene_SECRET=0
+/media/..\..\.env.local -> 404 ct=text/html; charset=utf-8 bytes=8822 contiene_SECRET=0
+/media/{A}/..%c0%af.env.local -> 500 ct=text/plain bytes=21 contiene_SECRET=0
+--- cabeceras de un archivo válido
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+cache-control: public, max-age=31536000, immutable
+content-type: image/webp
+Transfer-Encoding: chunked
+
+--- cabeceras de un 404 de /media
+HTTP/1.1 404 Not Found
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+x-nextjs-cache: HIT
+x-nextjs-prerender: 1
+x-nextjs-prerender: 1
+x-nextjs-stale-time: 300
+ETag: "qvofy139cu6sw"
+Content-Type: text/html; charset=utf-8
+Content-Length: 8822
+
+
+## 12. Cabeceras
+--- GET /
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+link: </_next/static/media/Geist_Variable-s.p.268jyhz2b6sa1.woff2>; rel=preload; as="font"; crossorigin=""; type="font/woff2"
+Cache-Control: s-maxage=31536000
+Content-Type: text/html; charset=utf-8
+
+--- GET /api/auth/get-session
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+
+--- GET /api/v1/panel/me
+HTTP/1.1 401 Unauthorized
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+cache-control: no-store
+content-type: application/json
+
+--- GET /api/cron/maintenance
+HTTP/1.1 405 Method Not Allowed
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+
+--- 500 de /media con %c0%af (cuerpo):
+Internal Server Error
+--- log del servidor tras el 500:
+[2m2026-12-26T04:07:34.581Z[0m [33mWARN[0m [1m[Better Auth]:[0m Rate limiting could not determine a client IP and is falling back to a single shared per-path bucket. Ensure your runtime forwards a trusted client IP header, then set `advanced.ipAddress.ipAddressHeaders` or `advanced.ipAddress.trustedProxies` so the address can be resolved.
+[2m2026-12-26T04:08:42.345Z[0m [33mWARN[0m [1m[Better Auth]:[0m Invalid password
+[2m2026-12-26T04:09:21.502Z[0m [31mERROR[0m [1m[Better Auth]:[0m Invalid callbackURL: https://evil.example/robo
+[2m2026-12-26T04:10:53.873Z[0m [31mERROR[0m [1m[Better Auth]:[0m Invalid origin: https://evil.example
+[2m2026-12-26T04:10:53.932Z[0m [31mERROR[0m [1m[Better Auth]:[0m Invalid origin: https://evil.example
+

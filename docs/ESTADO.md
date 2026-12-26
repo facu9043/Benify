@@ -24,6 +24,8 @@ Luego: Seguridad y QA sobre el backend.
 ## Procesos levantados
 Ninguno.
 
+Seguridad (2026-12-26, auditoría etapas 4-5), ya parados: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434), stop + rm con volúmenes conservados; `next start` en 127.0.0.1:3120 (PID 13960) parado. Informe: `docs/security/etapa-4-5.md` (apto con reservas; SEG-E45-01 Media antes de desplegar).
+
 Backend (2026-12-26), ya parados: contenedores `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434), removidos con volúmenes `beni-wt_*` conservados; `next start` en 3100 (PID 10784 y 17420) y el servidor de Playwright en 3105. Docker Desktop estaba apagado, lo inició Backend y queda encendido (al arrancar levantó solo los contenedores `supabase_*` de otro proyecto; no se tocaron).
 
 ## Backend etapas 4–5 (rama `etapa-4-5/api`)
