@@ -411,3 +411,8 @@ Se aceptan F1–F16 con sus propuestas. Precisiones:
 - F10 (resuelve el bloqueo): al reprogramar, el token usado en el pedido sigue válido y su `expires_at` se actualiza a `ends_at` nuevo + 7 días; los demás se revocan; se emite uno nuevo para el email. La respuesta trae `manageUrl` nuevo y la pantalla reemplaza la URL (history.replaceState) y, si no hay email o no se envió, lo muestra para copiar. El texto de la maqueta "el anterior ya no sirve" se reemplaza por "Guardá este link para volver a tu turno" (texto nuevo, se informa al Director).
 - F11–F13, F15, F16: como propone Frontend. F14: se actualizan esos E2E.
 - F9: sin cambios por ahora (una sola zona).
+
+### Límites por turno (D-57, 2026-12-26)
+Reprogramar entrega un link nuevo, así que el límite por link no alcanza solo.
+- **Acciones:** `cancel` y `reschedule` se limitan además a 10 por turno y por hora, sumando todos sus links. Se agrega a los límites por link (10/hora) y por IP (30/min). Al excederlo, misma respuesta que con el límite por link: `429 RATE_LIMITED` con `Retry-After`. Las lecturas no cuentan.
+- **Avisos al negocio:** hasta 10 enviados por turno cada 24 h (nueva, cancelación y reprogramación, sumando todos los destinatarios). Los que lo superan quedan `cancelado` con `cancel_reason = tope_turno`; la acción del cliente no falla.

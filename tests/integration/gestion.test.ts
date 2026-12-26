@@ -11,6 +11,7 @@ import * as appointmentsRoute from "@/app/api/v1/public/[slug]/appointments/rout
 import { addDays, dayInZone } from "@/domain/time";
 import { emailSender, MemoryEmailSender, setEmailSender, type EmailMessage, type EmailSender } from "@/server/email";
 import { cancelAppointment } from "@/server/services/cancellation";
+import { deliverNow } from "@/server/services/notification-queue";
 import { openSql, type Sql } from "../db/helpers";
 import { call, ORIGIN, outbox, resetLimits } from "./helpers";
 
@@ -555,6 +556,33 @@ describe("límites de tasa", () => {
     expect(keys).not.toContain(turn.token);
   });
 
+  it("10 acciones por hora por turno: encadenar links nuevos se frena en la 11.ª", async () => {
+    const s = await shop();
+    const turn = await book(s);
+    const other = await book(s, { time: "16:00" });
+    const tokens = [turn.token];
+    for (let i = 0; i < 10; i += 1) {
+      const res = await move(tokens.at(-1)!, i % 2 === 0 ? "11:00" : "12:00");
+      expect(res.status, JSON.stringify(res.json)).toBe(200);
+      tokens.push((res.json.manageUrl as string).replace("/gestion/", ""));
+    }
+    expect(new Set(tokens).size).toBe(11);
+    // El último link no se usó nunca: lo frena el turno, no su propio cupo.
+    limited(await move(tokens.at(-1)!, "13:00"));
+    limited(await cancel(tokens.at(-1)!));
+    expect((await appointmentRow(turn.id)).status).toBe("confirmado");
+    expect((await view(tokens.at(-1)!)).status).toBe(200);
+    expect((await move(other.token, "17:00")).status).toBe(200);
+    const [counter] = await sql`select count from app_rate_limit where key = ${`manage-turn:${turn.id}`}`;
+    expect(counter!.count).toBe(12);
+    // La reserva más 10 cambios son 11 avisos: el último no sale.
+    const notices = (await rows(s, turn.id)).filter((row) => row.kind.startsWith("aviso_negocio"));
+    expect(notices.filter((row) => row.status === "enviado")).toHaveLength(10);
+    expect(notices.filter((row) => row.status === "cancelado").map((row) => row.cancel_reason)).toEqual([
+      "tope_turno",
+    ]);
+  });
+
   it("60 lecturas y 30 acciones por minuto por IP", async () => {
     const ip = "10.200.0.1";
     const headers = { "x-real-ip": ip };
@@ -714,12 +742,67 @@ describe("cola de emails", () => {
     expect(mailsTo(email)).toHaveLength(2);
   });
 
+  it("tope de 10 avisos al negocio por turno en 24 h, también con envíos simultáneos", async () => {
+    const s = await shop();
+    const turn = await book(s);
+    // Con el de la reserva son 9 enviados.
+    await sql`insert into notification (business_id, appointment_id, kind, to_email, status, scheduled_for, sent_at, dedupe_key)
+      select ${s.businessId}, ${turn.id}, 'aviso_negocio_reprogramacion', ${s.staffEmail}, 'enviado', now(), now() - interval '1 hour', ${turn.id} || ':sent:' || i
+      from generate_series(1, 8) i`;
+    const queue = async (tag: string) =>
+      (
+        await sql<{ id: string }[]>`
+          insert into notification (business_id, appointment_id, kind, to_email, scheduled_for, next_attempt_at, dedupe_key)
+          select ${s.businessId}, ${turn.id}, 'aviso_negocio_nueva', ${tag} || i || '@example.com', now(), now() - interval '1 second', ${turn.id} || ${tag} || i
+          from generate_series(1, 3) i returning id`
+      ).map((row) => row.id);
+    const outcome = async (tag: string) =>
+      (await rows(s))
+        .filter((row) => row.to_email.startsWith(tag))
+        .map((row) => `${row.status}:${row.cancel_reason}`)
+        .sort();
+
+    await deliverNow(await queue("ahora"));
+    expect(await outcome("ahora")).toEqual(["cancelado:tope_turno", "cancelado:tope_turno", "enviado:null"]);
+    await queue("cron");
+    expect((await cron()).json).toEqual({ processed: 3, sent: 0, failed: 0, skipped: 3 });
+    // El tope es de avisos al negocio: el email al cliente sale igual.
+    await due(s, "recordatorio");
+    expect((await cron()).json.sent).toBe(1);
+    // Otro turno tiene su propio cupo, y a las 24 h vuelve a haber lugar.
+    const other = await book(s, { time: "12:00" });
+    expect((await rows(s, other.id)).find((row) => row.kind === "aviso_negocio_nueva")!.status).toBe("enviado");
+    await sql`update notification set sent_at = now() - interval '25 hours' where business_id = ${s.businessId} and status = 'enviado'`;
+    await queue("despues");
+    expect((await cron()).json.sent).toBe(3);
+  });
+
+  it("un aviso que falla no gasta lugar en el tope", async () => {
+    const s = await shop();
+    const turn = await book(s, { email: null });
+    // Con el de la reserva son 9 enviados: queda un solo lugar.
+    await sql`insert into notification (business_id, appointment_id, kind, to_email, status, scheduled_for, sent_at, dedupe_key)
+      select ${s.businessId}, ${turn.id}, 'aviso_negocio_reprogramacion', ${s.staffEmail}, 'enviado', now(), now(), ${turn.id} || ':sent:' || i
+      from generate_series(1, 8) i`;
+    await sql`insert into notification (business_id, appointment_id, kind, to_email, scheduled_for, next_attempt_at, dedupe_key)
+      select ${s.businessId}, ${turn.id}, 'aviso_negocio_nueva', ${s.staffEmail}, now(), now() - interval '1 second', ${turn.id} || ':new:' || i
+      from generate_series(1, 2) i`;
+    let calls = 0;
+    setEmailSender({
+      send: async () => {
+        if (++calls === 1) throw new Error("caído");
+      },
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await cron()).json).toEqual({ processed: 2, sent: 1, failed: 1, skipped: 0 });
+  });
+
   it("dos crons en paralelo (y el envío inmediato) no duplican ningún email", async () => {
     const s = await shop();
     const turn = await book(s);
     const appointment = await appointmentRow(turn.id);
     await sql`insert into notification (business_id, appointment_id, kind, to_email, scheduled_for, next_attempt_at, dedupe_key)
-      select ${s.businessId}, ${turn.id}, 'aviso_negocio_nueva', ${s.slug} || i || '@example.com', now(), ${appointment.created_at}, ${turn.id} || ':' || i
+      select ${s.businessId}, ${turn.id}, 'confirmacion', ${s.slug} || i || '@example.com', now(), ${appointment.created_at}, ${turn.id} || ':' || i
       from generate_series(1, 60) i`;
     const slow = memory();
     setEmailSender({

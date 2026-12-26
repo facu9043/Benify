@@ -10,7 +10,7 @@ Sin sesión. Todas las respuestas van con `Cache-Control: no-store`. Errores con
 |---|---|---|---|---|
 | `GET /api/v1/manage/{token}` | — | `ManageViewDto` | 404, 429 | 60/min por IP (compartido con availability) |
 | `GET /api/v1/manage/{token}/availability` | `from=AAAA-MM-DD&days=1..14` | `AvailabilityDto` | 400, 404, 409, 429 | ídem |
-| `POST /api/v1/manage/{token}/cancel` | `{ "reason"?: string \| null }` (≤ 200, admite saltos de línea) | `ManageViewDto` | 400, 403 (Origin), 404, 409, 415, 429 | 30/min por IP y 10/hora por link (compartidos con reschedule) |
+| `POST /api/v1/manage/{token}/cancel` | `{ "reason"?: string \| null }` (≤ 200, admite saltos de línea) | `ManageViewDto` | 400, 403 (Origin), 404, 409, 415, 429 | 30/min por IP, 10/hora por link y 10/hora por turno (compartidos con reschedule) |
 | `POST /api/v1/manage/{token}/reschedule` | `{ "startsAt": ISO con offset, "professionalId": uuid \| "any" }` | `ManageRescheduledDto` | 400, 403, 404, 409, 415, 422, 429 | ídem |
 | `POST /api/cron/notifications` | `Authorization: Bearer CRON_SECRET` | `{ processed, sent, failed, skipped }` | 401 | — |
 
@@ -64,7 +64,8 @@ Errores:
 - Reclamo: `FOR UPDATE SKIP LOCKED` en una transacción corta, `attempts + 1` y `next_attempt_at = ahora + 5 min`. Lo usan el envío inmediato y el cron.
 - 1 envío + 3 reintentos (1, 5 y 30 min); después `fallido` con `last_error` sin emails ni tokens.
 - Entrega **al menos una vez**: una caída entre enviar y marcar repite el email. Al integrar el proveedor real, usar su clave de idempotencia con `notification.id` (verificar que la tenga).
-- `cancel_reason`: `turno_cambiado`, `recordatorio_desactivado`, `tope_destinatario`.
+- `cancel_reason`: `turno_cambiado`, `recordatorio_desactivado`, `tope_destinatario`, `tope_turno`.
+- Topes en 24 h, contados sobre lo `enviado` (un intento fallido no gasta lugar): 10 al cliente por dirección y negocio (D-54) y 10 avisos al negocio por turno, sumando destinatarios (D-57).
 - Cambiar las horas de recordatorio del negocio no mueve los ya agendados. Sin email, con el recordatorio desactivado o sin antelación suficiente, no se agenda.
 - En local: `npm run cron:local` (con la app levantada en `BETTER_AUTH_URL`).
 
@@ -78,7 +79,7 @@ Errores:
 7. **Reintento idempotente:** `emailSent` es `true` si salió cualquier confirmación o reprogramación de ese turno.
 
 ## Riesgos abiertos
-- **Límite por link:** la clave es el token y reprogramar entrega uno nuevo, así que quien encadene links solo queda frenado por los 30/min por IP. El tope de 10 emails cubre al cliente, pero los avisos al negocio no tienen tope. Propuesta: limitar además por turno.
+- **Tope de avisos por turno:** es exacto dentro de una tanda (envío inmediato o corrida del cron); dos tandas simultáneas del mismo turno pueden pasarse por unos pocos, igual que el tope por destinatario (I13). El límite es por turno: reservar turnos nuevos lo vuelve a abrir, y eso lo frenan los límites de la reserva pública.
 - **Tope por destinatario:** un tercero que reserve con el email de otro le agota el cupo (aceptado en I13).
 - El hosting registra las rutas con token (I15, decisión antes del primer despliegue).
 - En producción hace falta un programador que llame al cron cada minuto (D-53).

@@ -94,3 +94,67 @@ Copias temporales (borradas despues) con solo esas lineas ajustadas:
   6 skipped
   36 passed (2.5m)
 Log de ese servidor: 0 lineas con 'gestion' o 'manage/'.
+
+== D-57: limite de acciones por turno y tope de avisos (2026-12-26) ==
+== npm run lint ==
+
+> beni@0.1.0 lint
+> eslint
+
+exit 0
+== npm run typecheck ==
+
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+exit 0
+== npm run test ==
+> vitest run --project unit
+
+◇ injected env (17) from .env.local
+◇ injected env (0) from .env.local
+◇ injected env (0) from .env.local
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+
+ Test Files  18 passed (18)
+      Tests  260 passed (260)
+   Start at  12:39:25
+   Duration  1.10s (import 67%, tests 20%, transform 8%, worker 5%)
+
+exit 0
+== npm run test:db ==
+◇ injected env (17) from .env.local
+◇ injected env (0) from .env.local
+◇ injected env (0) from .env.local
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+◇ injected env (0) from .env.local
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":209,"reprogramar":304,"cancelar":283}
+
+ Test Files  18 passed (18)
+      Tests  443 passed (443)
+   Start at  12:39:28
+   Duration  209.96s (tests 89%, import 10%)
+
+exit 0
+== npm run build ==
+├ ○ /panel/servicios
+├   /panel/servicios/[id]
+│ └ ◐ /panel/servicios/[id]
+├ ○ /panel/servicios/nuevo
+├ ○ /registro
+└ ○ /registro/revisa-tu-email
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+exit 0

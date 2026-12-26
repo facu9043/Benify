@@ -30,14 +30,16 @@ export const BATCH_SIZE = 50;
 export const SEND_TIMEOUT_MS = 5000;
 /** D-54: emails al cliente por dirección y negocio en 24 h. */
 export const CLIENT_DAILY_CAP = 10;
+/** D-57: avisos al negocio por turno en 24 h, sumando todos los destinatarios. */
+export const BUSINESS_NOTICE_CAP = 10;
 
 const CLIENT_KINDS: NotificationKind[] = ["confirmacion", "recordatorio", "cancelacion", "reprogramacion"];
-const HANDLED_KINDS: NotificationKind[] = [
-  ...CLIENT_KINDS,
+const NOTICE_KINDS: NotificationKind[] = [
   "aviso_negocio_nueva",
   "aviso_negocio_cancelacion",
   "aviso_negocio_reprogramacion",
 ];
+const HANDLED_KINDS: NotificationKind[] = [...CLIENT_KINDS, ...NOTICE_KINDS];
 /** Solo tienen sentido con el turno todavía confirmado. */
 const NEEDS_CONFIRMED: NotificationKind[] = ["confirmacion", "recordatorio", "reprogramacion", "aviso_negocio_nueva"];
 const WITH_LINK: NotificationKind[] = ["confirmacion", "recordatorio", "reprogramacion"];
@@ -133,6 +135,36 @@ async function overClientCap(row: Row, now: Date): Promise<boolean> {
   return result!.sent >= CLIENT_DAILY_CAP;
 }
 
+/** Avisos que una tanda ya dejó salir (o está enviando), por turno. */
+type NoticeSlots = Map<string, Set<string>>;
+
+/**
+ * Toma un lugar en el tope del turno. Los avisos a varios destinatarios se envían a la vez: los de
+ * la tanda se cuentan en memoria y se excluyen de la consulta, así ninguno cuenta dos veces.
+ */
+async function takeNoticeSlot(row: Row, now: Date, slots: NoticeSlots): Promise<boolean> {
+  if (!NOTICE_KINDS.includes(row.kind)) return true;
+  const appointmentId = row.appointmentId!;
+  const taken = slots.get(appointmentId) ?? new Set<string>();
+  slots.set(appointmentId, taken);
+  const sent = await db
+    .select({ id: notification.id })
+    .from(notification)
+    .where(
+      and(
+        eq(notification.businessId, row.businessId),
+        eq(notification.appointmentId, appointmentId),
+        inArray(notification.kind, NOTICE_KINDS),
+        eq(notification.status, "enviado"),
+        gt(notification.sentAt, new Date(now.getTime() - 24 * 60 * 60_000)),
+      ),
+    );
+  // Sin `await` entre contar y anotar: dos envíos de la tanda no pueden tomar el mismo lugar.
+  if (sent.filter(({ id }) => !taken.has(id)).length + taken.size >= BUSINESS_NOTICE_CAP) return false;
+  taken.add(row.id);
+  return true;
+}
+
 export function formatWhen(date: Date, timeZone: string) {
   return new Intl.DateTimeFormat("es-AR", {
     timeZone,
@@ -224,7 +256,7 @@ async function update(id: string, set: Partial<typeof notification.$inferInsert>
 const skip = (row: Row, cancelReason: string) =>
   update(row.id, { status: "cancelado", cancelReason, nextAttemptAt: null });
 
-async function processRow(row: Row, now: Date): Promise<DeliveryOutcome> {
+async function processRow(row: Row, now: Date, slots: NoticeSlots): Promise<DeliveryOutcome> {
   // Quien la tenía arrendada se cayó después del último intento.
   if (row.attempts > MAX_ATTEMPTS) {
     await update(row.id, { status: "fallido", lastError: "reintentos agotados", nextAttemptAt: null });
@@ -240,11 +272,17 @@ async function processRow(row: Row, now: Date): Promise<DeliveryOutcome> {
     await skip(row, "tope_destinatario");
     return "skipped";
   }
+  if (!(await takeNoticeSlot(row, now, slots))) {
+    await skip(row, "tope_turno");
+    return "skipped";
+  }
   // B2: cada intento lleva su propio link; si falla, se revoca solo ese.
   const issued = WITH_LINK.includes(row.kind) ? await issueManageToken(context.appointment) : null;
   try {
     await sendWithTimeout(buildMessage(row, context, issued?.token ?? null));
   } catch (error) {
+    // Un envío fallido libera su lugar en el tope.
+    if (row.appointmentId) slots.get(row.appointmentId)?.delete(row.id);
     const lastError = sendError(error);
     console.error(`[email] no se pudo enviar (${row.kind}, intento ${row.attempts}) | ${lastError}`);
     // Sin respuesta no se sabe si salió: el link queda vivo para no mandar uno muerto.
@@ -263,9 +301,9 @@ async function processRow(row: Row, now: Date): Promise<DeliveryOutcome> {
 }
 
 /** Nunca lanza: si no se puede registrar, la fila queda arrendada y la retoma el cron. */
-async function safeProcess(row: Row, now: Date): Promise<DeliveryOutcome> {
+async function safeProcess(row: Row, now: Date, slots: NoticeSlots): Promise<DeliveryOutcome> {
   try {
-    return await processRow(row, now);
+    return await processRow(row, now, slots);
   } catch (error) {
     console.error(`[email] no se pudo procesar (${row.kind}) | ${describeError(error)}`);
     return "failed";
@@ -279,9 +317,10 @@ export async function deliverNow(ids: string[]): Promise<Map<NotificationKind, D
   try {
     const now = new Date();
     const rows = await claim(now, ids);
+    const slots: NoticeSlots = new Map();
     await Promise.all(
       rows.map(async (row) => {
-        outcomes.set(row.kind, await safeProcess(row, now));
+        outcomes.set(row.kind, await safeProcess(row, now, slots));
       }),
     );
   } catch (error) {
@@ -294,6 +333,7 @@ export async function deliverNow(ids: string[]): Promise<Map<NotificationKind, D
 export async function processDueNotifications(now = new Date()) {
   const rows = await claim(now);
   const result = { processed: rows.length, sent: 0, failed: 0, skipped: 0 };
-  for (const row of rows) result[await safeProcess(row, now)] += 1;
+  const slots: NoticeSlots = new Map();
+  for (const row of rows) result[await safeProcess(row, now, slots)] += 1;
   return result;
 }
