@@ -70,9 +70,14 @@ Si abrís una dirección que no existe, por ejemplo http://127.0.0.1:3100/no-exi
 También podés invitar directo desde "Invitaciones" → "Invitar por email".
 
 ### Como el amigo que acepta la invitación
-1. El email de invitación no sale de verdad. Queda en la carpeta `C:\Users\facundo\Desktop\tiendas web\BENi\.data\outbox`.
-2. Abrí con el Bloc de notas el archivo más nuevo y buscá la línea que empieza con `"text"`. Copiá el link desde `http://127.0.0.1:3100/` hasta antes de las comillas.
-3. En una ventana de incógnito, pegalo en el navegador. No uses el link de la línea `"html"`: trae `&amp;` y no funciona.
+1. El email de invitación no sale de verdad: queda guardado en la PC. Para ver el link, abrí una terminal en la carpeta del proyecto y escribí (con el email que invitaste):
+   ```
+   npm run ultimo-link -- amigo@example.com
+   ```
+2. Copiá la línea que empieza con `http://`.
+3. Pegala en una ventana de incógnito del navegador.
+
+El mismo comando sirve para cualquier email de la app (confirmación de turno, recordatorio, etc.): `npm run ultimo-link` muestra los links del último email guardado.
 4. Tocá **Continuar**, elegí nombre y contraseña, y vas a llegar al alta del negocio.
 5. Cargá servicios, horarios, bloqueos, el equipo y el color de tu página (en "Mi página y color").
 6. Abrí tu página pública en `http://127.0.0.1:3100/<la-direccion-que-elegiste>` y hacé una reserva.
