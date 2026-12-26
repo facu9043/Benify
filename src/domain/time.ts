@@ -15,3 +15,24 @@ export function toZonedIso(value: Date, timeZone: string): string {
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
+
+/** Instante de la hora local `HH:MM` del día `YYYY-MM-DD` en la zona del negocio. */
+export function zonedTime(day: string, time: string, timeZone: string): Date {
+  const [year, month, date] = day.split("-").map(Number);
+  const [hours, minutes] = time.split(":").map(Number);
+  return new Date(new TZDate(year!, month! - 1, date!, hours!, minutes!, timeZone).getTime());
+}
+
+/** Día `YYYY-MM-DD` que es ese instante en la zona del negocio. */
+export function dayInZone(value: Date, timeZone: string): string {
+  return toZonedIso(value, timeZone).slice(0, 10);
+}
+
+export function addDays(day: string, amount: number): string {
+  return new Date(Date.parse(day) + amount * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** 0 = domingo … 6 = sábado. Es del calendario, no depende de la zona. */
+export function weekdayOf(day: string): number {
+  return new Date(Date.parse(day)).getUTCDay();
+}
