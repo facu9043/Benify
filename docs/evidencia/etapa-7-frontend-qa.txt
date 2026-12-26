@@ -1,0 +1,62 @@
+QA-E7-01: correccion de Frontend (2026-12-26, rama etapa-7/gestion)
+Base propia beni_fe_e7q en beni-wt-db-1 (5433), migrada y con seed; borrada al terminar.
+Cambio: src/app/gestion/[token]/gestion.tsx. El resultado recien hecho tiene prioridad sobre reason:
+  1) estado cancelado (incluye 'recien cancelado'), 2) hecho reprogramado, 3) finished/realizado, 4) deadline_passed, 5) pantallas.
+
+== npm run lint ==
+
+exit 0
+== npm run typecheck ==
+Generating route types...
+✓ Types generated successfully
+exit 0
+== npm test ==
+ Test Files  18 passed (18)
+      Tests  260 passed (260)
+exit 0
+== npm run build ==
+✓ Compiled successfully in 1436ms
+├   /gestion/[token]
+│ └ ◐ /gestion/[token]
+exit 0
+
+== E2E de Frontend: E2E_DATABASE_URL=.../beni_fe_e7q npx playwright test -c playwright.frontend.config.ts (build de produccion en 127.0.0.1:3111) ==
+  ok  8 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (599ms)
+  ok  9 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.3s)
+  ok 10 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:396:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.2s)
+  ok 11 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.1s)
+  ok 12 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:497:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (1.8s)
+  ok 13 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:535:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.4s)
+  ok 14 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:562:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.6s)
+  ok 15 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:590:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (2.9s)
+  ok 37 [movil-375] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (583ms)
+  ok 38 [movil-375] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.1s)
+  ok 39 [movil-375] › tests\e2e\frontend\gestion.spec.ts:396:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.3s)
+  ok 40 [movil-375] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.0s)
+  ok 41 [movil-375] › tests\e2e\frontend\gestion.spec.ts:497:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (2.0s)
+  ok 42 [movil-375] › tests\e2e\frontend\gestion.spec.ts:535:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.5s)
+  ok 43 [movil-375] › tests\e2e\frontend\gestion.spec.ts:562:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.5s)
+  ok 44 [movil-375] › tests\e2e\frontend\gestion.spec.ts:590:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.1s)
+  6 skipped
+  52 passed (3.5m)
+exit 0
+
+== Capturas: CAPTURAS=1 ... gestion.spec.ts -g QA-E7-01 ==
+  ok 1 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (4.0s)
+  ok 2 [movil-375] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (3.5s)
+  2 passed (20.4s)
+Archivos: docs/design/capturas-app/gestion-reprogramado-dentro-del-plazo-{1280,375}.png (nuevas). Las demas capturas no cambian.
+
+== npm run test:e2e completo (127.0.0.1:3130, E2E_DATABASE_URL=.../beni_fe_e7q), sin modificar qa-etapa-7.spec.ts ==
+  ok 109 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:515:1 › GES-03: hueco ocupado (409 sin cambios), 'cualquiera', otro profesional y sin conexión (4.4s)
+  ok 110 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (1.5s)
+  ok 241 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:515:1 › GES-03: hueco ocupado (409 sin cambios), 'cualquiera', otro profesional y sin conexión (4.1s)
+  ok 242 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (1.4s)
+  ok 373 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:515:1 › GES-03: hueco ocupado (409 sin cambios), 'cualquiera', otro profesional y sin conexión (3.5s)
+  ok 374 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (1.5s)
+
+  123 skipped
+  273 passed (9.7m)
+exit 0
+
+Nota: la E2E de QA reescribe docs/evidencia/etapa-7-qa-reprogramado-dentro-del-plazo-*.png; se restauraron las de QA (evidencia del defecto) con git checkout.
