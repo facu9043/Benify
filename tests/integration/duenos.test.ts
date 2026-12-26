@@ -257,22 +257,26 @@ describe("pedidos de acceso (CA-02)", () => {
   const processed = async () =>
     (await sql<{ count: number }[]>`select count from app_rate_limit where key = 'access-request-global'`)[0]?.count ?? 0;
 
-  it("el tope global cuenta guardados, repetidos, de dueño y con trampa; no los inválidos (D-62)", async () => {
+  it("el tope global cuenta guardados, repetidos y de dueño; no los inválidos ni la trampa (D-62, D-64)", async () => {
     const owner = await createOwner(sql);
     await resetLimits(sql);
     vi.stubEnv("ACCESS_REQUEST_HOURLY_CAP", "4");
     try {
       const email = newEmail();
       expect((await request({ name: "a" })).status).toBe(400);
-      for (const over of [{ email }, { email }, { email: owner.email }, { website: "x" }]) {
+      for (const over of [{ email }, { email }, { email: owner.email }, {}]) {
         expect((await request(over)).status).toBe(202);
       }
-      expect(await count("access_request")).toBe(1);
+      expect(await count("access_request")).toBe(2);
       expect(await processed()).toBe(4);
       const full = await request();
       expect([full.status, full.json.error.code]).toEqual([429, "TOO_MANY_REQUESTS"]);
       expect(Number(full.headers.get("retry-after"))).toBeGreaterThan(3500);
-      expect(await count("access_request")).toBe(1);
+      expect(await count("access_request")).toBe(2);
+      // Con el tope lleno la trampa sigue igual que un pedido aceptado y no lo mueve.
+      await sql`delete from app_rate_limit where key like 'access-request:%'`; // cupo del origen, aparte
+      expect((await request({ website: "x" })).status).toBe(202);
+      expect(await processed()).toBe(5);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -327,13 +331,33 @@ describe("pedidos de acceso (CA-02)", () => {
     expect(response.status).toBe(403);
   });
 
-  it("límite por IP: 5 por hora", async () => {
+  it("40 pedidos con trampa no agotan el tope global (SEG-INV-01)", async () => {
+    vi.stubEnv("TRUSTED_IP_HEADER", "x-real-ip");
+    try {
+      for (let i = 0; i < 40; i += 1) {
+        const trap = await request({ website: "x" }, { "x-real-ip": `10.30.${i}.1` });
+        expect([trap.status, trap.json]).toEqual([202, {}]);
+      }
+      expect(await processed()).toBe(0);
+      expect(await count("access_request")).toBe(0);
+      expect((await request({}, { "x-real-ip": "10.31.0.1" })).status).toBe(202);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([
+    ["IPv4 /24", ["203.0.113.1", "203.0.113.2", "203.0.113.77", "203.0.113.128", "203.0.113.200", "203.0.113.255"], "203.0.114.1"],
+    ["IPv6 /64", ["2001:db8:1:2::1", "2001:db8:1:2::2", "2001:0DB8:0001:0002:ffff::1", "2001:db8:1:2:a:b:c:d", "2001:db8:1:2::9", "2001:db8:1:2:ffff:ffff:ffff:ffff"], "2001:db8:1:3::1"],
+  ])("el límite por origen es por red, %s: 5 por hora, la trampa incluida", async (_label, same, other) => {
     vi.stubEnv("TRUSTED_IP_HEADER", "x-real-ip");
     try {
       const statuses: number[] = [];
-      for (let i = 0; i < 6; i += 1) statuses.push((await request({}, { "x-real-ip": "203.0.113.20" })).status);
+      for (const [i, ip] of same.entries()) {
+        statuses.push((await request(i === 0 ? { website: "x" } : {}, { "x-real-ip": ip })).status);
+      }
       expect(statuses).toEqual([202, 202, 202, 202, 202, 429]);
-      expect((await request({}, { "x-real-ip": "203.0.113.21" })).status).toBe(202);
+      expect((await request({}, { "x-real-ip": other })).status).toBe(202);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -342,7 +366,7 @@ describe("pedidos de acceso (CA-02)", () => {
   it("tope global: 100 envíos simultáneos dejan 30, y con el tope lleno repetido y nuevo responden igual", async () => {
     vi.stubEnv("TRUSTED_IP_HEADER", "x-real-ip");
     try {
-      const ip = (i: number) => ({ "x-real-ip": `10.20.${Math.floor(i / 200)}.${(i % 200) + 1}` });
+      const ip = (i: number) => ({ "x-real-ip": `10.20.${i}.1` }); // una red por envío
       const responses = await Promise.all(Array.from({ length: 100 }, (_, i) => request({}, ip(i))));
       expect(responses.filter((r) => r.status === 202)).toHaveLength(30);
       expect(responses.filter((r) => r.status === 429)).toHaveLength(70);
@@ -353,7 +377,7 @@ describe("pedidos de acceso (CA-02)", () => {
       const fresh = await request({}, ip(151));
       const trap = await request({ website: "x" }, ip(152));
       expect([repeated.status, repeated.json.error]).toEqual([429, fresh.json.error]);
-      expect(trap.json).toEqual(fresh.json);
+      expect([trap.status, trap.json]).toEqual([202, {}]);
       expect(fresh.json.error).toMatchObject({
         code: "TOO_MANY_REQUESTS",
         message: "Estamos recibiendo muchos pedidos. Probá de nuevo en un rato.",
@@ -449,6 +473,64 @@ describe("guard de super-admin (CA-03)", () => {
     const response = await get(adminRequests.GET, "/api/v1/admin/access-requests", admin.oldCookie);
     expect([response.status, response.json.error.code]).toEqual([401, "UNAUTHENTICATED"]);
     expect((await get(adminRequests.GET, "/api/v1/admin/access-requests", admin.cookie)).status).toBe(200);
+  });
+
+  it("una sesión de más de 12 h no sirve para administrar y hay que volver a ingresar (SEG-INV-02)", async () => {
+    const login = async () => {
+      await resetLimits(sql);
+      await sql`update two_factor set locked_until = null, failed_verification_count = 0 where user_id = ${admin.id}`;
+      const challenge = cookiesOf((await signIn(admin.email)).response);
+      const verified = await authCall("/two-factor/verify-totp", { code: totpFromUri(admin.totpURI) }, { cookie: challenge });
+      expect(verified.status, JSON.stringify(verified.json)).toBe(200);
+      return sessionCookie(verified.response);
+    };
+    const cookie = await login();
+    const age = (interval: string) =>
+      sql`update session set created_at = now() - ${interval}::interval
+        where token = ${decodeURIComponent(cookie.split("=")[1]!).split(".")[0]!}`;
+
+    expect((await age("11 hours 59 minutes")).count).toBe(1);
+    expect((await get(adminRequests.GET, "/api/v1/admin/access-requests", cookie)).status).toBe(200);
+    await age("12 hours 1 minute");
+    for (const [name, handler, method] of routes) {
+      const response = await run(handler, method, cookie);
+      expect([response.status, response.json.error.code], name).toEqual([401, "UNAUTHENTICATED"]);
+    }
+    // Sigue siendo una sesión para todo lo demás; volver a ingresar devuelve el acceso.
+    expect((await get(meRoute.GET, "/api/v1/panel/me", cookie)).status).toBe(200);
+    expect((await get(adminRequests.GET, "/api/v1/admin/access-requests", await login())).status).toBe(200);
+  });
+
+  it("los rechazos se registran hasta 200 por hora en total; después se sigue rechazando sin registrar (SEG-INV-07)", async () => {
+    vi.stubEnv("TRUSTED_IP_HEADER", "x-real-ip");
+    try {
+      const denied = async () =>
+        (await sql<{ n: number }[]>`select count(*)::int as n from admin_audit_log where action = 'admin.access_denied'`)[0]!.n;
+      const hit = async (ip: string) => {
+        const response = await call(adminRequests.GET, { path: "/api/v1/admin/x", headers: { "x-real-ip": ip } });
+        expect([response.status, response.json.error.code]).toEqual([404, "NOT_FOUND"]);
+      };
+      await sql`insert into app_rate_limit (key, count, window_start) values ('admin-denied-global', 198, now())`;
+      const before = await denied();
+      for (let i = 0; i < 6; i += 1) await hit(`10.40.${i}.1`);
+      expect((await denied()) - before).toBe(2);
+      await sql`update app_rate_limit set window_start = window_start - interval '61 minutes' where key = 'admin-denied-global'`;
+      await hit("10.41.0.1");
+      expect((await denied()) - before).toBe(3);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("el super-admin no puede crear un negocio aunque tenga la habilitación (SEG-INV-05)", async () => {
+    await sql`update "user" set can_own_business = true where id = ${admin.id}`;
+    try {
+      expect(await me(admin.cookie)).toMatchObject({ canCreateBusiness: false, createBlockedReason: "invitation_required" });
+      const response = await createBusiness(admin.cookie);
+      expect([response.status, response.json.error.code]).toEqual([403, "OWNER_INVITATION_REQUIRED"]);
+    } finally {
+      await sql`update "user" set can_own_business = false where id = ${admin.id}`;
+    }
   });
 
   it("el ingreso pide el código: sin él no hay sesión; con él sí, y no se puede confiar en el dispositivo", async () => {
@@ -774,9 +856,9 @@ describe("el link (HU-INV-08, 09, 11)", () => {
 
   it("varias activaciones a la vez no traban el pool", async () => {
     const invitations = [];
-    for (let i = 0; i < 6; i += 1) invitations.push(await invitedOwner());
+    for (let i = 0; i < 5; i += 1) invitations.push(await invitedOwner()); // 10 pedidos: el límite por IP
     await resetLimits(sql);
-    const results = await Promise.all(invitations.flatMap((inv) => [activate(inv.token), activate(inv.token)]).slice(0, 10));
+    const results = await Promise.all(invitations.flatMap((inv) => [activate(inv.token), activate(inv.token)]));
     expect(results.filter((r) => r.status === 200)).toHaveLength(5);
   });
 
