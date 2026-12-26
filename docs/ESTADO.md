@@ -29,3 +29,10 @@ Ninguno.
 - Pregunta K (nueva, para el Director): ¿la suspensión manual del super-admin sigue bloqueando reservas nuevas y deja el panel en solo lectura? Propuesta del PO: sí, solo para `suspendida`.
 - Sin verificar: `btree_gist` en Neon, flujo 2FA de punta a punta, Firefox/WebKit, dominio.
 - Seguridad etapa 2: SEG-E2-07 (cookie Secure en preview) y SEG-E2-14 resuelto por decisión de 30 días (a implementar en este tramo).
+
+## PAUSA ORDENADA (2026-12-26)
+- Backend 4–5 (worktree `BENi-wt-backend`, rama `etapa-4-5/api`, último commit del Líder/Seguridad `0315cac`): Seguridad "Apto con reservas" tras re-auditoría (SEG-E45-12 Baja abierta; fijar encabezado de IP del proveedor antes de desplegar).
+- QA del backend 4–5 (agente `ab015c15a54385d7c`) SEGUÍA TRABAJANDO al momento de la pausa en el worktree, con cambios sin commit (`tests/e2e/auth.spec.ts`, `playwright.config.ts`, `tests/e2e/flujo-dueno.spec.ts`, evidencias). Revisar su resultado y sus contenedores `beni-wt-*` al retomar.
+- Dirección de arte mergeada a `main` (`4027fb8`).
+- Borrador del contrato de la etapa 6 en esta rama (`docs/etapa-6-contrato`, `docs/api/etapa-6.md`), sin revisar con Backend/Frontend.
+- Pendiente: rama de integración (backend 4–5 + diseño), pantallas reales de las etapas 4–5, etapa 6, Seguridad y QA.
