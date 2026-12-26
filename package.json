@@ -16,6 +16,7 @@
     "db:seed": "tsx scripts/seed.ts",
     "admin:crear": "tsx scripts/crear-admin.ts",
     "cron:local": "tsx scripts/cron-local.ts",
+    "ultimo-link": "tsx scripts/ultimo-link.ts",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
     "db:test:up": "docker compose --profile test up -d --wait db-test",
