@@ -1,0 +1,193 @@
+Maquetas BENi etapa 3 — 2026-12-26T03:54:35.159Z
+Chromium 161.0.8219.4 · axe-core con etiquetas wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa, best-practice
+
+index.html @375px -> index-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  axe: 27 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+componentes.html @375px -> componentes-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  axe: 44 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px (4): "Agenda" 301x40; "Clientes" 301x40; "Servicios y horarios" 301x40; "Mi página y color" 301x40
+publica-barberia.html @375px -> publica-barberia-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 36 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+publica-unas.html @375px -> publica-unas-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 36 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+publica-pestanas.html @375px -> publica-pestanas-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 36 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+estados.html @375px -> estados-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: 16px OK
+  axe: 36 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+reserva.html#paso-servicio @375px -> reserva--paso-servicio-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 33 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+reserva.html#paso-profesional @375px -> reserva--paso-profesional-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 33 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+reserva.html#paso-hora @375px -> reserva--paso-hora-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 34 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+reserva.html#paso-sin-horarios @375px -> reserva--paso-sin-horarios-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 36 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+reserva.html#paso-datos @375px -> reserva--paso-datos-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: 16px OK
+  axe: 35 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+reserva.html#paso-tomado @375px -> reserva--paso-tomado-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 36 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+reserva.html#paso-confirmado @375px -> reserva--paso-confirmado-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 33 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+gestion.html#turno @375px -> gestion--turno-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 30 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+gestion.html#cancelar @375px -> gestion--cancelar-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: 16px OK
+  axe: 31 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+gestion.html#cancelado @375px -> gestion--cancelado-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 28 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+gestion.html#reprogramar @375px -> gestion--reprogramar-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 32 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+gestion.html#reprogramado @375px -> gestion--reprogramado-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 28 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+gestion.html#fuera-de-plazo @375px -> gestion--fuera-de-plazo-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  fuente de campos visibles: (sin campos visibles) OK
+  axe: 28 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+panel-agenda-dia.html @375px -> panel-agenda-dia-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  axe: 36 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+panel-agenda-semana.html @375px -> panel-agenda-semana-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  axe: 36 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+panel-servicios-horarios.html @375px -> panel-servicios-horarios-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  axe: 41 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+admin-negocios.html @375px -> admin-negocios-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  axe: 47 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+admin-negocio.html @375px -> admin-negocio-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  axe: 43 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+admin-auditoria.html @375px -> admin-auditoria-375.png
+  pedido 375 / ventana 375 / documento 375: sin scroll horizontal
+  Geist cargada: sí
+  axe: 46 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+
+Red @375px: 116 peticiones file:// servidas, 0 peticiones no-file bloqueadas
+
+index.html @1280px -> index-1280.png
+  pedido 1280 / ventana 1280 / documento 1280: sin scroll horizontal
+  Geist cargada: sí
+  axe: 27 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px: ninguno
+componentes.html @1280px -> componentes-1280.png
+  pedido 1280 / ventana 1280 / documento 1280: sin scroll horizontal
+  Geist cargada: sí
+  axe: 43 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px (4): "Agenda" 257x40; "Clientes" 257x40; "Servicios y horarios" 257x40; "Mi página y color" 257x40
+panel-agenda-dia.html @1280px -> panel-agenda-dia-1280.png
+  pedido 1280 / ventana 1280 / documento 1280: sin scroll horizontal
+  Geist cargada: sí
+  axe: 31 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px (7): "Agenda" 223x40; "Clientes" 223x40; "Servicios y horarios" 223x40; "Equipo" 223x40; "Mi página y color" 223x40; "Configuración" 223x40; "beni.app/nacar-unas" 223x40
+panel-agenda-semana.html @1280px -> panel-agenda-semana-1280.png
+  pedido 1280 / ventana 1280 / documento 1280: sin scroll horizontal
+  Geist cargada: sí
+  axe: 34 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px (8): "Agenda" 223x40; "Clientes" 223x40; "Servicios y horarios" 223x40; "Equipo" 223x40; "Mi página y color" 223x40; "Configuración" 223x40; "beni.app/nacar-unas" 223x40; "Vie 15, 15:00 a 15:30, Ana Torres, Retir" 117x28
+panel-servicios-horarios.html @1280px -> panel-servicios-horarios-1280.png
+  pedido 1280 / ventana 1280 / documento 1280: sin scroll horizontal
+  Geist cargada: sí
+  axe: 39 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px (7): "Agenda" 223x40; "Clientes" 223x40; "Servicios y horarios" 223x40; "Equipo" 223x40; "Mi página y color" 223x40; "Configuración" 223x40; "beni.app/nacar-unas" 223x40
+admin-negocios.html @1280px -> admin-negocios-1280.png
+  pedido 1280 / ventana 1280 / documento 1280: sin scroll horizontal
+  Geist cargada: sí
+  axe: 46 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px (2): "Negocios" 223x40; "Auditoría" 223x40
+admin-negocio.html @1280px -> admin-negocio-1280.png
+  pedido 1280 / ventana 1280 / documento 1280: sin scroll horizontal
+  Geist cargada: sí
+  axe: 41 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px (2): "Negocios" 223x40; "Auditoría" 223x40
+admin-auditoria.html @1280px -> admin-auditoria-1280.png
+  pedido 1280 / ventana 1280 / documento 1280: sin scroll horizontal
+  Geist cargada: sí
+  axe: 45 reglas pasan, 0 violaciones serias/críticas, 0 menores
+  controles de menos de 44px (2): "Negocios" 223x40; "Auditoría" 223x40
+
+Red @1280px: 32 peticiones file:// servidas, 0 peticiones no-file bloqueadas
+
+Capturas: 36 PNG, 3341 KB en total, la mayor 380 KB
+RESULTADO: sin problemas (scroll, fuente, axe serio/crítico, red)
