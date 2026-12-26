@@ -98,3 +98,35 @@ En el worktree, con `npm ci` hecho:
 ## Riesgos
 - Las E2E dependen de la hora: varias eligen "el primer horario disponible".
 - Antes de la corrección de QA-E7-01, un cliente sin email que cierre esa pestaña solo conserva el link si tiene el anterior o el historial del navegador. El link usado para reprogramar sigue valiendo (D-58).
+
+## Re-test 2026-12-26
+Código de la app en `b173ce3` (HEAD `cd483c6`), sin cambios de QA en `src/`. Base propia `beni_qa_r7`, Chromium en escritorio 1280, Pixel 7 e iPhone 13 emulado (375 px en la suite de Frontend). Esta sección reemplaza el veredicto de arriba.
+
+### Veredicto final por alcance
+| Alcance | Veredicto | Motivo |
+|---|---|---|
+| Etapa 7: emails y link de gestión | **APROBADO** | QA-E7-01 cerrado y regresión completa en verde. Sin defectos Bloqueantes, Altos ni Medios abiertos. OBS-1 (Baja) y OBS-2 (etapa 8) siguen como observaciones. No evalúa las reservas de Seguridad |
+| DIR-01 a DIR-04 | **APROBADO** | Regresión en verde |
+
+### Ejecución
+| Suite | Resultado |
+|---|---|
+| `npm run lint`, `npm run typecheck` | OK |
+| `npm test` | 260/260 |
+| `npm run test:db` | 443/443 |
+| `npm run test:e2e` completa, corrida 1 | 273 OK, 123 omitidas, 3 fallas de mi prueba nueva "con email" (un filtro mal armado, no de la app) |
+| `npm run test:e2e` completa, corrida 2 | **276 OK**, 123 omitidas, 0 fallas. Incluye EML-06 en los tres perfiles |
+| E2E de Frontend (servidor propio en 3131) | 52 OK, 6 omitidas |
+
+### QA-E7-01: CERRADO
+Pasos originales (límite 12 h, reservar a más de 30 h, pasar a un horario de hoy a menos de 12 h), en navegador y en los tres perfiles:
+- Sin email: el `POST /reschedule` responde 200 con `deadline_passed`; se ve "Nuevo horario: …", "Guardá este link para volver a tu turno" con el link nuevo (igual a la dirección) y "Copiar link"; no dice "Ya no se puede cambiar desde acá". axe, sin scroll horizontal y objetivos de 44 px en celular: OK. Con "Ver mi turno", al recargar y con el link anterior se ve el estado fuera de plazo, sin botones de cambiar ni cancelar.
+- Con email (también con doble clic): "Nuevo horario: …" y "Te mandamos un email con el link nuevo.", sin la caja del link; sale un solo email de cambio y su link abre el turno.
+
+Regresión en celular emulado de los demás estados (turno, reprogramar, reprogramado fuera del plazo, cancelar, cancelado, fuera de plazo, suspendido, pausado, realizado, no válido, cancelado por el negocio, sin conexión, 409): en verde dentro de las dos suites.
+
+Pruebas: en `qa-etapa-7.spec.ts` amplié la de QA-E7-01 (sin quitar aserciones) y sumé la variante con email. Las capturas nuevas solo se escriben con `CAPTURAS=1`. La variante con email no se ejecutó contra el código anterior a la corrección; la de sin email sí falló con él (evidencia original).
+
+Evidencia: `docs/evidencia/etapa-7-qa-retest.txt` y `etapa-7-qa-retest-dentro-del-plazo[-con-email]-{escritorio,movil-pixel,movil-iphone}.png`. Las capturas del defecto no se tocaron.
+
+No se probó de nuevo lo que ya figura en "Qué no se probó" (proveedor real de email, WebKit y celulares físicos, rendimiento de `/gestion`, cron en producción).

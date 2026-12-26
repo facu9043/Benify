@@ -39,6 +39,7 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Seguridad, etapa 7 (2026-12-26): `next start` (build de producción) en 127.0.0.1:3120 (PID 2092, padre cmd 20516), parado. `beni-wt-db-1` (5433, base propia `beni_seg_e7`, borrada al terminar) y `beni-wt-db-test-1` (5434, pruebas de integración) parados y eliminados, volúmenes conservados. Se borraron los 121 emails del outbox de la sesión. No quedó nada levantado.
 - QA, etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 8044, parado). `beni-wt-db-1` (5433, base `beni_qa`) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 - Frontend, QA-E7-01 (2026-12-26): `beni-wt-db-1` (5433, base propia `beni_fe_e7q`, borrada al terminar) parado y eliminado, volumen conservado. Apps de prueba en 3111 (E2E de Frontend) y 3130 (`npm run test:e2e`), levantadas y cerradas por Playwright. No quedó nada levantado. No se tocó el 3100 ni el 5435.
+- QA, re-test etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 3284, parado). `beni-wt-db-1` (5433, base propia `beni_qa_r7`, borrada al terminar) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.
@@ -56,7 +57,8 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 
 ## QA de la etapa 7 y de DIR-01..04
 - Informe: `docs/qa/etapa-7.md`. **Etapa 7: RECHAZADA** por QA-E7-01 (Media, Frontend: reprogramar a un horario dentro del plazo de cancelación no confirma el cambio ni muestra el link). **DIR-01..04: APROBADAS.**
-- QA-E7-01 corregido por Frontend: la E2E de QA pasa en los tres perfiles sin modificarla. Evidencia: `docs/evidencia/etapa-7-frontend-qa.txt`. Falta que QA vuelva a probar.
+- QA-E7-01 corregido por Frontend: la E2E de QA pasa en los tres perfiles sin modificarla. Evidencia: `docs/evidencia/etapa-7-frontend-qa.txt`. QA lo cerró en el re-test.
+- **Re-test de QA: etapa 7 APROBADA y DIR-01..04 APROBADAS** (`docs/qa/etapa-7.md`, "Re-test 2026-12-26"; `docs/evidencia/etapa-7-qa-retest.txt`).
 - Para la etapa 8: mostrar al dueño los emails `fallido` en el detalle del turno (HU-EML-06).
 
 ## Pendiente bloqueado por el Director
