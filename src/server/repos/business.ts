@@ -1,10 +1,10 @@
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import type { BusinessDto, CreateBusinessInput, MembershipRole, UpdateBusinessInput } from "@/contracts/business";
 import type { BrandColors } from "@/domain/brand-color";
 import { toZonedIso } from "@/domain/time";
 import { db } from "../db/client";
 import { business, membership, plan, professional, session, subscription } from "../db/schema";
-import { notFound } from "../http/errors";
+import { notFound, rateLimited } from "../http/errors";
 
 export async function getTimeZone(businessId: string): Promise<string> {
   const [row] = await db.select({ timeZone: business.timeZone }).from(business).where(eq(business.id, businessId));
@@ -70,16 +70,49 @@ export async function slugTakenBy(slug: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+export const BUSINESSES_PER_DAY = 3;
+const DAY_MS = 86_400_000;
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * D-35: cuenta altas concretadas (no intentos fallidos), así un slug repetido no gasta cupo.
+ * El candado por usuario evita que varios pedidos en paralelo pasen el límite.
+ */
+async function enforceCreationLimit(tx: Transaction, userId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"business-create:" + userId}, 0))`);
+  const recent = await tx
+    .select({ createdAt: membership.createdAt })
+    .from(membership)
+    .where(
+      and(
+        eq(membership.userId, userId),
+        eq(membership.role, "dueno"),
+        gt(membership.createdAt, sql`now() - interval '24 hours'`),
+      ),
+    )
+    .orderBy(desc(membership.createdAt))
+    .limit(BUSINESSES_PER_DAY);
+  if (recent.length < BUSINESSES_PER_DAY) return;
+  const freesAt = recent.at(-1)!.createdAt.getTime() + DAY_MS;
+  throw rateLimited(Math.max(1, Math.ceil((freesAt - Date.now()) / 1000)));
+}
+
 /** Alta completa en una transacción: negocio, dueño, su profesional, prueba y negocio activo. */
 export async function createBusiness(
   owner: { userId: string; userName: string; sessionId: string },
   input: CreateBusinessInput,
 ): Promise<string> {
   return db.transaction(async (tx) => {
+    await enforceCreationLimit(tx, owner.userId);
     const [activePlan] = await tx.select().from(plan).where(eq(plan.active, true)).orderBy(plan.createdAt).limit(1);
     if (!activePlan) throw new Error("No hay un plan activo cargado (ver npm run db:seed)");
 
-    const [created] = await tx.insert(business).values(input).returning({ id: business.id });
+    const [created] = await tx
+      .insert(business)
+      // D-33: el alta ya exige email verificado, así que la página nace publicada.
+      .values({ ...input, publishedAt: new Date() })
+      .returning({ id: business.id });
     const businessId = created!.id;
     const [pro] = await tx
       .insert(professional)

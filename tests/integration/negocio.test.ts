@@ -44,10 +44,12 @@ describe("alta del negocio", () => {
       phone: "+5491155550000",
       brand: { brandColor: "#0a0a0a", brandForeground: "#ffffff", brandStrong: "#0a0a0a", brandContrast: 19.8 },
       settings: { slotIntervalMin: 30, bufferMin: 0, showPrices: true, onlineBookingEnabled: true },
-      publishedAt: null,
       role: "dueno",
     });
     expect(json.trialEndsAt).toMatch(/-03:00$/);
+    // D-33: se publica en el alta.
+    expect(json.publishedAt).toMatch(/-03:00$/);
+    expect(Math.abs(Date.now() - Date.parse(json.publishedAt))).toBeLessThan(60_000);
     const [row] = await sql<{ dias: number; status: string; display_name: string; role: string }[]>`
       select round(extract(epoch from (s.trial_ends_at - now())) / 86400)::int as dias, s.status, p.display_name, m.role
       from subscription s
@@ -78,6 +80,35 @@ describe("alta del negocio", () => {
     const results = await Promise.all([one, two].map((u) => create(u.cookie, { name: "Carrera", slug })));
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
     createdBusinesses.push(results.find((r) => r.status === 201)!.json.id);
+  });
+
+  it("limita a 3 altas por usuario cada 24 h, sin contar las fallidas (D-35)", async () => {
+    const user = await createSessionUser(sql);
+    const attempt = async (slug = newSlug()) => {
+      const response = await create(user.cookie, { name: "Cupo", slug });
+      if (response.status === 201) createdBusinesses.push(response.json.id);
+      return response;
+    };
+    expect((await attempt(owner.slug)).status).toBe(409);
+    for (let i = 0; i < 3; i += 1) expect((await attempt()).status).toBe(201);
+    const fourth = await attempt();
+    expect([fourth.status, fourth.json.error.code]).toEqual([429, "RATE_LIMITED"]);
+    const retryAfter = Number(fourth.headers.get("retry-after"));
+    expect(retryAfter).toBeGreaterThan(23 * 3600);
+    expect(retryAfter).toBeLessThanOrEqual(24 * 3600);
+    expect(await sql`select 1 from membership where user_id = ${user.id}`).toHaveLength(3);
+
+    await sql`update membership set created_at = created_at - interval '25 hours' where user_id = ${user.id}`;
+    expect((await attempt()).status).toBe(201);
+  });
+
+  it("altas en paralelo no superan el límite", async () => {
+    const user = await createSessionUser(sql);
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => create(user.cookie, { name: "Paralelo", slug: newSlug() })),
+    );
+    for (const r of results) if (r.status === 201) createdBusinesses.push(r.json.id);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 201, 201, 429, 429, 429]);
   });
 
   it("valida teléfono, obligatorios, campos extra y JSON roto", async () => {
@@ -165,6 +196,7 @@ describe("color de marca", () => {
   it("la vista previa no guarda y el PUT guarda lo calculado por el servidor", async () => {
     const shown = await call(preview.POST, { method: "POST", cookie: owner.cookie, body: { brandColor: "#F5E642" } });
     expect(shown.json).toMatchObject({ brandColor: "#f5e642", brandForeground: "#0a0a0a", adjusted: true });
+    expect(shown.json.contrast.strongOnCanvas).toBeGreaterThanOrEqual(3);
     const untouched = await call(business.GET, { cookie: owner.cookie });
     expect(untouched.json.brand.brandColor).toBe("#0a0a0a");
 
