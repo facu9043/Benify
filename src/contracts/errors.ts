@@ -2,6 +2,7 @@ export type ApiErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
+  | "OWNER_SUSPENDED"
   | "READ_ONLY"
   | "NOT_FOUND"
   | "NO_ACTIVE_BUSINESS"

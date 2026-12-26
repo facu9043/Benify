@@ -358,16 +358,20 @@ describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
     expect((await call(services.GET, { cookie: sStaff.cookie })).status).toBe(200);
   });
 
-  it("el usuario puede cambiar de negocio y dar de alta otro", async () => {
+  it("el usuario puede cambiar de negocio, pero no dar de alta otro (DIR-01)", async () => {
     const chosen = await call(activeBusiness.PUT, { method: "PUT", cookie: s.cookie, body: { businessId: s.businessId } });
     expect(chosen.status).toBe(200);
-    const created = await call(business.POST, {
-      method: "POST",
-      cookie: s.cookie,
-      body: { name: "Otro negocio", slug: newSlug(), category: "otro", phone: "11 5555-0000" },
-    });
-    expect(created.status).toBe(201);
-    // El nuevo queda activo y no hereda la suspensión.
+    const create = () =>
+      call(business.POST, {
+        method: "POST",
+        cookie: s.cookie,
+        body: { name: "Otro negocio", slug: newSlug(), category: "otro", phone: "11 5555-0000" },
+      });
+    expect((await create()).json.error.code).toBe("OWNER_SUSPENDED");
+    // Uno creado antes de la suspensión no la hereda.
+    await setStatus("activa");
+    expect((await create()).status).toBe(201);
+    await setStatus("suspendida");
     expect((await run(writes[0]!, s.cookie, s)).status).toBe(200);
     await call(activeBusiness.PUT, { method: "PUT", cookie: s.cookie, body: { businessId: s.businessId } });
   });

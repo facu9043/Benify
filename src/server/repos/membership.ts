@@ -34,6 +34,20 @@ export async function listMemberships(userId: string) {
   return rows.map(({ subscriptionStatus, ...row }) => ({ ...row, suspended: subscriptionStatus === "suspendida" }));
 }
 
+/**
+ * DIR-01: quien es dueño de un negocio suspendido no puede crear otro. Es la única definición de la
+ * regla: la usan el alta (`POST /panel/business`) y `GET /panel/me` (`canCreateBusiness`).
+ */
+export async function canCreateBusiness(userId: string): Promise<boolean> {
+  const suspended = await db
+    .select({ businessId: membership.businessId })
+    .from(membership)
+    .innerJoin(subscription, eq(subscription.businessId, membership.businessId))
+    .where(and(eq(membership.userId, userId), eq(membership.role, "dueno"), eq(subscription.status, "suspendida")))
+    .limit(1);
+  return suspended.length === 0;
+}
+
 export async function setActiveBusiness(sessionId: string, userId: string, businessId: string) {
   await db
     .update(session)

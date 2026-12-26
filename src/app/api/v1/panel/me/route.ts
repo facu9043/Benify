@@ -1,7 +1,7 @@
 import type { MeDto } from "@/contracts/business";
 import { requireSession } from "@/server/http/guards";
 import { route } from "@/server/http/route";
-import { listMemberships } from "@/server/repos/membership";
+import { canCreateBusiness, listMemberships } from "@/server/repos/membership";
 
 export const GET = route(async (request) => {
   const { user, activeBusinessId } = await requireSession(request);
@@ -10,5 +10,6 @@ export const GET = route(async (request) => {
     user,
     memberships,
     activeBusinessId: memberships.some((m) => m.businessId === activeBusinessId) ? activeBusinessId : null,
+    canCreateBusiness: await canCreateBusiness(user.id),
   } satisfies MeDto);
 });

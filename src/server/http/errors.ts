@@ -20,6 +20,8 @@ export const unauthenticated = () => new ApiError(401, "UNAUTHENTICATED", "Inici
 export const forbidden = (message = "No tenés permiso para hacer esto.") => new ApiError(403, "FORBIDDEN", message);
 export const notFound = () => new ApiError(404, "NOT_FOUND", "No encontramos lo que buscás.");
 export const noActiveBusiness = () => new ApiError(409, "NO_ACTIVE_BUSINESS", "Elegí un negocio para continuar.");
+export const ownerSuspended = () =>
+  new ApiError(403, "OWNER_SUSPENDED", "Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.");
 export const readOnly = () =>
   new ApiError(403, "READ_ONLY", "El negocio está suspendido: por ahora el panel es solo de lectura.");
 export const unsupportedMediaType = (message: string) => new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", message);
@@ -38,8 +40,8 @@ export const tooManyFutureAppointments = () =>
     "Ya tenés la cantidad máxima de turnos pendientes. Para sacar otro, comunicate con el negocio.",
   );
 export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
-export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.") =>
-  new ApiError(400, "VALIDATION_ERROR", message, fields);
+export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.", status = 400) =>
+  new ApiError(status, "VALIDATION_ERROR", message, fields);
 export const rateLimited = (retryAfterSeconds: number) =>
   new ApiError(429, "RATE_LIMITED", "Demasiados intentos, probá de nuevo en un rato.", undefined, {
     "Retry-After": String(retryAfterSeconds),
@@ -51,14 +53,16 @@ export function parseInput<S extends z.ZodType>(schema: S, data: unknown): z.out
   const result = schema.safeParse(data, { error: spanish });
   if (result.success) return result.data;
   const fields: Record<string, string> = {};
+  let status = 400;
   for (const issue of result.error.issues) {
+    if (issue.code === "custom" && issue.params?.foreignPhone) status = 422;
     if (issue.code === "unrecognized_keys") {
       for (const key of issue.keys) fields[key] = "Campo no permitido";
     } else {
       fields[issue.path.join(".") || "body"] ??= issue.message;
     }
   }
-  throw validationError(fields);
+  throw validationError(fields, undefined, status);
 }
 
 /** Error de Postgres debajo de los envoltorios del driver y de Drizzle. */

@@ -112,6 +112,8 @@ export interface MeDto {
   user: { id: string; name: string; email: string; emailVerified: boolean };
   memberships: { businessId: string; businessName: string; slug: string; role: MembershipRole; suspended: boolean }[];
   activeBusinessId: string | null;
+  /** DIR-01: false si es dueño de un negocio suspendido (el alta responde 403 `OWNER_SUSPENDED`). */
+  canCreateBusiness: boolean;
 }
 
 export interface SlugCheckDto {

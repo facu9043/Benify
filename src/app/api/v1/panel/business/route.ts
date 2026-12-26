@@ -1,14 +1,16 @@
 import { createBusinessSchema, updateBusinessSchema } from "@/contracts/business";
 import { parseSlug } from "@/domain/slug";
-import { forbidden, parseInput, pgError, slugTaken, validationError } from "@/server/http/errors";
+import { forbidden, ownerSuspended, parseInput, pgError, slugTaken, validationError } from "@/server/http/errors";
 import { OWNER, requireMembership, requireSession } from "@/server/http/guards";
 import { readJson, route } from "@/server/http/route";
 import { invalidatePublicPage } from "@/server/public-cache";
 import { createBusiness, getBusinessDto, getBusinessRow, updateBusiness } from "@/server/repos/business";
+import { canCreateBusiness } from "@/server/repos/membership";
 
 export const POST = route(async (request) => {
   const session = await requireSession(request);
   if (!session.user.emailVerified) throw forbidden("Confirmá tu email antes de crear el negocio.");
+  if (!(await canCreateBusiness(session.user.id))) throw ownerSuspended();
   const input = parseInput(createBusinessSchema, await readJson(request));
   const slug = parseSlug(input.slug);
   if (!slug.ok) {
