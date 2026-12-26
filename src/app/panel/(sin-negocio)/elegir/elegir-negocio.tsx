@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { MeDto } from "@/contracts/business";
 import { api, ApiError, generalMessage } from "@/ui/api";
-import { Aviso, Cargando, ErrorCarga, Icono } from "@/ui/components";
+import { Aviso, AvisoAltaBloqueada, Cargando, ErrorCarga, Icono } from "@/ui/components";
 import { initials, safeNextPath } from "@/ui/format";
 
 export function ElegirNegocio() {
@@ -87,10 +87,16 @@ export function ElegirNegocio() {
           );
         })}
       </ul>
-      <Link className="btn btn--borde mt-4" href="/panel/alta">
-        <Icono icon={Plus} />
-        Crear otro negocio
-      </Link>
+      {me.canCreateBusiness ? (
+        <Link className="btn btn--borde mt-4" href="/panel/alta">
+          <Icono icon={Plus} />
+          Crear otro negocio
+        </Link>
+      ) : (
+        <div className="mt-4">
+          <AvisoAltaBloqueada />
+        </div>
+      )}
     </>
   );
 }

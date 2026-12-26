@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { businessCategories, createBusinessSchema, type BusinessDto, type MeDto, type SlugCheckDto } from "@/contracts/business";
 import { parseSlug } from "@/domain/slug";
 import { api, ApiError, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Icono, MensajeError } from "@/ui/components";
+import { Aviso, AvisoAltaBloqueada, BotonEnvio, Campo, Cargando, ErrorCarga, Icono, MensajeError } from "@/ui/components";
 import { slugify } from "@/ui/format";
 import { CATEGORY_LABELS } from "@/ui/labels";
 import { check, serverFields, type Fields } from "@/ui/validate";
@@ -48,6 +48,7 @@ export function AltaNegocio() {
   const [fields, setFields] = useState<Fields>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [slugState, setSlugState] = useState<SlugState>({ kind: "empty" });
   const checkSeq = useRef(0);
 
@@ -128,6 +129,7 @@ export function AltaNegocio() {
         setSlugState({ kind: "taken", slug: slug.trim().toLowerCase() });
         return setFields({ slug: "Esa dirección ya la usa otro negocio. Probá con otra." });
       }
+      if (error instanceof ApiError && error.code === "OWNER_SUSPENDED") return setBlocked(true);
       if (error instanceof ApiError && error.status === 429) {
         return setGeneral("Creaste varios negocios en las últimas 24 horas. Para cuidar las direcciones, esperá hasta mañana para crear otro.");
       }
@@ -139,6 +141,22 @@ export function AltaNegocio() {
 
   if (loadError) return <ErrorCarga mensaje={loadError} onRetry={() => window.location.reload()} />;
   if (!me) return <Cargando />;
+
+  if (blocked || !me.canCreateBusiness) {
+    return (
+      <>
+        <h1 className="text-heading-sm">Crear otro negocio</h1>
+        <div className="mt-6">
+          <AvisoAltaBloqueada />
+        </div>
+        <p className="mt-5 text-center">
+          <Link className="enlace" href="/panel">
+            Volver al panel
+          </Link>
+        </p>
+      </>
+    );
+  }
 
   const origin = typeof window === "undefined" ? "" : window.location.host;
   const slugValue = slug.trim().toLowerCase();

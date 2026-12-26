@@ -175,3 +175,12 @@ export function BotonEnvio({
     </button>
   );
 }
+
+export const OWNER_SUSPENDED_MESSAGE = "Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.";
+
+/** DIR-01: reemplaza el alta o el botón "Crear otro negocio" cuando `canCreateBusiness` es false o el POST da 403 `OWNER_SUSPENDED`. */
+export function AvisoAltaBloqueada() {
+  return (
+    <Aviso role="status" titulo={OWNER_SUSPENDED_MESSAGE} />
+  );
+}

@@ -3,7 +3,7 @@
 import { ArrowLeftRight, ExternalLink, LogOut, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Icono } from "@/ui/components";
+import { Icono, OWNER_SUSPENDED_MESSAGE } from "@/ui/components";
 import { usePanel } from "../../_componentes/panel-context";
 import { Encabezado, navFor, signOut } from "../../_componentes/panel-shell";
 
@@ -54,12 +54,18 @@ export function Mas() {
             </Link>
           </li>
         ) : null}
-        <li>
-          <Link href="/panel/alta">
-            <Icono icon={Plus} />
-            Crear otro negocio
-          </Link>
-        </li>
+        {me.canCreateBusiness ? (
+          <li>
+            <Link href="/panel/alta">
+              <Icono icon={Plus} />
+              Crear otro negocio
+            </Link>
+          </li>
+        ) : (
+          <li>
+            <p className="px-5 py-3 text-small">{OWNER_SUSPENDED_MESSAGE}</p>
+          </li>
+        )}
         <li>
           <button
             type="button"
