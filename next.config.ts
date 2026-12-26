@@ -32,8 +32,9 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/gestion/:path*", headers: privateLinkHeaders },
       { source: "/invitacion-negocio/:path*", headers: privateLinkHeaders },
-      // SEG-INV-04: su `?siguiente=` puede llevar el token de una invitación.
+      // SEG-INV-04 y D-64: su `?siguiente=` puede llevar el token de una invitación.
       { source: "/ingresar", headers: privateLinkHeaders.filter((h) => h.key !== "X-Robots-Tag") },
+      { source: "/registro", headers: privateLinkHeaders.filter((h) => h.key !== "X-Robots-Tag") },
     ];
   },
   // D-45: lo que `src/proxy.ts` marcó como inexistente va a una dirección sin ruta, que responde 404. Las

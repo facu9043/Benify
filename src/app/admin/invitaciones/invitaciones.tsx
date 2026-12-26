@@ -4,10 +4,11 @@ import { MailPlus, RotateCw, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { PendingInvitationDto, PendingInvitationListDto, SentInvitationDto } from "@/contracts/owners";
 import { inviteOwnerSchema, reasonSchema } from "@/contracts/owners";
-import { api, ApiError } from "@/ui/api";
+import { ApiError } from "@/ui/api";
 import { Aviso, BotonEnvio, Campo, Cargando, Estado, Icono, MensajeOk } from "@/ui/components";
 import { check, type Fields } from "@/ui/validate";
 import {
+  adminPost,
   Dialogo,
   EstadoInvitacion,
   Fecha,
@@ -33,7 +34,7 @@ export function Invitaciones() {
     setReenviando(invitacion.id);
     setResultado(null);
     try {
-      const sent = await api.post<SentInvitationDto>(`/api/v1/admin/owner-invitations/${encodeURIComponent(invitacion.id)}/resend`);
+      const sent = await adminPost<SentInvitationDto>(`/api/v1/admin/owner-invitations/${encodeURIComponent(invitacion.id)}/resend`);
       setResultado({ tipo: "ok", texto: `Invitación enviada a ${sent.email}.`, nota: "El link anterior ya no sirve." });
       reload(true);
     } catch (failure) {
@@ -198,7 +199,7 @@ function InvitarPorEmail({ onCerrar, onTerminado }: { onCerrar: () => void; onTe
     setFields({});
     setPending(true);
     try {
-      const sent = await api.post<SentInvitationDto>("/api/v1/admin/owner-invitations", result.data);
+      const sent = await adminPost<SentInvitationDto>("/api/v1/admin/owner-invitations", result.data);
       onTerminado({ tipo: "ok", texto: `Invitación enviada a ${sent.email}.`, nota: sent.hasAccount ? HAS_ACCOUNT_NOTE : undefined });
     } catch (failure) {
       setPending(false);
@@ -275,7 +276,7 @@ function CancelarInvitacion({
     setError(null);
     setPending(true);
     try {
-      await api.post(`/api/v1/admin/owner-invitations/${encodeURIComponent(invitacion.id)}/cancel`, result.data);
+      await adminPost(`/api/v1/admin/owner-invitations/${encodeURIComponent(invitacion.id)}/cancel`, result.data);
       onTerminado({ tipo: "ok", texto: `Cancelaste la invitación a ${invitacion.email}. Su link ya no sirve.` });
     } catch (failure) {
       setPending(false);

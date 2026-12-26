@@ -1,9 +1,10 @@
 "use client";
 
-import { LogOut, SearchX } from "lucide-react";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import NegocioNoEncontrado from "@/app/[slug]/not-found";
 import type { MeDto } from "@/contracts/business";
 import { api, ApiError, generalMessage } from "@/ui/api";
 import { authApi } from "@/ui/auth";
@@ -20,7 +21,7 @@ type State =
 export function AdminCargando() {
   return (
     <div className="mx-auto w-full max-w-xl p-6">
-      <Cargando texto="Abriendo la administración…" />
+      <Cargando />
     </div>
   );
 }
@@ -64,6 +65,10 @@ export function AdminRoot({ children }: { children: ReactNode }) {
   }, [router, pathname]);
 
   useEffect(() => {
+    document.title = tituloDe(state.kind, pathname);
+  }, [state.kind, pathname]);
+
+  useEffect(() => {
     // La sesión se resuelve una vez al entrar; cada pantalla pide sus datos aparte.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
@@ -71,11 +76,11 @@ export function AdminRoot({ children }: { children: ReactNode }) {
   }, []);
 
   if (state.kind === "loading") return <AdminCargando />;
-  if (state.kind === "not-found") return <NoEncontrado />;
+  if (state.kind === "not-found") return <NegocioNoEncontrado />;
   if (state.kind === "error") {
     return (
       <main className="mx-auto w-full max-w-xl p-6">
-        <h1 className="sr-only">Administración</h1>
+        <h1 className="sr-only">No pudimos cargar la página</h1>
         <ErrorCarga mensaje={state.message} onRetry={() => void load()} />
       </main>
     );
@@ -98,10 +103,23 @@ export function AdminRoot({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * SEG-INV-06: la cáscara estática sale con el título neutro de la raíz. El de cada sección se pone recién
+ * cuando el servidor confirmó al super-admin; cualquier otra cuenta ve el 404 general, con su título.
+ */
+export const NOT_FOUND_TITLE = "No encontramos este negocio · BENi";
+
 const NAV = [
-  { href: "/admin", label: "Pedidos de acceso" },
-  { href: "/admin/invitaciones", label: "Invitaciones" },
+  { href: "/admin", label: "Pedidos de acceso", titulo: "Pedidos de acceso · BENi" },
+  { href: "/admin/invitaciones", label: "Invitaciones", titulo: "Invitaciones · BENi" },
 ];
+
+function tituloDe(kind: State["kind"], pathname: string) {
+  if (kind === "not-found") return NOT_FOUND_TITLE;
+  if (kind === "setup") return "Verificación en dos pasos · BENi";
+  if (kind === "ready") return NAV.find((item) => item.href === pathname)?.titulo ?? "Administración · BENi";
+  return "BENi";
+}
 
 function AdminNav({ pathname }: { pathname: string }) {
   return (
@@ -149,20 +167,5 @@ function AdminMarco({ nav, children }: { nav?: ReactNode; children: ReactNode })
       </header>
       {children}
     </div>
-  );
-}
-
-/** CA-03.4: quien no es super-admin no ve nada de la administración, ni siquiera que existe. */
-function NoEncontrado() {
-  return (
-    <main className="publica-contenedor publica-contenedor--centro">
-      <div className="tarjeta estado">
-        <div className="estado__icono">
-          <Icono icon={SearchX} />
-        </div>
-        <h1 className="text-subheading font-medium">No encontramos esta página</h1>
-        <p>Revisá que la dirección esté bien escrita.</p>
-      </div>
-    </main>
   );
 }

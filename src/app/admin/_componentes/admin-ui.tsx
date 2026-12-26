@@ -43,6 +43,23 @@ export function useAdminGet<T>(path: string) {
   return { load, reload };
 }
 
+/**
+ * POST de la administración. Un 401 es una sesión vencida para admin (más de 12 h, D-64) o sin segundo
+ * factor: igual que en las lecturas, se cierra y se vuelve a ingresar. La promesa no se resuelve, así la
+ * pantalla queda "enviando" hasta salir y no muestra un error que no corresponde.
+ */
+export async function adminPost<T = unknown>(path: string, json?: unknown): Promise<T> {
+  try {
+    return await api.post<T>(path, json);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      void salirYReingresar(window.location.pathname);
+      return new Promise<T>(() => {});
+    }
+    throw error;
+  }
+}
+
 /** Ventana modal nativa: atrapa el foco, cierra con Escape y devuelve el foco a quien la abrió. */
 export function Dialogo({ titulo, onCerrar, children }: { titulo: string; onCerrar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);

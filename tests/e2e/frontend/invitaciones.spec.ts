@@ -312,16 +312,30 @@ test("2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar co
     await expect(p.getByRole("heading", { name: "Pedidos de acceso", level: 1 })).toBeVisible();
   });
 
-  await test.step("un dueño que abre /admin ve 'no encontrado' y ningún dato", async () => {
+  await test.step("un dueño que abre /admin ve el 404 general: ni títulos ni estructura de la administración (SEG-INV-06)", async () => {
     const dueno = await persona(browser, baseURL!, "inv-no-admin", info);
     await registerOwner(sql, dueno, tracker, "Dueña Curiosa");
-    await dueno.page.goto("/admin");
-    await expect(dueno.page.getByRole("heading", { name: "No encontramos esta página" })).toBeVisible();
-    await expect(dueno.page.getByText("Pedidos de acceso")).toHaveCount(0);
-    await revisar(dueno.page, "inv-admin-no-encontrado");
-    await capturar(dueno.page, "inv-admin-no-encontrado", info);
-    await dueno.page.goto("/admin/invitaciones");
-    await expect(dueno.page.getByRole("heading", { name: "No encontramos esta página" })).toBeVisible();
+    const dp = dueno.page;
+    const general = await dp.request.get(`/fe-no-existe-${RUN}`);
+    expect(general.status()).toBe(404);
+    for (const ruta of ["/admin", "/admin/invitaciones"]) {
+      const cascara = await (await dp.request.get(ruta)).text();
+      for (const palabra of ["Pedidos de acceso", "Invitaciones", "Administración", "administración"]) {
+        expect(cascara.includes(palabra), `${ruta} trae "${palabra}" en el HTML`).toBe(false);
+      }
+      await dp.goto(ruta);
+      await expect(dp.getByRole("heading", { name: "No encontramos este negocio", level: 1 })).toBeVisible();
+      await expect(dp).toHaveTitle("No encontramos este negocio · BENi");
+      await expect(dp.getByText(/Pedidos de acceso|Invitaciones|Administración|Cerrar sesión/)).toHaveCount(0);
+      await expect(dp.locator("nav, header")).toHaveCount(0);
+    }
+    await dp.goto(`/fe-no-existe-${RUN}`);
+    const textoGeneral = await dp.locator("main").innerText();
+    await dp.goto("/admin");
+    await expect(dp.getByRole("heading", { name: "No encontramos este negocio", level: 1 })).toBeVisible();
+    expect(await dp.locator("main").innerText()).toBe(textoGeneral);
+    await revisar(dp, "inv-admin-no-encontrado");
+    await capturar(dp, "inv-admin-no-encontrado", info);
   });
 });
 
@@ -505,6 +519,28 @@ test("administración: invitar por email, pendientes, vencidas, no enviadas, ree
     await expect(p.getByText("Esa invitación ya no está pendiente.")).toBeVisible();
     await expect(p.locator(".fila-admin:visible", { hasText: fallida })).toHaveCount(0);
     await revisarAxe(p, "inv-admin-no-pendiente");
+  });
+
+  await test.step("una acción con la sesión de admin vencida (401, D-64) lleva a reingresar, sin mostrar un error", async () => {
+    await expect(p).toHaveTitle("Invitaciones · BENi");
+    let enviados = 0;
+    await p.route(invitacionesApi, (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      enviados += 1;
+      return route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "x" } } });
+    });
+    await p.getByRole("button", { name: "Invitar por email" }).click();
+    const dialogo = p.getByRole("dialog", { name: "Invitar por email" });
+    await dialogo.getByLabel("Email").fill(mail("sesion-vencida"));
+    await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
+    await expect(p).toHaveURL(/\/ingresar\?siguiente=%2Fadmin%2Finvitaciones$/);
+    expect(enviados).toBe(1);
+    await expect(p.getByRole("heading", { name: "Ingresá a tu panel", level: 1 })).toBeVisible();
+    await expect(p.getByText("No pudimos enviar")).toHaveCount(0);
+    await revisar(p, "inv-admin-post-401", { campos: s === "m" });
+    await p.unroute(invitacionesApi);
+    const me = await admin.api("GET", "/api/v1/panel/me");
+    expect(me.status).toBe(401);
   });
 });
 
@@ -693,6 +729,12 @@ test("registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicit
   }
   const [{ total }] = await sql<{ total: number }[]>`select count(*)::int as total from "user" where email = ${visitante.email}`;
   expect(total).toBe(0);
+
+  for (const ruta of ["/registro?siguiente=%2Finvitacion%2Ftoken-de-prueba", "/ingresar?siguiente=%2Finvitacion%2Ftoken-de-prueba"]) {
+    const headers = (await page.request.get(ruta)).headers();
+    expect(headers["referrer-policy"], ruta).toBe("no-referrer");
+    expect(headers["cache-control"], ruta).toContain("no-store");
+  }
 
   await page.goto("/registro?siguiente=%2Fpanel");
   await expect(page.getByRole("heading", { name: "Solicitar acceso", level: 1 })).toBeVisible();

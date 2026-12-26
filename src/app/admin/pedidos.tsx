@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import type { AccessRequestDto, AccessRequestListDto, AccessRequestStatus, SentInvitationDto } from "@/contracts/owners";
 import { reasonSchema } from "@/contracts/owners";
-import { api, ApiError } from "@/ui/api";
+import { ApiError } from "@/ui/api";
 import { Aviso, BotonEnvio, Campo, Cargando, Estado, Icono, MensajeOk } from "@/ui/components";
 import { CATEGORY_LABELS } from "@/ui/labels";
 import { check } from "@/ui/validate";
 import {
+  adminPost,
   Dialogo,
   EstadoInvitacion,
   Fecha,
@@ -250,7 +251,7 @@ function InvitarPedido({
     setPending(true);
     setError(null);
     try {
-      const sent = await api.post<SentInvitationDto>(`/api/v1/admin/access-requests/${encodeURIComponent(pedido.id)}/invite`);
+      const sent = await adminPost<SentInvitationDto>(`/api/v1/admin/access-requests/${encodeURIComponent(pedido.id)}/invite`);
       onTerminado({ tipo: "ok", texto: `Invitación enviada a ${sent.email}.`, nota: sent.hasAccount ? HAS_ACCOUNT_NOTE : undefined });
     } catch (failure) {
       setPending(false);
@@ -307,7 +308,7 @@ function DescartarPedido({
     setError(null);
     setPending(true);
     try {
-      await api.post(`/api/v1/admin/access-requests/${encodeURIComponent(pedido.id)}/discard`, result.data);
+      await adminPost(`/api/v1/admin/access-requests/${encodeURIComponent(pedido.id)}/discard`, result.data);
       onTerminado({ tipo: "ok", texto: `Descartaste el pedido de ${pedido.email}.` });
     } catch (failure) {
       setPending(false);
