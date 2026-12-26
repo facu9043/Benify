@@ -5,7 +5,8 @@ import { OWNER, requireMembership } from "@/server/http/guards";
 import { readJson, route } from "@/server/http/route";
 
 export const POST = route(async (request) => {
-  await requireMembership(request, OWNER);
+  // Solo calcula: también vale con el negocio suspendido.
+  await requireMembership(request, { ...OWNER, writes: false });
   const { brandColor } = parseInput(brandColorSchema, await readJson(request));
   return Response.json(computeBrandColors(brandColor));
 });

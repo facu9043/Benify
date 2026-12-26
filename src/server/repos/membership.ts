@@ -1,11 +1,16 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "../db/client";
-import { business, membership, session } from "../db/schema";
+import { business, membership, session, subscription } from "../db/schema";
 
 export async function findMembership(businessId: string, userId: string) {
   const [row] = await db
-    .select({ role: membership.role, professionalId: membership.professionalId })
+    .select({
+      role: membership.role,
+      professionalId: membership.professionalId,
+      subscriptionStatus: subscription.status,
+    })
     .from(membership)
+    .leftJoin(subscription, eq(subscription.businessId, membership.businessId))
     .where(and(eq(membership.businessId, businessId), eq(membership.userId, userId)))
     .limit(1);
   return row ?? null;
