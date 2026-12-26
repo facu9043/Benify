@@ -1,26 +1,20 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import type { CreatePublicAppointmentInput, PublicAppointmentDto } from "@/contracts/public";
-import { checkStart, rankByLoad } from "@/domain/availability";
-import { isArMobile, normalizeArPhone, phoneKey } from "@/domain/phone";
-import { dayInZone, startOfDayInZone, toZonedIso } from "@/domain/time";
+import { isArMobile, phoneKey } from "@/domain/phone";
+import { dayInZone, toZonedIso } from "@/domain/time";
 import { db } from "../db/client";
 import { appointment, professional } from "../db/schema";
-import { emailSender, type EmailMessage } from "../email";
-import { bookingConfirmationEmail, newBookingEmail, type BookingEmailData } from "../email/templates";
-import { outsideBookingWindow, outsideWorkingHours, pgError, slotTaken, tooManyFutureAppointments } from "../http/errors";
-import { describeError } from "../log";
+import { pgError, slotTaken, tooManyFutureAppointments } from "../http/errors";
 import { findOrCreateClientByPhone } from "../repos/clients";
-import {
-  businessRecipients,
-  markNotification,
-  queueNotifications,
-  wasConfirmationSent,
-  type NewNotification,
-} from "../repos/notifications";
+import { businessRecipients, queueNotifications, wasClientEmailSent, type NewNotification } from "../repos/notifications";
 import { loadCatalog, type BusinessRow, type Catalog } from "../repos/public";
+import { issueManageToken, managePath, newToken } from "../security/manage-token";
 import { enforceRateLimit } from "../security/rate-limit";
 import { buildAvailability, loadWindow, selectProfessionals } from "./availability";
+import { freeProfessionals } from "./free-professionals";
+import { deliverNow } from "./notification-queue";
+import { reminderRow } from "./reminders";
 
 export const PHONE_LIMIT = { max: 5, windowSeconds: 10 * 60 };
 /** D-47: hasta cuánto después de crear un turno el mismo pedido se toma como reintento. */
@@ -43,6 +37,7 @@ function toDto(
   service: CatalogService,
   pro: Professional,
   emailSent: boolean,
+  manageUrl: string | null,
 ): PublicAppointmentDto {
   return {
     appointmentId: booked.id,
@@ -62,36 +57,8 @@ function toDto(
       whatsapp: business.whatsapp && isArMobile(business.whatsapp) ? business.whatsapp : null,
     },
     emailSent,
+    manageUrl,
   };
-}
-
-type Agendas = Awaited<ReturnType<typeof loadWindow>>;
-
-/**
- * Anticipación y horario del inicio pedido (422). Devuelve los profesionales libres, ordenados por
- * menor carga del día; la lista vacía significa que el hueco está tomado.
- */
-function freeProfessionals(
-  business: BusinessRow,
-  service: CatalogService,
-  agendas: Agendas,
-  startsAt: Date,
-  now: Date,
-): string[] {
-  const { timeZone } = business;
-  const check = checkStart({ now, timeZone, service, settings: business, professionals: agendas }, startsAt);
-  if (!check.ok) {
-    if (check.reason === "outside_window") throw outsideBookingWindow();
-    if (check.reason === "outside_hours") throw outsideWorkingHours();
-    return [];
-  }
-  const day = dayInZone(startsAt, timeZone);
-  return rankByLoad(
-    agendas,
-    check.professionalIds,
-    startOfDayInZone(day, timeZone),
-    startOfDayInZone(day, timeZone, 1),
-  );
 }
 
 /** 409 con la disponibilidad vigente de ese día. */
@@ -129,7 +96,8 @@ export async function fakeAppointment(
   const endsAt = new Date(input.startsAt.getTime() + service.durationMin * 60_000);
   const { durationMin, priceCents } = service;
   const booked = { id: randomUUID(), startsAt: input.startsAt, endsAt, durationMin, priceCents };
-  return toDto(business, booked, service, pro, Boolean(input.client.email));
+  // Un link con la misma forma que uno real: no lleva a ningún turno.
+  return toDto(business, booked, service, pro, Boolean(input.client.email), managePath(newToken()));
 }
 
 type Appointment = typeof appointment.$inferSelect;
@@ -137,11 +105,7 @@ type Appointment = typeof appointment.$inferSelect;
 type Outcome =
   | { kind: "taken" }
   | { kind: "repeated"; row: Appointment; pro: Professional }
-  | { kind: "created"; row: Appointment; pro: Professional; queued: Queued[] };
-
-interface Queued extends NewNotification {
-  id: string;
-}
+  | { kind: "created"; row: Appointment; pro: Professional; token: string; queued: string[] };
 
 /** Deshace la transacción entera (incluida la ficha nueva) cuando no queda lugar. */
 class NoRoom extends Error {}
@@ -224,6 +188,7 @@ async function reserve(
               clientName: input.client.name,
               clientEmail: input.client.email,
               professionalId,
+              professionalAuto: input.professionalId === "any",
               serviceId: service.id,
               startsAt: input.startsAt,
               endsAt,
@@ -242,10 +207,12 @@ async function reserve(
       }
       const { displayName } = agendas.find((candidate) => candidate.id === professionalId)!;
       const recipients = await businessRecipients(business.id, business.contactEmail, professionalId, tx);
-      const rows = notificationRows(business.id, row.id, row.clientEmail, recipients);
-      const ids = await queueNotifications(rows, tx);
-      const queued = rows.map((r) => ({ ...r, id: ids.find((i) => i.dedupeKey === r.dedupeKey)!.id }));
-      return { kind: "created", row, pro: { id: professionalId, displayName }, queued };
+      const rows = notificationRows(business.id, row, recipients);
+      const queued = (await queueNotifications(rows, tx)).map((item) => item.id);
+      const reminder = reminderRow(business, row, null, now);
+      if (reminder) await queueNotifications([reminder], tx);
+      const { token } = await issueManageToken(row, tx);
+      return { kind: "created", row, pro: { id: professionalId, displayName }, token, queued };
     }
     throw new NoRoom();
   }).catch((error) => {
@@ -256,11 +223,10 @@ async function reserve(
 
 function notificationRows(
   businessId: string,
-  appointmentId: string,
-  clientEmail: string | null,
+  { id: appointmentId, clientEmail, startsAt }: Appointment,
   recipients: string[],
 ): NewNotification[] {
-  const base = { businessId, appointmentId };
+  const base = { businessId, appointmentId, appointmentStartsAt: startsAt };
   const rows: NewNotification[] = recipients.map((toEmail, index) => ({
     ...base,
     kind: "aviso_negocio_nueva",
@@ -271,36 +237,6 @@ function notificationRows(
     rows.push({ ...base, kind: "confirmacion", toEmail: clientEmail, dedupeKey: `confirmacion:${appointmentId}` });
   }
   return rows;
-}
-
-const formatWhen = (date: Date, timeZone: string) =>
-  new Intl.DateTimeFormat("es-AR", {
-    timeZone,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(date);
-
-/** El turno ya está guardado: un email que falla queda como `fallido` y no rompe la reserva. */
-async function deliver(queued: Queued, message: EmailMessage): Promise<boolean> {
-  try {
-    let failure: string | null = null;
-    try {
-      await emailSender().send(message);
-    } catch (error) {
-      failure = describeError(error).slice(0, 500);
-      console.error(`[reserva] no se pudo enviar un email (${queued.kind}) | ${failure}`);
-    }
-    await markNotification(queued.id, failure);
-    return failure === null;
-  } catch (error) {
-    console.error(`[reserva] no se pudo registrar un envío | ${describeError(error)}`);
-    return false;
-  }
 }
 
 /** Alta pública de un turno. El negocio ya está resuelto y acepta reservas. */
@@ -320,36 +256,12 @@ export async function createPublicAppointment(
 
   if (outcome.kind === "taken") throw await takenError(business, service, professionals, input.startsAt, now);
   if (outcome.kind === "repeated") {
-    const sent = outcome.row.clientEmail ? await wasConfirmationSent(business.id, outcome.row.id) : false;
-    return toDto(business, outcome.row, service, outcome.pro, sent);
+    const sent = outcome.row.clientEmail ? await wasClientEmailSent(business.id, outcome.row.id) : false;
+    // D-52: el reintento no entrega un link.
+    return toDto(business, outcome.row, service, outcome.pro, sent, null);
   }
 
-  const { row, pro, queued } = outcome;
-  const data: BookingEmailData = {
-    businessName: business.name,
-    serviceName: service.name,
-    professionalName: pro.displayName,
-    when: formatWhen(row.startsAt, business.timeZone),
-    durationMin: row.durationMin,
-    priceCents: business.showPrices ? row.priceCents : null,
-    address: business.address,
-    phone: business.phone ?? business.whatsapp,
-    cancelLimitHours: business.cancelLimitHours,
-  };
-  const results = await Promise.all(
-    queued.map(async (item) => {
-      const isClient = item.kind === "confirmacion";
-      const message = isClient
-        ? bookingConfirmationEmail(item.toEmail, data, business.contactEmail ?? undefined)
-        : newBookingEmail(item.toEmail, {
-            ...data,
-            clientName: row.clientName,
-            clientPhone: normalizeArPhone(input.client.phone)!,
-            comment: input.comment ?? null,
-          });
-      const sent = await deliver(item, message);
-      return isClient && sent;
-    }),
-  );
-  return toDto(business, row, service, pro, results.includes(true));
+  const { row, pro, token, queued } = outcome;
+  const outcomes = await deliverNow(queued);
+  return toDto(business, row, service, pro, outcomes.get("confirmacion") === "sent", managePath(token));
 }

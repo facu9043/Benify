@@ -4,7 +4,19 @@ import type { EmailMessage } from ".";
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ESCAPES[char]!);
 
-function compose(to: string, subject: string, paragraphs: string[], link?: { label: string; url: string }): EmailMessage {
+interface Link {
+  label: string;
+  url: string;
+}
+
+/** Colores ya calculados y validados al guardar la marca (HU-COL-01). */
+export interface EmailBrand {
+  brandColor: string;
+  brandForeground: string;
+  brandStrong: string;
+}
+
+function compose(to: string, subject: string, paragraphs: string[], link?: Link): EmailMessage {
   const html = paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`);
   const text = [...paragraphs];
   if (link) {
@@ -65,6 +77,14 @@ export interface BookingEmailData {
   address: string | null;
   phone: string | null;
   cancelLimitHours: number;
+  brand?: EmailBrand;
+  /** URL absoluta. El nombre va siempre en texto: varios clientes de correo no muestran WebP. */
+  logoUrl?: string | null;
+}
+
+export interface ClientContact {
+  clientName: string;
+  clientPhone: string;
 }
 
 const pesos = (cents: number) =>
@@ -74,45 +94,180 @@ const pesos = (cents: number) =>
         cents / 100,
       );
 
-const lines = (entries: (string | false | null)[]) => entries.filter((entry): entry is string => Boolean(entry));
+const lines = (entries: (string | false | null | undefined)[]) =>
+  entries.filter((entry): entry is string => Boolean(entry));
 
-/** HU-EML-01. El link para cancelar o reprogramar llega en la etapa 7. */
-export function bookingConfirmationEmail(to: string, data: BookingEmailData, replyTo?: string): EmailMessage {
-  const message = compose(
-    to,
-    `Tu turno en ${data.businessName}`,
-    lines([
-      `Tu turno en ${data.businessName} quedó confirmado.`,
-      `Servicio: ${data.serviceName} (${data.durationMin} min)`,
-      `Profesional: ${data.professionalName}`,
-      `Fecha y hora: ${data.when} (hora de Argentina)`,
-      data.priceCents !== null && `Precio: ${pesos(data.priceCents)}`,
-      data.address && `Dirección: ${data.address}`,
-      data.phone && `Teléfono del negocio: ${formatArPhone(data.phone)}`,
-      data.cancelLimitHours > 0
-        ? `Para cancelar o cambiar el turno, comunicate con el negocio al menos ${data.cancelLimitHours} horas antes.`
-        : "Para cancelar o cambiar el turno, comunicate con el negocio.",
-      "Enviado por BENi",
-    ]),
-  );
-  return { ...message, replyTo };
+const INK = "#0a0a0a";
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const color = (value: string | undefined, fallback: string) => (value && HEX.test(value) ? value : fallback);
+
+/** Emails de un turno: nombre, logo y color del negocio con estilos en línea, y el pie de BENi. */
+function branded(
+  to: string,
+  subject: string,
+  data: BookingEmailData,
+  paragraphs: string[],
+  link?: Link,
+): EmailMessage {
+  const message = compose(to, subject, paragraphs, link);
+  const strong = color(data.brand?.brandStrong, INK);
+  const fill = color(data.brand?.brandColor, INK);
+  const onFill = color(data.brand?.brandForeground, "#ffffff");
+  const logo = data.logoUrl
+    ? `<img src="${escapeHtml(data.logoUrl)}" alt="${escapeHtml(data.businessName)}" width="48" height="48" style="display:block;border-radius:8px;margin-bottom:8px">`
+    : "";
+  const html = [
+    `<div style="max-width:480px;margin:0 auto;padding:16px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:${INK};background:#ffffff">`,
+    `<div style="border-bottom:3px solid ${strong};padding-bottom:12px;margin-bottom:16px">${logo}<strong style="font-size:20px">${escapeHtml(data.businessName)}</strong></div>`,
+    ...paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`),
+    ...(link
+      ? [
+          `<p><a href="${escapeHtml(link.url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:${fill};color:${onFill};border:1px solid ${strong};text-decoration:none">${escapeHtml(link.label)}</a></p>`,
+        ]
+      : []),
+    `<p style="margin-top:24px;font-size:13px;color:#555555">Enviado por BENi</p>`,
+    "</div>",
+  ].join("\n");
+  return { ...message, html, text: `${message.text}\n\nEnviado por BENi` };
 }
 
-/** HU-EML-05: aviso al dueño y al profesional. */
-export const newBookingEmail = (
+const appointmentLines = (data: BookingEmailData) =>
+  lines([
+    `Servicio: ${data.serviceName} (${data.durationMin} min)`,
+    `Profesional: ${data.professionalName}`,
+    `Fecha y hora: ${data.when} (hora de Argentina)`,
+    data.priceCents !== null && `Precio: ${pesos(data.priceCents)}`,
+    data.address && `Dirección: ${data.address}`,
+    data.phone && `Teléfono del negocio: ${formatArPhone(data.phone)}`,
+  ]);
+
+const changeLimit = (hours: number) =>
+  hours > 0
+    ? `Podés cancelar o cambiar el turno desde el link hasta ${hours} ${hours === 1 ? "hora" : "horas"} antes.`
+    : "Podés cancelar o cambiar el turno desde el link hasta el horario del turno.";
+
+const manageLink = (url: string): Link => ({ label: "Ver, cancelar o reprogramar tu turno", url });
+const withReply = (message: EmailMessage, replyTo?: string) => ({ ...message, replyTo });
+
+/** HU-EML-01. */
+export function bookingConfirmationEmail(
   to: string,
-  data: BookingEmailData & { clientName: string; clientPhone: string; comment: string | null },
+  data: BookingEmailData,
+  replyTo?: string,
+  manageUrl?: string,
+): EmailMessage {
+  return withReply(
+    branded(
+      to,
+      `Tu turno en ${data.businessName}`,
+      data,
+      [
+        `Tu turno en ${data.businessName} quedó confirmado.`,
+        ...appointmentLines(data),
+        manageUrl ? changeLimit(data.cancelLimitHours) : "Para cancelar o cambiar el turno, comunicate con el negocio.",
+      ],
+      manageUrl ? manageLink(manageUrl) : undefined,
+    ),
+    replyTo,
+  );
+}
+
+/** HU-EML-02. */
+export const reminderEmail = (to: string, data: BookingEmailData, manageUrl: string, replyTo?: string) =>
+  withReply(
+    branded(
+      to,
+      `Recordatorio: tu turno en ${data.businessName}`,
+      data,
+      [`Te recordamos tu turno en ${data.businessName}.`, ...appointmentLines(data), changeLimit(data.cancelLimitHours)],
+      manageLink(manageUrl),
+    ),
+    replyTo,
+  );
+
+/** HU-EML-03. */
+export const cancellationEmail = (
+  to: string,
+  data: BookingEmailData & { cancelledBy: "cliente" | "negocio" },
+  bookingUrl: string,
+  replyTo?: string,
 ) =>
-  compose(
+  withReply(
+    branded(
+      to,
+      `Turno cancelado en ${data.businessName}`,
+      data,
+      [
+        data.cancelledBy === "cliente"
+          ? `Cancelaste tu turno en ${data.businessName}.`
+          : `${data.businessName} canceló tu turno.`,
+        ...appointmentLines(data),
+      ],
+      { label: "Reservar otro turno", url: bookingUrl },
+    ),
+    replyTo,
+  );
+
+/** HU-EML-04. */
+export const rescheduleEmail = (
+  to: string,
+  data: BookingEmailData & { previousWhen: string },
+  manageUrl: string,
+  replyTo?: string,
+) =>
+  withReply(
+    branded(
+      to,
+      `Tu turno en ${data.businessName} cambió de horario`,
+      data,
+      [
+        `Tu turno en ${data.businessName} cambió de horario.`,
+        `Antes: ${data.previousWhen} (hora de Argentina)`,
+        ...appointmentLines(data),
+        changeLimit(data.cancelLimitHours),
+      ],
+      manageLink(manageUrl),
+    ),
+    replyTo,
+  );
+
+const staffLines = (data: BookingEmailData & ClientContact) => [
+  `Cliente: ${data.clientName} (${formatArPhone(data.clientPhone)})`,
+  `Servicio: ${data.serviceName} (${data.durationMin} min)`,
+  `Profesional: ${data.professionalName}`,
+];
+
+/** HU-EML-05: avisos al dueño y al profesional. Sin link de gestión. */
+export const newBookingEmail = (to: string, data: BookingEmailData & ClientContact & { comment: string | null }) =>
+  branded(
     to,
     `Nueva reserva: ${data.serviceName}, ${data.when}`,
+    data,
     lines([
       `Nueva reserva online en ${data.businessName}.`,
-      `Cliente: ${data.clientName} (${formatArPhone(data.clientPhone)})`,
-      `Servicio: ${data.serviceName} (${data.durationMin} min)`,
-      `Profesional: ${data.professionalName}`,
+      ...staffLines(data),
       `Fecha y hora: ${data.when} (hora de Argentina)`,
       data.comment && `Comentario: ${data.comment}`,
-      "Enviado por BENi",
     ]),
   );
+
+export const businessCancellationEmail = (to: string, data: BookingEmailData & ClientContact & { reason: string | null }) =>
+  branded(
+    to,
+    `Turno cancelado: ${data.serviceName}, ${data.when}`,
+    data,
+    lines([
+      `Un cliente canceló su turno en ${data.businessName}.`,
+      ...staffLines(data),
+      `Fecha y hora: ${data.when} (hora de Argentina)`,
+      data.reason && `Motivo: ${data.reason}`,
+    ]),
+  );
+
+export const businessRescheduleEmail = (to: string, data: BookingEmailData & ClientContact & { previousWhen: string }) =>
+  branded(to, `Turno reprogramado: ${data.serviceName}, ${data.when}`, data, [
+    `Un cliente cambió el horario de su turno en ${data.businessName}.`,
+    ...staffLines(data),
+    `Antes: ${data.previousWhen} (hora de Argentina)`,
+    `Ahora: ${data.when} (hora de Argentina)`,
+  ]);

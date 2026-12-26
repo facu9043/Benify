@@ -14,6 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "cron:local": "tsx scripts/cron-local.ts",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
     "db:test:up": "docker compose --profile test up -d --wait db-test",
