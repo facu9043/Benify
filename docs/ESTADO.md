@@ -11,7 +11,7 @@ Ramas, todas desde `main`, en el worktree `C:\Users\facundo\Desktop\tiendas web\
 1. `etapa-7/decisiones`: DIR-01 a DIR-04. Primero Backend, después Frontend.
 2. `etapa-7/gestion`: emails y link de gestión. Primero Backend, después Frontend.
 
-Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabilidades moderadas de npm, y QA.
+Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabilidades moderadas de npm, y QA. Seguridad: hecho, `docs/security/etapa-7.md` (Apto con reservas).
 
 **El checkout principal es del Director.** Es `BENi`, en la rama `integracion/v1`. Lo está usando para probar la app, con `npm run dev` en 127.0.0.1:3100 y `beni-fe-db-1` en 5435. Reglas mientras tanto:
 - No cambiar de rama ni editar archivos.
@@ -36,6 +36,7 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 
 - Frontend, etapa 7 gestión (2026-12-26): `next start` (build de producción) en 127.0.0.1:3111 (PID 12536 y 9056), parados. `beni-wt-db-1` (5433) levantado para las E2E, parado y eliminado, volumen conservado; `beni-wt-db-test-1` no se usó. No quedó nada levantado.
 - Backend, D-57 (2026-12-26): solo `beni-wt-db-test-1` (5434), parado y eliminado, volumen conservado. No se levantó la app. No quedó nada levantado.
+- Seguridad, etapa 7 (2026-12-26): `next start` (build de producción) en 127.0.0.1:3120 (PID 2092, padre cmd 20516), parado. `beni-wt-db-1` (5433, base propia `beni_seg_e7`, borrada al terminar) y `beni-wt-db-test-1` (5434, pruebas de integración) parados y eliminados, volúmenes conservados. Se borraron los 121 emails del outbox de la sesión. No quedó nada levantado.
 
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.

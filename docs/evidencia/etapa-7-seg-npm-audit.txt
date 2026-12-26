@@ -1,0 +1,48 @@
+# Seguridad, etapa 7: npm audit (2026-12-26, sin instalar ni cambiar nada)
+## npm audit
+# npm audit report
+
+esbuild  <=0.24.2
+Severity: moderate
+esbuild enables any website to send any requests to the development server and read the response - https://github.com/advisories/GHSA-67mh-4wv8-2f99
+fix available via `npm audit fix --force`
+Will install drizzle-kit@0.18.1, which is a breaking change
+node_modules/@esbuild-kit/core-utils/node_modules/esbuild
+  @esbuild-kit/core-utils  *
+  Depends on vulnerable versions of esbuild
+  node_modules/@esbuild-kit/core-utils
+    @esbuild-kit/esm-loader  *
+    Depends on vulnerable versions of @esbuild-kit/core-utils
+    node_modules/@esbuild-kit/esm-loader
+      drizzle-kit  0.19.0 - 1.0.0-beta.1-fd8bfcc
+      Depends on vulnerable versions of @esbuild-kit/esm-loader
+      node_modules/drizzle-kit
+
+4 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+## npm ls esbuild @esbuild-kit/core-utils drizzle-kit
+beni@0.1.0 C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend
++-- better-auth@1.7.31
+| `-- drizzle-kit@0.31.11 deduped
++-- drizzle-kit@0.31.11
+| +-- @esbuild-kit/esm-loader@2.6.5
+| | `-- @esbuild-kit/core-utils@3.3.2
+| |   `-- esbuild@0.18.20
+| `-- esbuild@0.25.12
++-- tsx@4.23.16
+| `-- esbuild@0.28.2
+`-- vitest@5.1.2
+  `-- vite@8.4.4
+    `-- esbuild@0.28.2 deduped
+
+## Datos complementarios
+npm view drizzle-kit@latest -> 0.31.11, dependencies: tsx ^4.21.0, esbuild ^0.25.4, @drizzle-team/brocli ^0.10.2, @esbuild-kit/esm-loader ^2.5.5
+npm view drizzle-kit@beta -> 1.0.0-beta.22, dependencies: jiti, esbuild ^0.25.10, get-tsconfig, @drizzle-team/brocli, @js-temporal/polyfill (sin @esbuild-kit)
+better-auth@1.7.31: drizzle-kit solo como peerDependency opcional (peerDependenciesMeta.optional = true)
+Versión instalada en node_modules/@esbuild-kit/core-utils/node_modules/esbuild: 0.18.20
+@esbuild-kit/core-utils/dist/index.js usa la API de esbuild: transform( 1 vez, transformSync 2 veces; serve 0 veces
+scripts/migrate.ts importa drizzle-orm/postgres-js/migrator (no drizzle-kit).
+Build de producción (.next/server, *.js): 0 archivos con 'esbuild-kit'.
+Aviso: GHSA-67mh-4wv8-2f99, CVSS 5.3: afecta al servidor de desarrollo de esbuild (serve), que con CORS abierto deja a cualquier sitio leer sus respuestas.

@@ -1,0 +1,494 @@
+# Seguridad, etapa 7: scripts de prueba usados (solo local, datos de prueba)
+
+===== poc.mjs
+const BASE = "http://127.0.0.1:3120";
+const SLUG = "demo-barberia";
+const ORIGIN = BASE;
+let ipSeq = 1;
+const nextIp = () => `10.77.${Math.floor(ipSeq / 250)}.${(ipSeq++ % 250) + 1}`;
+const out = (label, value) => console.log(`${label}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+
+async function req(method, path, { body, ip = nextIp(), origin = ORIGIN, type = "application/json", headers = {} } = {}) {
+  const h = { "x-real-ip": ip, ...headers };
+  if (origin) h.origin = origin;
+  if (body !== undefined) h["content-type"] = type;
+  const t0 = performance.now();
+  const r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+  const ms = performance.now() - t0;
+  const text = await r.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch {}
+  return { status: r.status, json, text, ms, headers: r.headers };
+}
+
+const pub = await req("GET", `/api/v1/public/${SLUG}`);
+const service = pub.json.services[0];
+const pros = pub.json.professionals;
+const from = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+const av = await req("GET", `/api/v1/public/${SLUG}/availability?serviceId=${service.id}&professionalId=any&from=${from}&days=14`);
+const slots = av.json.days.flatMap((d) => d.slots.map((s) => s.startsAt));
+let slotIdx = 0;
+const takeSlot = () => slots[slotIdx++ * 3];
+
+let phoneSeq = 7000;
+async function book({ name = "Cliente Seg", email = null, comment = null, startsAt = takeSlot(), professionalId = "any", website, phone } = {}) {
+  const body = {
+    serviceId: service.id,
+    professionalId,
+    startsAt,
+    client: { name, phone: phone ?? `+54 9 11 0000-${phoneSeq++}`, email },
+    comment,
+    acceptPrivacy: true,
+  };
+  if (website !== undefined) body.website = website;
+  return { body, res: await req("POST", `/api/v1/public/${SLUG}/appointments`, { body, origin: null }) };
+}
+const tok = (url) => url.split("/").pop();
+
+console.log("=== 1. Emision del token y reintento idempotente (D-51, D-52)");
+const b1 = await book({ email: "seg-e7-cliente1@example.com" });
+out("reserva status", b1.res.status);
+out("manageUrl formato", { url: b1.res.json.manageUrl.replace(/[A-Za-z0-9_-]{43}$/, "<43 chars>"), len: tok(b1.res.json.manageUrl).length, matches: /^\/gestion\/[A-Za-z0-9_-]{43}$/.test(b1.res.json.manageUrl) });
+const T1 = tok(b1.res.json.manageUrl);
+const retry = await req("POST", `/api/v1/public/${SLUG}/appointments`, { body: b1.body, origin: null });
+out("reintento idempotente", { status: retry.status, manageUrl: retry.json.manageUrl, sameAppointment: retry.json.appointmentId === b1.res.json.appointmentId });
+
+console.log("=== 2. GET con token valido: datos expuestos");
+const g1 = await req("GET", `/api/v1/manage/${T1}`);
+out("status", g1.status);
+out("claves appointment", Object.keys(g1.json.appointment));
+out("contiene telefono del cliente", g1.text.includes("0000-7000") || g1.text.includes("1100007000"));
+out("contiene email del cliente", g1.text.includes("seg-e7-cliente1"));
+out("contiene appointmentId", g1.text.includes(b1.res.json.appointmentId));
+out("cabeceras API", { cache: g1.headers.get("cache-control"), referrer: g1.headers.get("referrer-policy") });
+
+console.log("=== 3. Mismo 404 para todos los tokens invalidos y tiempos");
+const variants = {
+  inexistente: "A".repeat(43),
+  aleatorio: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url"),
+  corto: "abc",
+  largo: T1 + "x",
+  mayusculas: T1.toUpperCase() === T1 ? T1.toLowerCase() : T1.toUpperCase(),
+  traversal: "..%2F..%2Fapi%2Fv1%2Fpanel%2Fme",
+  inyeccion: "'%20OR%201=1--",
+};
+for (const [k, v] of Object.entries(variants)) {
+  const r = await req("GET", `/api/v1/manage/${v}`);
+  out(k, { status: r.status, body: r.text });
+}
+export const T1_TOKEN = T1;
+console.log(`TOKEN_T1=${T1}`);
+console.log(`APPT1=${b1.res.json.appointmentId}`);
+
+console.log("=== 4. Honeypot");
+const hp = await book({ email: "seg-e7-honeypot@example.com", website: "http://spam.example" });
+out("honeypot status", hp.res.status);
+out("honeypot manageUrl formato", /^\/gestion\/[A-Za-z0-9_-]{43}$/.test(hp.res.json.manageUrl));
+out("honeypot claves", Object.keys(hp.res.json));
+out("real claves", Object.keys(b1.res.json));
+const hpGet = await req("GET", `/api/v1/manage/${tok(hp.res.json.manageUrl)}`);
+out("GET del manageUrl del honeypot", { status: hpGet.status, body: hpGet.text });
+const hp2 = await req("POST", `/api/v1/public/${SLUG}/appointments`, { body: hp.body, origin: null });
+out("honeypot repetido (mismo cuerpo)", { status: hp2.status, manageUrlNull: hp2.json.manageUrl === null });
+
+console.log("=== 5. CSRF: Origin y Content-Type en acciones");
+for (const [k, opts] of Object.entries({
+  sinOrigin: { origin: null },
+  originAjeno: { origin: "http://evil.example" },
+  textPlain: { type: "text/plain" },
+  formUrlencoded: { type: "application/x-www-form-urlencoded" },
+})) {
+  const r = await req("POST", `/api/v1/manage/${T1}/cancel`, { body: '{"reason":null}', ...opts });
+  out(k, { status: r.status, body: r.text });
+}
+
+console.log("=== 6. IDOR: otro profesional, otro negocio, campos extra");
+const otherPub = await req("GET", `/api/v1/public/demo-unas`);
+const foreignPro = otherPub.json.professionals[0].id;
+const target = takeSlot();
+let r = await req("POST", `/api/v1/manage/${T1}/reschedule`, { body: { startsAt: target, professionalId: foreignPro } });
+out("profesional de otro negocio", { status: r.status, body: r.text });
+r = await req("GET", `/api/v1/manage/${T1}/availability?from=${from}&days=1&serviceId=${otherPub.json.services[0].id}`);
+out("availability con serviceId extra", { status: r.status, body: r.text.slice(0, 200) });
+r = await req("POST", `/api/v1/manage/${T1}/reschedule`, { body: { startsAt: target, professionalId: "any", appointmentId: "00000000-0000-0000-0000-000000000000" } });
+out("reschedule con appointmentId extra", { status: r.status, body: r.text.slice(0, 200) });
+r = await req("POST", `/api/v1/manage/${T1}/cancel`, { body: { reason: null, businessId: "x" } });
+out("cancel con businessId extra", { status: r.status, body: r.text.slice(0, 200) });
+
+console.log("=== 7. B9/F10: el link usado sigue valido despues de reprogramar");
+r = await req("POST", `/api/v1/manage/${T1}/reschedule`, { body: { startsAt: target, professionalId: "any" } });
+out("reschedule con T1", { status: r.status, emailSent: r.json?.emailSent, newStarts: r.json?.appointment?.startsAt });
+const T2 = tok(r.json.manageUrl);
+console.log(`TOKEN_T2=${T2}`);
+out("T1 despues de reprogramar", (await req("GET", `/api/v1/manage/${T1}`)).status);
+out("T2 (nuevo)", (await req("GET", `/api/v1/manage/${T2}`)).status);
+const target2 = takeSlot();
+r = await req("POST", `/api/v1/manage/${T2}/reschedule`, { body: { startsAt: target2, professionalId: "any" } });
+out("reschedule con T2", { status: r.status });
+const T3 = tok(r.json.manageUrl);
+console.log(`TOKEN_T3=${T3}`);
+out("T1 despues de reprogramar con T2", (await req("GET", `/api/v1/manage/${T1}`)).status);
+out("T2 (usado) despues", (await req("GET", `/api/v1/manage/${T2}`)).status);
+out("T3 (nuevo)", (await req("GET", `/api/v1/manage/${T3}`)).status);
+r = await req("POST", `/api/v1/manage/${T2}/reschedule`, { body: { startsAt: target2, professionalId: "any" } });
+out("mismo horario (no-op) con T2", { status: r.status, manageUrlEsT2: r.json?.manageUrl?.endsWith(T2) });
+
+console.log("=== 8. Limite por turno (D-57) con la cadena de tokens y IP distinta en cada pedido");
+let chain = T3;
+const statuses = [];
+for (let i = 0; i < 12; i++) {
+  const t = takeSlot();
+  const x = await req("POST", `/api/v1/manage/${chain}/reschedule`, { body: { startsAt: t, professionalId: "any" } });
+  statuses.push(x.status + (x.status === 429 ? `(Retry-After=${x.headers.get("retry-after")})` : ""));
+  if (x.status === 200) chain = tok(x.json.manageUrl);
+}
+out("acciones encadenadas (cada una con el link nuevo)", statuses);
+console.log(`TOKEN_CHAIN=${chain}`);
+
+console.log("=== 9. Limite por link (10/h) con IPs distintas");
+const b2 = await book({ email: null });
+const L = tok(b2.res.json.manageUrl);
+console.log(`APPT2=${b2.res.json.appointmentId}`);
+const st2 = [];
+for (let i = 0; i < 12; i++) {
+  const x = await req("POST", `/api/v1/manage/${L}/reschedule`, { body: { startsAt: b2.res.json.startsAt, professionalId: "any" } });
+  st2.push(x.status);
+}
+out("no-op repetidos con el mismo link", st2);
+
+console.log("=== 10. Limite por IP en acciones (30/min) con tokens invalidos");
+const ip = nextIp();
+const st3 = [];
+for (let i = 0; i < 32; i++) st3.push((await req("POST", `/api/v1/manage/${"B".repeat(43)}/cancel`, { body: { reason: null }, ip })).status);
+out("misma IP, 32 acciones", st3.join(","));
+
+console.log("=== 11. Limite por IP en lecturas (60/min)");
+const ip2 = nextIp();
+const st4 = [];
+let last;
+for (let i = 0; i < 62; i++) { last = await req("GET", `/api/v1/manage/${"C".repeat(43)}`, { ip: ip2 }); st4.push(last.status); }
+out("misma IP, 62 GET", { first60: [...new Set(st4.slice(0, 60))], rest: st4.slice(60), retryAfter: last.headers.get("retry-after") });
+
+===== poc2.mjs
+const BASE = "http://127.0.0.1:3120";
+const SLUG = "demo-barberia";
+let ipSeq = 1;
+const nextIp = () => `10.66.${Math.floor(ipSeq / 250)}.${(ipSeq++ % 250) + 1}`;
+const out = (label, value) => console.log(`${label}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+async function req(method, path, { body, ip = nextIp(), origin = BASE, type = "application/json", headers = {} } = {}) {
+  const h = { "x-real-ip": ip, ...headers };
+  if (origin) h.origin = origin;
+  if (body !== undefined) h["content-type"] = type;
+  const r = await fetch(BASE + path, { method, headers: h, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+  const text = await r.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch {}
+  return { status: r.status, json, text, headers: r.headers };
+}
+const tok = (url) => url.split("/").pop();
+const pub = await req("GET", `/api/v1/public/${SLUG}`);
+const service = pub.json.services[0];
+const [P1] = pub.json.professionals.map((p) => p.id);
+const from = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+const av = await req("GET", `/api/v1/public/${SLUG}/availability?serviceId=${service.id}&professionalId=${P1}&from=${from}&days=14`);
+const slots = av.json.days.flatMap((d) => d.slots.map((s) => s.startsAt));
+let si = 0;
+const takeSlot = () => slots[si++];
+let phoneSeq = 8000;
+async function book({ name = "Cliente Seg", email = null, comment = null, startsAt = takeSlot(), professionalId = "any", phone } = {}) {
+  const body = { serviceId: service.id, professionalId, startsAt, client: { name, phone: phone ?? `+54 9 11 0000-${phoneSeq++}`, email }, comment, acceptPrivacy: true };
+  return req("POST", `/api/v1/public/${SLUG}/appointments`, { body, origin: null });
+}
+const ids = [];
+
+console.log("=== 12. DIR-03 y caracteres de control en la reserva publica");
+for (const phone of ["+1 202 555 0123", "0034 600 000 000", "+54 9 11 0000-8999"]) {
+  const r = await book({ phone });
+  out(`telefono ${phone}`, { status: r.status, body: r.status === 201 ? "creado" : r.text });
+  if (r.status === 201) ids.push(r.json.appointmentId);
+}
+let r = await book({ name: "Juan\r\nBcc: x@example.com" });
+out("nombre con CRLF", { status: r.status, body: r.text });
+
+console.log("=== 13. Inyeccion HTML en emails (nombre, comentario, motivo)");
+const inj = await book({
+  name: "<img src=x onerror=alert(1)>Juan",
+  email: "seg-e7-html@example.com",
+  comment: "<script>alert(1)</script>\n<a href=\"http://evil.example\">pagá acá</a>",
+});
+out("reserva con HTML", inj.status);
+ids.push(inj.json.appointmentId);
+const TI = tok(inj.json.manageUrl);
+r = await req("POST", `/api/v1/manage/${TI}/cancel`, { body: { reason: "</p><a href=\"http://evil.example\">click</a>" } });
+out("cancelar con motivo HTML", { status: r.status, reason: r.json?.reason, clientFirstName: r.json?.appointment?.clientFirstName });
+console.log(`APPT_HTML=${inj.json.appointmentId}`);
+
+console.log("=== 14. Cancelacion: idempotente, link de solo lectura, sin reprogramar");
+r = await req("POST", `/api/v1/manage/${TI}/cancel`, { body: { reason: null } });
+out("segunda cancelacion", { status: r.status, reason: r.json?.reason });
+r = await req("GET", `/api/v1/manage/${TI}`);
+out("GET despues de cancelar", { status: r.status, reason: r.json?.reason, actions: r.json?.actions });
+r = await req("POST", `/api/v1/manage/${TI}/reschedule`, { body: { startsAt: takeSlot(), professionalId: "any" } });
+out("reprogramar un cancelado", { status: r.status, body: r.text });
+r = await req("GET", `/api/v1/manage/${TI}/availability?from=${from}&days=1`);
+out("availability de un cancelado", { status: r.status, body: r.text });
+
+console.log("=== 15. Carrera: 6 cancelaciones simultaneas con el mismo link");
+const c = await book({ email: "seg-e7-carrera@example.com" });
+ids.push(c.json.appointmentId);
+console.log(`APPT_CARRERA_CANCEL=${c.json.appointmentId}`);
+const TC = tok(c.json.manageUrl);
+const rs = await Promise.all(Array.from({ length: 6 }, () => req("POST", `/api/v1/manage/${TC}/cancel`, { body: { reason: null } })));
+out("estados", rs.map((x) => x.status));
+
+console.log("=== 16. Carrera: reprogramar al hueco X contra una reserva al mismo hueco X (mismo profesional), 5 rondas");
+for (let round = 0; round < 5; round++) {
+  const a = await book({ professionalId: P1 });
+  ids.push(a.json.appointmentId);
+  const X = takeSlot();
+  const [mv, nb] = await Promise.all([
+    req("POST", `/api/v1/manage/${tok(a.json.manageUrl)}/reschedule`, { body: { startsAt: X, professionalId: P1 } }),
+    book({ professionalId: P1, startsAt: X }),
+  ]);
+  if (nb.status === 201) ids.push(nb.json.appointmentId);
+  const after = await req("GET", `/api/v1/manage/${tok(a.json.manageUrl)}`);
+  out(`ronda ${round + 1}`, { reprogramar: mv.status, reservar: nb.status, turnoOriginalIntacto: mv.status === 200 ? "movido" : after.json.appointment.startsAt === a.json.startsAt });
+}
+
+console.log("=== 17. Carrera: cancelar con un link y reprogramar con otro, a la vez, 5 rondas");
+for (let round = 0; round < 5; round++) {
+  const a = await book({ email: null });
+  ids.push(a.json.appointmentId);
+  const t1 = tok(a.json.manageUrl);
+  const first = await req("POST", `/api/v1/manage/${t1}/reschedule`, { body: { startsAt: takeSlot(), professionalId: "any" } });
+  const t2 = tok(first.json.manageUrl);
+  const [cx, mv] = await Promise.all([
+    req("POST", `/api/v1/manage/${t1}/cancel`, { body: { reason: null } }),
+    req("POST", `/api/v1/manage/${t2}/reschedule`, { body: { startsAt: takeSlot(), professionalId: "any" } }),
+  ]);
+  const view = await req("GET", `/api/v1/manage/${t1}`);
+  out(`ronda ${round + 1}`, { cancelar: cx.status, reprogramar: mv.status, estadoFinal: view.json?.appointment?.status ?? view.status });
+}
+
+console.log("=== 18. Tope de avisos al negocio por turno (D-57): 1 alta + 10 reprogramaciones");
+const n = await book({ email: null });
+ids.push(n.json.appointmentId);
+console.log(`APPT_TOPE_TURNO=${n.json.appointmentId}`);
+let chain = tok(n.json.manageUrl);
+const st = [];
+for (let i = 0; i < 10; i++) {
+  const x = await req("POST", `/api/v1/manage/${chain}/reschedule`, { body: { startsAt: takeSlot(), professionalId: "any" } });
+  st.push(x.status);
+  if (x.status === 200) chain = tok(x.json.manageUrl);
+}
+out("reprogramaciones", st);
+
+console.log("=== 19. Tope por destinatario (D-54): reservas nuevas con seg-e7-cliente1@example.com");
+const st19 = [];
+for (let i = 0; i < 4; i++) {
+  const x = await book({ email: "SEG-E7-Cliente1@Example.com" });
+  ids.push(x.json.appointmentId);
+  st19.push({ status: x.status, emailSent: x.json.emailSent });
+}
+out("reservas", st19);
+
+console.log("=== 20. Cron");
+const secret = process.env.CRON_SECRET;
+for (const [k, h] of Object.entries({ sinCabecera: {}, secretoIncorrecto: { authorization: "Bearer x" }, sinBearer: { authorization: secret }, correcto: { authorization: `Bearer ${secret}` } })) {
+  const x = await fetch(`${BASE}/api/cron/notifications`, { method: "POST", headers: h });
+  out(k, { status: x.status, body: (await x.text()).slice(0, 120) });
+}
+const g = await fetch(`${BASE}/api/cron/notifications`, { headers: { authorization: `Bearer ${secret}` } });
+out("GET al cron", g.status);
+console.log(`IDS=${ids.join(",")}`);
+
+===== timing.mjs
+const BASE = "http://127.0.0.1:3120";
+const L = process.argv[2], T1 = process.argv[3];
+const cats = {
+  inexistente: () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url"),
+  mal_formado: () => "abc",
+  revocado: () => T1,
+  vencido: () => L,
+};
+const samples = Object.fromEntries(Object.keys(cats).map((k) => [k, []]));
+let n = 0;
+for (let i = 0; i < 45; i++) {
+  for (const [k, f] of Object.entries(cats)) {
+    const ip = `10.88.${Math.floor(n / 250)}.${(n++ % 250) + 1}`;
+    const t0 = performance.now();
+    const r = await fetch(`${BASE}/api/v1/manage/${f()}`, { headers: { "x-real-ip": ip } });
+    const body = await r.text();
+    const ms = performance.now() - t0;
+    if (i >= 5) samples[k].push({ ms, status: r.status, body });
+  }
+}
+const q = (a, p) => a[Math.floor((a.length - 1) * p)];
+for (const [k, s] of Object.entries(samples)) {
+  const ms = s.map((x) => x.ms).sort((a, b) => a - b);
+  console.log(`${k.padEnd(12)} n=${ms.length} status=${[...new Set(s.map((x) => x.status))]} cuerpos_distintos=${new Set(s.map((x) => x.body)).size} p25=${q(ms, 0.25).toFixed(1)}ms mediana=${q(ms, 0.5).toFixed(1)}ms p75=${q(ms, 0.75).toFixed(1)}ms`);
+}
+console.log("cuerpo:", samples.inexistente[0].body);
+
+===== race.mjs
+const BASE = "http://127.0.0.1:3120", SLUG = "demo-barberia";
+let ipSeq = 1; const nextIp = () => `10.55.${Math.floor(ipSeq / 250)}.${(ipSeq++ % 250) + 1}`;
+async function req(method, path, { body, origin = BASE } = {}) {
+  const h = { "x-real-ip": nextIp(), "content-type": "application/json" }; if (origin) h.origin = origin;
+  const r = await fetch(BASE + path, { method, headers: h, body: body && JSON.stringify(body) });
+  const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch {} return { status: r.status, json, text };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pub = await req("GET", `/api/v1/public/${SLUG}`);
+const service = pub.json.services[0]; const P1 = pub.json.professionals[0].id;
+const from = new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10);
+const av = await req("GET", `/api/v1/public/${SLUG}/availability?serviceId=${service.id}&professionalId=${P1}&from=${from}&days=14`);
+const slots = av.json.days.flatMap((d) => d.slots.map((s) => s.startsAt)); let si = 0;
+let ph = 9000; const ids = [];
+const book = (startsAt, professionalId = P1) => req("POST", `/api/v1/public/${SLUG}/appointments`, { origin: null, body: { serviceId: service.id, professionalId, startsAt, client: { name: "Cliente Carrera", phone: `+54 9 11 0000-${ph++}`, email: null }, acceptPrivacy: true } });
+const tok = (u) => u.split("/").pop();
+const a0 = await book(slots[si++]); ids.push(a0.json.appointmentId);
+const ctl = await req("POST", `/api/v1/manage/${tok(a0.json.manageUrl)}/reschedule`, { body: { startsAt: slots[si++], professionalId: P1 } });
+console.log("control: reprogramar solo a un hueco libre ->", ctl.status);
+const tally = {};
+for (let round = 0; round < 12; round++) {
+  const a = await book(slots[si++]); ids.push(a.json.appointmentId);
+  const X = slots[si++]; const delay = 40 + round * 30;
+  const [mv, nb] = await Promise.all([
+    req("POST", `/api/v1/manage/${tok(a.json.manageUrl)}/reschedule`, { body: { startsAt: X, professionalId: P1 } }),
+    sleep(delay).then(() => book(X)),
+  ]);
+  if (nb.status === 201) ids.push(nb.json.appointmentId);
+  const view = await req("GET", `/api/v1/manage/${tok(a.json.manageUrl)}`);
+  const key = `reprogramar=${mv.status} reservar=${nb.status}`;
+  tally[key] = (tally[key] ?? 0) + 1;
+  const ok = (mv.status === 200) !== (nb.status === 201);
+  const intact = mv.status === 200 ? view.json.appointment.startsAt === X : view.json.appointment.startsAt === a.json.startsAt;
+  console.log(`ronda ${round + 1} (reserva +${delay} ms): reprogramar=${mv.status}${mv.status === 409 ? "/" + mv.json.error.code : ""} reservar=${nb.status}${nb.status === 409 ? "/" + nb.json.error.code : ""} exactamente_uno=${ok} turno_coherente=${intact}`);
+}
+console.log("resumen", JSON.stringify(tally));
+console.log(`IDS=${ids.join(",")}`);
+
+===== browser.mjs
+import { createRequire } from "node:module";
+const require = createRequire("C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend/package.json");
+const { chromium } = require("@playwright/test");
+
+const BASE = "http://127.0.0.1:3120", SLUG = "demo-barberia";
+const out = (l, v) => console.log(`${l}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
+const red = (s) => s.replace(/[A-Za-z0-9_-]{43}/g, "<token>");
+
+const pub = await (await fetch(`${BASE}/api/v1/public/${SLUG}`)).json();
+const service = pub.services[0];
+const from = new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10);
+const av = await (await fetch(`${BASE}/api/v1/public/${SLUG}/availability?serviceId=${service.id}&professionalId=any&from=${from}&days=7`)).json();
+const slot = av.days.flatMap((d) => d.slots)[0].startsAt;
+const booked = await (await fetch(`${BASE}/api/v1/public/${SLUG}/appointments`, {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-real-ip": "10.44.0.1" },
+  body: JSON.stringify({ serviceId: service.id, professionalId: "any", startsAt: slot, client: { name: "Navegador Seg", phone: "+54 9 11 0000-9500", email: null }, acceptPrivacy: true }),
+})).json();
+console.log(`APPT_BROWSER=${booked.appointmentId}`);
+const first = booked.manageUrl;
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "10.44.0.2" } });
+const page = await context.newPage();
+const requests = [];
+page.on("request", (r) => requests.push({ url: r.url(), method: r.method(), referer: r.headers()["referer"] ?? null, type: r.resourceType() }));
+const docs = [];
+page.on("response", (r) => { if (r.request().resourceType() === "document") docs.push({ url: red(r.url()), status: r.status(), headers: r.headers() }); });
+
+await page.goto(BASE + first);
+await page.getByRole("button", { name: "Cambiar día u hora" }).waitFor();
+out("titulo", await page.title());
+out("meta referrer", await page.locator('meta[name="referrer"]').getAttribute("content"));
+out("meta robots", await page.locator('meta[name="robots"]').getAttribute("content"));
+const d0 = docs.find((d) => d.url.includes("/gestion/"));
+out("cabeceras del documento /gestion", { status: d0.status, "referrer-policy": d0.headers["referrer-policy"], "cache-control": d0.headers["cache-control"], "x-robots-tag": d0.headers["x-robots-tag"] });
+
+await page.getByRole("button", { name: "Cambiar día u hora" }).click();
+const libre = page.locator(".hora:not(.hora--actual) input").first();
+await libre.waitFor({ state: "attached" });
+const nueva = await libre.inputValue();
+await libre.check({ force: true });
+const resp = page.waitForResponse((r) => r.url().endsWith("/reschedule"));
+await page.getByRole("button", { name: new RegExp(`^Pasar al .+ a las ${nueva}$`) }).click();
+const r = await resp;
+const json = await r.json();
+await page.waitForURL((u) => u.pathname === json.manageUrl);
+out("reprogramar", { status: r.status(), urlCambio: new URL(page.url()).pathname !== first, urlEsManageUrlNuevo: new URL(page.url()).pathname === json.manageUrl });
+const shown = await page.locator(".link-guardar").count();
+out("link nuevo visible para copiar (sin email)", shown);
+
+const storage = await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }));
+out("token en localStorage/sessionStorage", /[A-Za-z0-9_-]{43}/.test(storage));
+const cookies = await context.cookies();
+out("cookies", cookies.map((c) => c.name));
+
+const history = await page.evaluate(() => history.length);
+out("history.length", history);
+
+const nav = page.waitForRequest((q) => new URL(q.url()).pathname === `/${SLUG}` && q.resourceType() === "document");
+await page.locator(`a[href="/${SLUG}"]`).first().click();
+const navReq = await nav;
+out("navegacion a la pagina del negocio desde /gestion", { referer: navReq.headers()["referer"] ?? null });
+await page.waitForLoadState("load");
+
+const hosts = [...new Set(requests.map((q) => new URL(q.url).host))];
+out("hosts pedidos", hosts);
+const withReferer = requests.filter((q) => q.referer && q.referer.includes("/gestion/"));
+out("pedidos con Referer que contiene /gestion/", withReferer.map((q) => red(`${q.method} ${q.url} <- ${q.referer}`)));
+out("total pedidos", requests.length);
+out("pedidos a la API de gestion", requests.filter((q) => q.url.includes("/api/v1/manage/")).map((q) => red(`${q.method} ${new URL(q.url).pathname}`)));
+
+const p2 = await context.newPage();
+const resp404 = await p2.goto(`${BASE}/gestion/${"Z".repeat(43)}`);
+await p2.getByText("Este link no es válido").first().waitFor();
+out("link invalido en el navegador", { status: resp404.status(), texto: "Este link no es válido" });
+await browser.close();
+
+===== dir01.mjs
+import { readdirSync, readFileSync, statSync } from "node:fs";
+const BASE = "http://127.0.0.1:3120";
+const OUTBOX = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend/.data/outbox";
+const out = (l, v) => console.log(`${l}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
+const email = `seg-e7-dueno-${Date.now()}@example.com`;
+const H = { "content-type": "application/json", origin: BASE, "x-real-ip": "10.33.0.1" };
+let r = await fetch(`${BASE}/api/auth/sign-up/email`, { method: "POST", headers: H, body: JSON.stringify({ email, password: "Prueba-Seg-E7-larga-123", name: "Dueno Seg" }) });
+out("alta de cuenta", r.status);
+await new Promise((s) => setTimeout(s, 800));
+const files = readdirSync(OUTBOX).map((f) => ({ f, t: statSync(`${OUTBOX}/${f}`).mtimeMs })).sort((a, b) => b.t - a.t).slice(0, 20);
+const msg = files.map(({ f }) => JSON.parse(readFileSync(`${OUTBOX}/${f}`, "utf8"))).find((m) => m.to === email);
+const url = msg.text.match(/https?:\/\/\S+/)[0];
+r = await fetch(url, { redirect: "manual", headers: { "x-real-ip": "10.33.0.1" } });
+out("verificacion", r.status);
+r = await fetch(`${BASE}/api/auth/sign-in/email`, { method: "POST", headers: H, body: JSON.stringify({ email, password: "Prueba-Seg-E7-larga-123" }) });
+const cookie = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+out("ingreso", r.status);
+const HC = { ...H, cookie };
+const create = (slug) => fetch(`${BASE}/api/v1/panel/business`, { method: "POST", headers: HC, body: JSON.stringify({ name: "Negocio Seg", slug, category: "unas", phone: "11 5555-0000" }) });
+r = await create(`seg-e7-a-${Date.now()}`);
+const b = await r.json();
+out("crear primer negocio", { status: r.status });
+console.log(`BUSINESS_ID=${b.id}`);
+console.log(`USER_EMAIL=${email}`);
+
+===== dir01b.mjs
+const BASE = "http://127.0.0.1:3120";
+const out = (l, v) => console.log(`${l}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
+const email = process.argv[2];
+const H = { "content-type": "application/json", origin: BASE, "x-real-ip": "10.33.0.2" };
+let r = await fetch(`${BASE}/api/auth/sign-in/email`, { method: "POST", headers: H, body: JSON.stringify({ email, password: "Prueba-Seg-E7-larga-123" }) });
+const HC = { ...H, cookie: r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") };
+const me = await (await fetch(`${BASE}/api/v1/panel/me`, { headers: HC })).json();
+out("me.canCreateBusiness", me.canCreateBusiness);
+for (const [k, body] of Object.entries({
+  normal: { name: "Negocio Seg 2", slug: `seg-e7-b-${Date.now()}`, category: "unas", phone: "11 5555-0000" },
+  telefonoExtranjero: { name: "Negocio Seg 3", slug: `seg-e7-c-${Date.now()}`, category: "unas", phone: "+1 202 555 0123" },
+})) {
+  r = await fetch(`${BASE}/api/v1/panel/business`, { method: "POST", headers: HC, body: JSON.stringify(body) });
+  out(`crear (${k})`, { status: r.status, body: await r.text() });
+}
+
+Nota: race.mjs se corrió dos veces; en la segunda, 'const delay = round * 4' se cambió por 'const delay = 40 + round * 30'.
