@@ -1,0 +1,71 @@
+# API de las etapas 4 y 5: referencia de lo implementado
+
+Dueño: Backend. El contrato es `etapa-4-5.md` (del Líder); acá se documenta cómo quedó y en qué se aparta.
+Tipos y esquemas Zod para el cliente: `src/contracts/`.
+
+## Reglas comunes
+
+- Errores de `/api/v1`: `{ "error": { "code", "message", "fields"? } }`. `fields` usa rutas con punto (`weekly.1`).
+- Toda mutación exige `Origin` igual al de `BETTER_AUTH_URL` (403 `FORBIDDEN`).
+- Sin sesión 401; sin negocio activo válido 409 `NO_ACTIVE_BUSINESS`; rol insuficiente 403; id ajeno, inexistente o mal formado 404.
+- Cuerpos estrictos: un campo no declarado da 400. Máximo 64 KB de JSON.
+- Respuestas con `Cache-Control: no-store` (salvo `/media`).
+- Una sesión nueva no tiene negocio activo: leer `GET /panel/me` y elegir con `PUT /panel/active-business`.
+
+## Endpoints
+
+Rol: D = dueño, P = profesional, S = cualquier sesión. Además de 401/403/409 comunes.
+
+| Método y ruta (`/api/v1`) | Rol | Entrada | Éxito | Errores propios |
+|---|---|---|---|---|
+| POST `/panel/business` | S, email verificado | datos del negocio (nombre, slug, rubro y teléfono o WhatsApp obligatorios) | 201 `BusinessDto` | 400, 409 `SLUG_TAKEN` |
+| GET / PATCH `/panel/business` | D | PATCH parcial, sin `slug` | 200 `BusinessDto` | 400 |
+| GET `/panel/business/slug-check?slug=` | S | | 200 `{ slug, available, reason }` | 429 (30/min) |
+| GET `/panel/me` | S | | 200 `MeDto` | |
+| PUT `/panel/active-business` | S | `{ businessId }` | 200 `{ activeBusinessId }` | 404 |
+| POST `/panel/business/brand/preview` | D | `{ brandColor }` | 200 colores calculados | 400 |
+| PUT `/panel/business/brand` | D | `{ brandColor }` | 200 igual que preview | 400 |
+| PUT / DELETE `/panel/business/images/{logo,cover}` | D | multipart `file` | 200 `{ url }` / 204 | 400, 413, 415, 404 (otro `kind`) |
+| GET `/panel/services` | D, P (solo activos) | | 200 `ServiceDto[]` | |
+| POST `/panel/services` | D | ver `createServiceSchema` | 201 `ServiceDto` | 400, 404 (profesional ajeno) |
+| PATCH `/panel/services/{id}` | D | parcial | 200 `ServiceDto` | 400, 404 |
+| DELETE `/panel/services/{id}` | D | | 204, o 200 `{ deactivated: true }` | 404 |
+| PUT `/panel/services/{id}/professionals` | D | `{ professionalIds }` | 200 `ServiceDto` | 400, 404 |
+| GET `/panel/professionals` | D (todos), P (el propio) | | 200 `ProfessionalDto[]` | |
+| POST `/panel/professionals` | D | `{ displayName, active?, sortOrder? }` | 201 `ProfessionalDto` | 400 |
+| PATCH `/panel/professionals/{id}` | D | parcial | 200 `ProfessionalDto` | 400, 404 |
+| PUT / DELETE `/panel/professionals/{id}/photo` | D | multipart `file` | 200 `{ url }` / 204 | 400, 404, 413, 415 |
+| GET `/panel/professionals/{id}/schedule` | D, P (el propio; otro del negocio 403) | | 200 `{ weekly }` | 404 |
+| PUT `/panel/professionals/{id}/schedule` | D | `{ weekly }` | 200 `{ weekly }` | 400, 404 |
+| POST `/panel/professionals/{id}/invite` | D | `{ email }` | 201 `{ email, expiresAt }` | 400 (ya tiene cuenta), 404, 429 (10/h) |
+| POST `/invitations/{token}/accept` | S, email invitado | sin cuerpo | 200 `{ businessId, role, professionalId }` | 400 (ya es parte), 403 (otro email), 404, 410 `TOKEN_EXPIRED`, 429 (10/15 min) |
+| GET `/panel/time-off?from=&to=` | D (todos), P (propios y del negocio) | rango de hasta 366 días | 200 `TimeOffDto[]` | 400 |
+| POST `/panel/time-off` | D | rango, o `allDay` + `date` | 201 `TimeOffDto` | 400, 404 |
+| DELETE `/panel/time-off/{id}` | D | | 204 | 404 |
+
+Fuera de `/api/v1`:
+
+- `POST /api/cron/maintenance`, `Authorization: Bearer $CRON_SECRET`: 200 `{ sessionsDeleted, sessionsCleared }` o 401. Todavía no hay programador que lo llame.
+- `GET /media/{businessId}/{uuid}.webp`: público; 404 para cualquier otra clave.
+
+## Cuentas (`/api/auth/*`, formato de error de Better Auth: `{ code, message }`)
+
+| Caso | Respuesta |
+|---|---|
+| Registro (email nuevo o ya usado) | 200 `{ token: null, user }`, sin cookie |
+| Login sin verificar | 403 `EMAIL_NOT_VERIFIED` (no reenvía solo: usar `send-verification-email`) |
+| Contraseña filtrada | 400 `PASSWORD_COMPROMISED` |
+| 10 fallos en 15 min | 429 `TOO_MANY_ATTEMPTS` con `Retry-After` |
+| Límite por IP | 429 con `X-Retry-After`, sin `code` |
+| `request-password-reset` | requiere `redirectTo`; el enlace vuelve a esa URL con `?token=` |
+
+La invitación enlaza a `/invitacion/{token}`: esa pantalla la tiene que construir Frontend y llamar a `accept`.
+
+## Diferencias con el contrato
+
+1. **Texto sobre la marca**: blanco y `#0a0a0a` no alcanzan 4,5:1 en todos los colores (con `#777777` dan 4,48 y 4,42). En esa franja `brandForeground` es `#000000`.
+2. **Slugs reservados**: se agregan `media` e `invitacion`, que chocarían con rutas de la app.
+3. **Teléfono**: el alta exige teléfono o WhatsApp (HU-NEG-03) y el PATCH no deja borrar los dos.
+4. **Duración de servicio**: múltiplo de 5 (HU-SRV-01).
+5. **Rate limit de Better Auth**: la ventana se mide desde el último pedido aceptado, así que es algo más estricto que "N por minuto".
+6. Extras no pedidos: límites en invitar y aceptar; el reseteo de contraseña cierra las sesiones abiertas.
