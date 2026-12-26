@@ -1,0 +1,238 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import * as activeBusiness from "@/app/api/v1/panel/active-business/route";
+import * as business from "@/app/api/v1/panel/business/route";
+import * as brand from "@/app/api/v1/panel/business/brand/route";
+import * as preview from "@/app/api/v1/panel/business/brand/preview/route";
+import * as images from "@/app/api/v1/panel/business/images/[kind]/route";
+import * as slugCheck from "@/app/api/v1/panel/business/slug-check/route";
+import * as me from "@/app/api/v1/panel/me/route";
+import * as professionals from "@/app/api/v1/panel/professionals/route";
+import * as professional from "@/app/api/v1/panel/professionals/[id]/route";
+import * as invite from "@/app/api/v1/panel/professionals/[id]/invite/route";
+import * as photo from "@/app/api/v1/panel/professionals/[id]/photo/route";
+import * as schedule from "@/app/api/v1/panel/professionals/[id]/schedule/route";
+import * as services from "@/app/api/v1/panel/services/route";
+import * as service from "@/app/api/v1/panel/services/[id]/route";
+import * as serviceProfessionals from "@/app/api/v1/panel/services/[id]/professionals/route";
+import * as timeOff from "@/app/api/v1/panel/time-off/route";
+import * as timeOffItem from "@/app/api/v1/panel/time-off/[id]/route";
+import * as accept from "@/app/api/v1/invitations/[token]/accept/route";
+import { openSql, type Sql } from "../db/helpers";
+import { createPopulated, createStaff, snapshot } from "./fixtures";
+import { call, ensurePlan, resetLimits, type CallOptions } from "./helpers";
+
+type Owner = Awaited<ReturnType<typeof createPopulated>>;
+
+let sql: Sql;
+let a: Owner;
+let b: Owner;
+let staff: { cookie: string };
+
+beforeAll(async () => {
+  sql = openSql(5);
+  await ensurePlan(sql);
+  a = await createPopulated(sql);
+  b = await createPopulated(sql);
+  const spare = await call(professionals.POST, { method: "POST", cookie: a.cookie, body: { displayName: "Staff" } });
+  staff = await createStaff(sql, a, spare.json.id);
+  await resetLimits(sql);
+});
+afterAll(async () => {
+  await sql.end();
+});
+
+const png = () => {
+  const form = new FormData();
+  form.set("file", new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])]), "x.png");
+  return form;
+};
+
+interface Route {
+  id: string;
+  handler: Parameters<typeof call>[0];
+  method: string;
+  /** Pedido de la sesión de A apuntando a recursos de `target`. */
+  options: (target: Owner) => Omit<CallOptions, "cookie" | "method">;
+  /** El recurso se identifica con un id del cliente: con ids de B tiene que dar 404. */
+  byId?: boolean;
+  /** Reservada al dueño. */
+  ownerOnly?: boolean;
+}
+
+const define = (
+  id: string,
+  handler: Route["handler"],
+  options: Route["options"] = () => ({}),
+  flags: Pick<Route, "byId" | "ownerOnly"> = {},
+): Route => ({ id, handler, method: id.split(" ")[0]!, options, ...flags });
+
+const owner = { ownerOnly: true };
+const ownerById = { ownerOnly: true, byId: true };
+const id = (value: string) => ({ params: { id: value } });
+
+const ROUTES: Route[] = [
+  define("GET business", business.GET, undefined, owner),
+  define("PATCH business", business.PATCH, () => ({ body: { name: "Cambiado" } }), owner),
+  define("POST business/brand/preview", preview.POST, () => ({ body: { brandColor: "#1d4ed8" } }), owner),
+  define("PUT business/brand", brand.PUT, () => ({ body: { brandColor: "#e7000b" } }), owner),
+  define("PUT business/images/[kind]", images.PUT, () => ({ params: { kind: "logo" }, form: png() }), owner),
+  define("DELETE business/images/[kind]", images.DELETE, () => ({ params: { kind: "cover" } }), owner),
+  define("GET services", services.GET),
+  define("POST services", services.POST, (t) => ({
+    body: { name: "Intruso", durationMin: 30, priceCents: 1, professionalIds: [t.professionalId] },
+  }), ownerById),
+  define("PATCH services/[id]", service.PATCH, (t) => ({ ...id(t.serviceId), body: { name: "Robado" } }), ownerById),
+  define("DELETE services/[id]", service.DELETE, (t) => id(t.serviceId), ownerById),
+  define("PUT services/[id]/professionals", serviceProfessionals.PUT, (t) => ({
+    ...id(t.serviceId),
+    body: { professionalIds: [] },
+  }), ownerById),
+  define("GET professionals", professionals.GET),
+  define("POST professionals", professionals.POST, () => ({ body: { displayName: "Nuevo" } }), owner),
+  define("PATCH professionals/[id]", professional.PATCH, (t) => ({
+    ...id(t.professionalId),
+    body: { displayName: "Robado" },
+  }), ownerById),
+  define("PUT professionals/[id]/photo", photo.PUT, (t) => ({ ...id(t.professionalId), form: png() }), ownerById),
+  define("DELETE professionals/[id]/photo", photo.DELETE, (t) => id(t.professionalId), ownerById),
+  define("GET professionals/[id]/schedule", schedule.GET, (t) => id(t.professionalId), { byId: true }),
+  define("PUT professionals/[id]/schedule", schedule.PUT, (t) => ({
+    ...id(t.professionalId),
+    body: { weekly: [{ weekday: 1, start: "09:00", end: "10:00" }] },
+  }), ownerById),
+  define("POST professionals/[id]/invite", invite.POST, (t) => ({
+    ...id(t.professionalId),
+    body: { email: "intruso@example.com" },
+  }), ownerById),
+  define("GET time-off", timeOff.GET, () => ({ path: "/api/v1/panel/time-off?from=2027-01-01&to=2027-01-31" })),
+  define("POST time-off", timeOff.POST, (t) => ({
+    body: { professionalId: t.professionalId, allDay: true, date: "2027-01-05", kind: "bloqueo" },
+  }), ownerById),
+  define("DELETE time-off/[id]", timeOffItem.DELETE, (t) => id(t.timeOffId), ownerById),
+];
+
+/** Sin negocio activo: actúan sobre el usuario y tienen sus propias pruebas. */
+const SESSION_ROUTES = [
+  "POST business",
+  "GET business/slug-check",
+  "GET me",
+  "PUT active-business",
+  "POST invitations/[token]/accept",
+];
+const SESSION_HANDLERS = [business.POST, slugCheck.GET, me.GET, activeBusiness.PUT, accept.POST];
+
+function declaredRoutes(): string[] {
+  const root = path.join(process.cwd(), "src/app/api/v1");
+  return readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((file) => path.basename(file) === "route.ts")
+    .flatMap((file) => {
+      const source = readFileSync(path.join(root, file), "utf8");
+      const name = path.dirname(file).replaceAll("\\", "/").replace(/^panel\//, "");
+      return [...source.matchAll(/export const (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => `${m[1]} ${name}`);
+    });
+}
+
+it("todas las rutas de /api/v1 están cubiertas acá", () => {
+  expect(declaredRoutes().sort()).toEqual([...ROUTES.map((r) => r.id), ...SESSION_ROUTES].sort());
+  expect(SESSION_HANDLERS).toHaveLength(SESSION_ROUTES.length);
+});
+
+const run = (route: Route, cookie: string | undefined, target: Owner, extra: Partial<CallOptions> = {}) =>
+  call(route.handler, { method: route.method, cookie, ...route.options(target), ...extra });
+
+describe("aislamiento entre negocios", () => {
+  it.each(ROUTES.filter((r) => r.byId))("$id con ids de B da 404 y no cambia nada", async (route) => {
+    await resetLimits(sql);
+    const [beforeA, beforeB] = [await snapshot(sql, a.businessId), await snapshot(sql, b.businessId)];
+    const response = await run(route, a.cookie, b);
+    expect(response.status, JSON.stringify(response.json)).toBe(404);
+    expect(response.json.error.code).toBe("NOT_FOUND");
+    expect(await snapshot(sql, b.businessId)).toEqual(beforeB);
+    expect(await snapshot(sql, a.businessId)).toEqual(beforeA);
+  });
+
+  it.each(ROUTES.filter((r) => !r.byId))("$id sin id nunca devuelve ni toca datos de B", async (route) => {
+    const before = await snapshot(sql, b.businessId);
+    const response = await run(route, a.cookie, b);
+    const body = JSON.stringify(response.json);
+    for (const secret of [b.businessId, b.slug, b.serviceId, b.professionalId, b.timeOffId]) {
+      expect(body ?? "").not.toContain(secret);
+    }
+    expect(await snapshot(sql, b.businessId)).toEqual(before);
+  });
+
+  it("un businessId en el cuerpo se rechaza", async () => {
+    const response = await call(business.PATCH, {
+      method: "PATCH",
+      cookie: a.cookie,
+      body: { businessId: b.businessId, name: "X y Z" },
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("elegir como activo un negocio ajeno da 404 y no cambia la sesión", async () => {
+    const response = await call(activeBusiness.PUT, {
+      method: "PUT",
+      cookie: a.cookie,
+      body: { businessId: b.businessId },
+    });
+    expect(response.status).toBe(404);
+    expect((await call(me.GET, { cookie: a.cookie })).json.activeBusinessId).toBe(a.businessId);
+  });
+
+  it("un negocio activo sin membresía no sirve aunque esté en la sesión", async () => {
+    await sql`update session set active_business_id = ${b.businessId} where user_id = ${a.id}`;
+    try {
+      const response = await call(services.GET, { cookie: a.cookie });
+      expect([response.status, response.json.error.code]).toEqual([409, "NO_ACTIVE_BUSINESS"]);
+      expect((await call(me.GET, { cookie: a.cookie })).json.activeBusinessId).toBeNull();
+    } finally {
+      await sql`update session set active_business_id = ${a.businessId} where user_id = ${a.id}`;
+    }
+  });
+
+  it("un id mal formado responde 404, no 500", async () => {
+    const response = await call(service.PATCH, { method: "PATCH", cookie: a.cookie, body: {}, params: { id: "1 or 1" } });
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("roles, sesión y Origin", () => {
+  it.each(ROUTES.filter((r) => r.ownerOnly))("$id: un profesional recibe 403", async (route) => {
+    const before = await snapshot(sql, a.businessId);
+    const response = await run(route, staff.cookie, a);
+    expect(response.status, JSON.stringify(response.json)).toBe(403);
+    expect(await snapshot(sql, a.businessId)).toEqual(before);
+  });
+
+  it.each(ROUTES)("$id: sin sesión da 401", async (route) => {
+    const response = await run(route, undefined, a);
+    expect([response.status, response.json.error.code]).toEqual([401, "UNAUTHENTICATED"]);
+  });
+
+  it("las rutas de sesión sin cookie dan 401", async () => {
+    for (const [index, handler] of SESSION_HANDLERS.entries()) {
+      const method = SESSION_ROUTES[index]!.split(" ")[0]!;
+      const response = await call(handler as Route["handler"], { method, params: { token: "x" } });
+      expect(response.status, SESSION_ROUTES[index]).toBe(401);
+    }
+  });
+
+  const mutations = [
+    ...ROUTES.filter((r) => r.method !== "GET"),
+    define("POST business", business.POST, () => ({ body: {} })),
+    define("PUT active-business", activeBusiness.PUT, (t) => ({ body: { businessId: t.businessId } })),
+    define("POST invitations/[token]/accept", accept.POST, () => ({ params: { token: "x" } })),
+  ];
+
+  it.each(mutations)("$id: sin Origin propio da 403 y no cambia nada", async (route) => {
+    const before = await snapshot(sql, a.businessId);
+    for (const origin of [null, "http://evil.example", "http://localhost:3101", "null"]) {
+      const response = await run(route, a.cookie, a, { origin });
+      expect([response.status, response.json.error.code], String(origin)).toEqual([403, "FORBIDDEN"]);
+    }
+    expect(await snapshot(sql, a.businessId)).toEqual(before);
+  });
+});
