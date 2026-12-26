@@ -210,7 +210,8 @@ test("cada pantalla: axe, responsive, 44px y 16px en celular", async ({ browser,
     await p.goto("/panel/bloqueos");
     await expect(p.getByRole("heading", { name: "Mis bloqueos" })).toBeVisible();
     await expect(p.getByRole("radio", { name: "Feriado" })).toHaveCount(0);
-    await expect(p.getByText("Lo cargó el negocio")).toBeVisible();
+    await expect(p.getByText("Lo cargó el negocio")).toHaveCount(2);
+    await expect(p.getByRole("button", { name: /^Quitar bloqueo/ })).toHaveCount(0);
     await revisar(p, "pro-bloqueos", movil, ancho, { panel: true });
     await p.goto("/panel/servicios");
     await expect(p.getByRole("heading", { name: "Esta sección es del dueño del negocio" })).toBeVisible();
