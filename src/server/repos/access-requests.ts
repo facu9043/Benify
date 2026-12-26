@@ -28,18 +28,20 @@ export interface NewAccessRequest {
 
 /**
  * Guarda el pedido si corresponde. No dice si lo guardó: repetido, dueño y trampa terminan igual.
- * El tope global cuenta todo pedido válido, se guarde o no (D-62): si contara solo los guardados,
- * su llegada revelaría qué pasó con un email. Se evalúa antes de mirarlo (CA-02.7) y el contador
- * es atómico, así 100 envíos simultáneos no pasan de él (CA-02.8).
+ * El tope global cuenta todo pedido válido con email, se guarde o no (D-62): si contara solo los
+ * guardados, su llegada revelaría qué pasó con un email. Se evalúa antes de mirarlo (CA-02.7) y el
+ * contador es atómico, así 100 envíos simultáneos no pasan de él (CA-02.8).
+ * El pedido con trampa no cuenta (D-64): no depende del email y con él se podía agotar el tope.
  */
 export async function saveAccessRequest(input: NewAccessRequest, trap: boolean): Promise<void> {
+  if (trap) return;
   try {
     await enforceRateLimit("access-request-global", hourlyCap(), 60 * 60);
   } catch (error) {
     if (error instanceof ApiError) throw tooManyRequests(Number(error.headers?.["Retry-After"]));
     throw error;
   }
-  if ((await ownsABusiness(input.email)) || trap) return;
+  if (await ownsABusiness(input.email)) return;
   // Repetido con otro "nuevo": el índice único parcial conserva los datos del primero (CA-02.3).
   await db.insert(accessRequest).values(input).onConflictDoNothing();
 }
