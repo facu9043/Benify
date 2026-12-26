@@ -748,3 +748,32 @@ test("registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicit
   await revisar(page, "inv-ingresar", { campos: sufijo(info) === "m" });
   await capturar(page, "inv-ingresar", info);
 });
+
+test("QAI-01 y QAI-02 en administración: a 360 px el email largo corta, y el error del diálogo se enfoca y se anuncia", async ({ browser, baseURL }, info) => {
+  const admin = await persona(browser, baseURL!, "inv-360", info);
+  const p = admin.page;
+  await createSuperAdmin(sql, admin, tracker);
+  const largo = `maria.fernanda.gonzalez.barberia.${sufijo(info)}${RUN}@gmail.example.com`;
+  emails.push(largo);
+  await p.setViewportSize({ width: 360, height: 700 });
+  await p.goto("/admin/invitaciones");
+  await expect(p.getByRole("heading", { name: "Invitaciones", level: 1 })).toBeVisible();
+
+  await p.getByRole("button", { name: "Invitar por email" }).click();
+  const dialogo = p.getByRole("dialog", { name: "Invitar por email" });
+  await dialogo.getByLabel("Email").fill("no-es-un-email");
+  await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
+  await expect(dialogo.getByLabel("Email")).toBeFocused();
+  await expect(dialogo.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+  await expect(dialogo.getByRole("status").filter({ hasText: "Hay 1 campo para revisar." })).toHaveCount(1);
+  await revisarAxe(p, "inv-admin-invitar-360-error");
+
+  await dialogo.getByLabel("Email").fill(largo);
+  await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
+  await expect(p.getByText(`Invitación enviada a ${largo}.`)).toBeVisible();
+  const m = await waitForMessage(largo, "Te invitaron a BENi");
+  tracker.files.push(m.file);
+  await sinDesborde(p, "inv-admin-aviso-360");
+  await expect(p.locator(".fila-admin", { hasText: largo })).toBeVisible();
+  await sinDesborde(p, "inv-admin-lista-360");
+});

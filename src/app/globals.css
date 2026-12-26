@@ -209,6 +209,8 @@
   .msj-error .icono { width: 18px; height: 18px; margin-top: 1px; }
   .msj-ok { display: flex; align-items: flex-start; gap: 6px; font-size: var(--text-body); font-weight: 500; }
   .msj-ok .icono { width: 18px; height: 18px; margin-top: 1px; }
+  /* QAI-01: emails y otras palabras largas cortan en vez de ensanchar la página. */
+  .msj-error > span, .msj-ok > span, .aviso > div { min-width: 0; overflow-wrap: anywhere; }
   .casilla { display: flex; align-items: center; gap: 0.75rem; min-height: var(--touch); cursor: pointer; }
   .casilla input { width: 22px; height: 22px; margin: 0; accent-color: var(--color-ink); flex: none; }
   .casilla input:disabled { cursor: not-allowed; }
