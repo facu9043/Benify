@@ -33,6 +33,12 @@ export const client = pgTable(
     businessId: uuid("business_id").notNull().references(() => business.id),
     name: text("name").notNull(),
     phoneE164: text("phone_e164").notNull(),
+    // D-39: identidad del cliente (área + número). La calcula la base: no puede quedar desfasada.
+    phoneKey: text("phone_key")
+      .notNull()
+      .generatedAlwaysAs(
+        sql`CASE WHEN phone_e164 ~ '^\\+549?[0-9]{10}$' THEN right(phone_e164, 10) ELSE phone_e164 END`,
+      ),
     email: text("email"),
     internalNote: text("internal_note"),
     anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
@@ -41,6 +47,7 @@ export const client = pgTable(
   },
   (t) => [
     unique("client_business_phone_uk").on(t.businessId, t.phoneE164),
+    unique("client_business_phone_key_uk").on(t.businessId, t.phoneKey),
     unique("client_business_id_uk").on(t.businessId, t.id),
     index("client_business_name_idx").on(t.businessId, sql`lower(${t.name})`),
     check("client_name_len", sql`char_length(${t.name}) BETWEEN 1 AND 80`),

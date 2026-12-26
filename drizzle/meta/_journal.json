@@ -43,6 +43,13 @@
       "when": 1798260187261,
       "tag": "0005_aviso_de_bloqueo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798262960395,
+      "tag": "0006_cliente_phone_key",
+      "breakpoints": true
     }
   ]
 }
