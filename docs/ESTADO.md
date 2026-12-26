@@ -32,6 +32,7 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Los agentes anotan acá lo que levantan y lo paran al terminar.
 - Backend (2026-12-26): `next start` en 127.0.0.1:3101 (PID 14412, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
 - Frontend (2026-12-26): `next start` (build de producción) en 127.0.0.1:3111 (PID 8696, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados para las E2E, parados y eliminados, volúmenes conservados. No quedó nada levantado.
+- Backend, etapa 7 (2026-12-26): `next start` en 127.0.0.1:3102 (PID 20848 y 19752) y 3103 (PID 2772), y el de las E2E de QA en 3130 (lo cierra Playwright); todos parados. `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
 
 ## Backend en `etapa-7/decisiones`
 - DIR-01 a DIR-03, parte servidor, hecha y probada: `docs/evidencia/etapa-7-decisiones-backend.txt`.
@@ -39,6 +40,13 @@ Después de las dos ramas siguen Seguridad, que además revisa las 4 vulnerabili
 - Frontend de DIR-01..04 hecho y probado (E2E en 375 y 1280 con axe): `docs/evidencia/etapa-7-decisiones-frontend.txt`. Ícono por rubro en `src/ui/rubro.ts`, documentado en `direccion-de-arte.md`.
 - Revisión de Frontend del contrato en `docs/api/etapa-7.md` §9 (F1 a F16): espera decisiones del Líder y textos del Director.
 - Siguen desactualizadas dos E2E de QA (`tests/e2e/flujo-dueno.spec.ts:53`, `tests/e2e/solo-lectura.spec.ts:106-135`): son de QA y no se tocaron.
+
+## Backend en `etapa-7/gestion`
+- Parte servidor de la etapa 7 hecha y probada: `docs/evidencia/etapa-7-backend.txt`. Desvíos y ejemplos: `docs/api/etapa-7-implementacion.md`.
+- Falta Frontend: página `/gestion/[token]` y el link en la confirmación.
+- Para QA: `qa-etapa-6.spec.ts` tiene que borrar `manage_token` antes que los turnos; `flujo-dueno.spec.ts:53` y `solo-lectura.spec.ts:106-135` siguen por DIR-01.
+- Abierto para el Líder: el límite de 10 acciones por hora es por link y reprogramar entrega un link nuevo (ver "Riesgos abiertos" en la implementación).
+- Quedó la base `beni_be_e2e` en el volumen de 5433 (datos de prueba).
 
 ## Pendiente bloqueado por el Director
 - **DIR-05, cuentas de cliente por invitación por email.** El Director va a explicar cómo funciona. Hasta entonces no se diseña nada y no se toca el registro abierto actual.

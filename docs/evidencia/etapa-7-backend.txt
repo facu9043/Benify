@@ -1,0 +1,96 @@
+Etapa 7 (Backend). Rama etapa-7/gestion. 2026-12-26. Base: beni-wt (5433 dev/E2E, 5434 test).
+
+== Suite final ==
+== npm run lint ==
+
+> beni@0.1.0 lint
+> eslint
+
+exit 0
+
+== npm run typecheck ==
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+exit 0
+
+== npm run test ==
+ Test Files  18 passed (18)
+      Tests  260 passed (260)
+   Duration  1.21s (import 67%, tests 18%, transform 10%, worker 6%)
+exit 0
+
+== npm run test:db ==
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":200,"reprogramar":338,"cancelar":208}
+ Test Files  18 passed (18)
+      Tests  440 passed (440)
+   Duration  199.00s (tests 89%, import 10%)
+exit 0
+
+== npm run build ==
+✓ Compiled successfully in 1389ms
+├ ƒ /api/cron/maintenance
+├ ƒ /api/cron/notifications
+├ ƒ /api/v1/manage/[token]
+├ ƒ /api/v1/manage/[token]/availability
+├ ƒ /api/v1/manage/[token]/cancel
+├ ƒ /api/v1/manage/[token]/reschedule
+exit 0
+
+La medicion va desde que entra el pedido hasta que la fila queda encolada y enviada al outbox (en proceso, sin red ni proveedor real).
+
+== HTTP real contra next start en 127.0.0.1:3102 (base de desarrollo) ==
+## POST appointments
+201 {"appointmentId":"802889ab-da77-4af1-b7dd-e6ccf06d492d","startsAt":"2026-12-30T09:00:00.000-03:00","endsAt":"2026-12-30T09:30:00.000-03:00","service":{"id":"c683b608-e463-430a-b12b-8c71b4852b69","name":"Corte","durationMin":30,"priceCents":800000},"professional":{"id":"ac53d708-1215-4e6a-8d8f-9b9f3204273b","displayName":"Profesional Demo Dos"},"business":{"name":"Barberia Demo","address":"Calle Ficticia 100, Ciudad Demo","phone":"+5491100000001","whatsapp":"+5491100000001"},"emailSent":true,"manageUrl":"/gestion/[token]"}
+## GET manage
+200 {"business":{"slug":"demo-barberia","name":"Barberia Demo","category":"barberia","address":"Calle Ficticia 100, Ciudad Demo","phone":"+5491100000001","whatsapp":"+5491100000001","brand":{"brandColor":"#1d4ed8","brandForeground":"#ffffff","brandStrong":"#1d4ed8"},"logoUrl":null,"bookingOpen":true},"appointment":{"status":"confirmado","clientFirstName":"Cliente","hasEmail":true,"service":{"id":"c683b608-e463-430a-b12b-8c71b4852b69","name":"Corte","durationMin":30,"priceCents":800000},"professional":{"id":"ac53d708-1215-4e6a-8d8f-9b9f3204273b","displayName":"Profesional Demo Dos"},"professionalAuto":true,"startsAt":"2026-12-30T09:00:00.000-03:00","endsAt":"2026-12-30T09:30:00.000-03:00","cancelDeadline":"2026-12-29T21:00:00.000-03:00"},"actions":{"cancel":true,"reschedule":true},"reason":null}
+## GET manage/availability
+200 {"timeZone":"America/Argentina/Buenos_Aires","days":[{"date":"2026-12-30","status":"open","freeCount":18,"slots":[{"startsAt":"2026-12-30T09:00:00.000-03:00","professionalIds":["3f2d3335-aea4-4cec-88a1-c018611d97c1","ac53d708-1215-4e6a-8d8f-9b9f3204273b"]},{"startsAt":"2026-12-30T09:30:00.000-03:00","professionalIds":["3f2d3335-aea4-4cec-88a1-c018611d97c1","ac53d708-1215-4e6a-8d8f-9b9f3204273b"]}]}],"nextAvailableDate":"2026-12-30"}
+## POST reschedule
+200 {"business":{"slug":"demo-barberia","name":"Barberia Demo","category":"barberia","address":"Calle Ficticia 100, Ciudad Demo","phone":"+5491100000001","whatsapp":"+5491100000001","brand":{"brandColor":"#1d4ed8","brandForeground":"#ffffff","brandStrong":"#1d4ed8"},"logoUrl":null,"bookingOpen":true},"appointment":{"status":"confirmado","clientFirstName":"Cliente","hasEmail":true,"service":{"id":"c683b608-e463-430a-b12b-8c71b4852b69","name":"Corte","durationMin":30,"priceCents":800000},"professional":{"id":"ac53d708-1215-4e6a-8d8f-9b9f3204273b","displayName":"Profesional Demo Dos"},"professionalAuto":true,"startsAt":"2027-01-05T18:30:00.000-03:00","endsAt":"2027-01-05T19:00:00.000-03:00","cancelDeadline":"2027-01-05T06:30:00.000-03:00"},"actions":{"cancel":true,"reschedule":true},"reason":null,"manageUrl":"/gestion/[token]","emailSent":true}
+## POST cancel
+200 {"business":{"slug":"demo-barberia","name":"Barberia Demo","category":"barberia","address":"Calle Ficticia 100, Ciudad Demo","phone":"+5491100000001","whatsapp":"+5491100000001","brand":{"brandColor":"#1d4ed8","brandForeground":"#ffffff","brandStrong":"#1d4ed8"},"logoUrl":null,"bookingOpen":true},"appointment":{"status":"cancelado_por_cliente","clientFirstName":"Cliente","hasEmail":true,"service":{"id":"c683b608-e463-430a-b12b-8c71b4852b69","name":"Corte","durationMin":30,"priceCents":800000},"professional":{"id":"ac53d708-1215-4e6a-8d8f-9b9f3204273b","displayName":"Profesional Demo Dos"},"professionalAuto":true,"startsAt":"2027-01-05T18:30:00.000-03:00","endsAt":"2027-01-05T19:00:00.000-03:00","cancelDeadline":"2027-01-05T06:30:00.000-03:00"},"actions":{"cancel":false,"reschedule":false},"reason":"cancelled"}
+## POST reschedule de un cancelado
+409 {"reason":"cancelled","error":{"code":"ACTION_NOT_ALLOWED","message":"Este turno está cancelado."}}
+## POST cancel sin Origin
+403 {"error":{"code":"FORBIDDEN","message":"Origen no permitido."}}
+## cron
+200 {"processed":0,"sent":0,"failed":0,"skipped":0}
+cron:local: 11:52:14 cron de emails: 200 {"processed":0,"sent":0,"failed":0,"skipped":0}
+
+== Cabeceras de /gestion sobre next build + next start ==
+Verificadas con una pagina temporal 'use client' en src/app/gestion/[token] (no se commiteo: la pagina es de Frontend).
+/gestion/{token}            200  Referrer-Policy: no-referrer | Cache-Control: no-store | X-Robots-Tag: noindex (x-nextjs-cache: HIT)
+/GESTION/{token}            404  no-referrer | private, no-cache, no-store, max-age=0, must-revalidate | noindex
+/gestion/{token}/no-existe  404  no-referrer | private, no-cache, no-store, max-age=0, must-revalidate | noindex
+/gestion/{token} (RSC: 1)   307  no-referrer | no-store | noindex
+/api/v1/manage/{token}      404  cache-control: no-store (Referrer-Policy general: es JSON)
+
+== E2E de QA (npm run test:e2e, puerto 3130, base beni_be_e2e) ==
+  5 failed
+    [escritorio] › tests\e2e\flujo-dueno.spec.ts:49:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-NEG-01: registro, email en la bandeja, verificacion y login 
+    [escritorio] › tests\e2e\qa-etapa-6.spec.ts:792:1 › negocio sin servicios: estado vacío; nombres largos sin espacios no desbordan a 360 px 
+    [escritorio] › tests\e2e\solo-lectura.spec.ts:106:3 › decision K: negocio suspendido = panel en solo lectura; la prueba vencida no bloquea › suspendida: las lecturas y la vista previa de color siguen; alta de otro negocio y cambio de activo no se ven afectados 
+    [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:792:1 › negocio sin servicios: estado vacío; nombres largos sin espacios no desbordan a 360 px 
+    [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:792:1 › negocio sin servicios: estado vacío; nombres largos sin espacios no desbordan a 360 px 
+  123 skipped
+  16 did not run
+  186 passed (6.3m)
+
+Causas:
+- flujo-dueno.spec.ts:53 y solo-lectura.spec.ts:128: DIR-01 (ya conocidas).
+- qa-etapa-6.spec.ts:106 (x3 proyectos): su afterAll borra turnos sin borrar antes manage_token (FK); ahora toda reserva crea uno.
+  Falta en el test: delete from manage_token where appointment_id in ; (antes del delete de appointment).
+Copias temporales (borradas despues) con solo esas lineas ajustadas:
+  qa-etapa-6:
+  3 skipped
+  60 passed (1.7m)
+  flujo-dueno + solo-lectura:
+  38 skipped
+  19 passed (46.6s)
+
+== E2E de Frontend (FE_BASE_URL=http://127.0.0.1:3103, base beni_be_e2e) ==
+  6 skipped
+  36 passed (2.5m)
+Log de ese servidor: 0 lineas con 'gestion' o 'manage/'.
