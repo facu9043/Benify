@@ -1,0 +1,13 @@
+Mediciones y observaciones anotadas por tests/e2e/qa-invitaciones.spec.ts (corrida previa a separar QAI-01/02).
+escritorio | tope | 202=30 429=70 filas=30
+escritorio | activaciones-simultaneas | 200,404,404
+escritorio | CA-10.6 | controles con el nombre del negocio activo: 1
+escritorio | D-35 | 429 {"error":{"code":"RATE_LIMITED","message":"Demasiados intentos, probá de nuevo en un rato."}}
+escritorio | bloqueo-2fa | 401 INVALID_CODE | 401 INVALID_CODE | 401 INVALID_CODE | 401 INVALID_CODE | 429 ACCOUNT_TEMPORARILY_LOCKED | 429 ACCOUNT_TEMPORARILY_LOCKED
+escritorio | bloqueo-2fa-texto | Verificación en dos pasos Abrí tu app de autenticación y escribí el código de 6 números que muestra para BENi. Código de 6 números Hubo varios códigos incorrectos seguidos. Por seguridad, esperá 10 minutos y probá de nuevo. Verificar Usar un código de respaldo
+escritorio | rendimiento | /admin con 500 pedidos: 235 ms (next start local, escritorio, sin throttling)
+escritorio | desborde | BUTTON.chip-filtro 377 | SPAN.contador-filtro 362 | SPAN. 683
+escritorio | desborde-email-comun | 59 caracteres: documento 490 px en ventana de 360 px
+escritorio | errores-anunciados | {"focus":"Enviar pedido","liveRegions":[],"describedBy":"Ingresá un email válido."}
+movil-pixel | errores-anunciados | {"focus":"Enviar pedido","liveRegions":[],"describedBy":"Ingresá un email válido."}
+movil-iphone | errores-anunciados | {"focus":"Enviar pedido","liveRegions":[],"describedBy":"Ingresá un email válido."}
