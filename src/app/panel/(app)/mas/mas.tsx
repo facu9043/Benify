@@ -61,7 +61,7 @@ export function Mas() {
               Crear otro negocio
             </Link>
           </li>
-        ) : (
+        ) : me.createBlockedReason === "invitation_required" ? null : (
           <li>
             <p className="px-5 py-3 text-small">{OWNER_SUSPENDED_MESSAGE}</p>
           </li>

@@ -94,7 +94,7 @@ export function ElegirNegocio() {
         </Link>
       ) : (
         <div className="mt-4">
-          <AvisoAltaBloqueada />
+          <AvisoAltaBloqueada motivo={me.createBlockedReason ?? "suspended"} />
         </div>
       )}
     </>

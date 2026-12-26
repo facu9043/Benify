@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleCheck, CircleX, RotateCw, TriangleAlert, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { Icono } from "./icono";
 
@@ -178,9 +179,27 @@ export function BotonEnvio({
 
 export const OWNER_SUSPENDED_MESSAGE = "Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.";
 
-/** DIR-01: reemplaza el alta o el botón "Crear otro negocio" cuando `canCreateBusiness` es false o el POST da 403 `OWNER_SUSPENDED`. */
-export function AvisoAltaBloqueada() {
-  return (
-    <Aviso role="status" titulo={OWNER_SUSPENDED_MESSAGE} />
-  );
+export const OWNER_INVITATION_REQUIRED_MESSAGE = "Para crear un negocio necesitás una invitación.";
+
+export type CreateBlockedReason = "suspended" | "invitation_required";
+
+/**
+ * Reemplaza el alta o el botón "Crear otro negocio" cuando `canCreateBusiness` es false o el POST da 403:
+ * negocio suspendido (DIR-01, `OWNER_SUSPENDED`) o cuenta sin habilitación de dueño (CA-01.6, `OWNER_INVITATION_REQUIRED`).
+ */
+export function AvisoAltaBloqueada({ motivo = "suspended" }: { motivo?: CreateBlockedReason }) {
+  if (motivo === "invitation_required") {
+    return (
+      <Aviso
+        role="status"
+        titulo={OWNER_INVITATION_REQUIRED_MESSAGE}
+        accion={
+          <Link className="btn btn--tinta" href="/registro">
+            Solicitar acceso
+          </Link>
+        }
+      />
+    );
+  }
+  return <Aviso role="status" titulo={OWNER_SUSPENDED_MESSAGE} />;
 }

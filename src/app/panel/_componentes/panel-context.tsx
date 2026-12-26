@@ -51,7 +51,7 @@ export function PanelProvider({
     try {
       let me = await api.get<MeDto>("/api/v1/panel/me");
       if (me.memberships.length === 0) {
-        router.replace("/panel/alta");
+        router.replace(me.user.isSuperAdmin ? "/admin" : "/panel/alta");
         return;
       }
       let membership = me.memberships.find((m) => m.businessId === me.activeBusinessId);

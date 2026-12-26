@@ -541,6 +541,52 @@
   .contador { font-size: var(--text-caption); color: var(--color-mid-gray); text-align: right; }
   .trampa { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 
+  /* Alta de dueños por invitación: campo fijo (email invitado) y campos de 16 px en todos los anchos (spec §5.3). */
+  .control[readonly] { background: var(--color-surface-alt); border-style: dashed; cursor: default; }
+  .control[readonly]:focus-visible { background: var(--color-surface-alt); }
+
+  /* Super-admin: neutro, sin marca de ningún negocio (P35). */
+  .admin { min-height: 100dvh; display: flex; flex-direction: column; }
+  .admin-cabecera { background: var(--color-surface-alt); border-bottom: 1px solid var(--color-hairline); }
+  .admin-cabecera__fila { max-width: 64rem; margin: 0 auto; padding: 0.5rem 1rem 0; display: flex; align-items: center; gap: 0.75rem; min-height: 60px; }
+  .admin-cabecera__rol { flex: 1; min-width: 0; }
+  .admin-nav { max-width: 64rem; margin: 0 auto; padding: 0 1rem; display: flex; gap: 0.25rem; overflow-x: auto; }
+  .admin-nav a {
+    display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--touch); padding: 0 0.75rem;
+    border-bottom: 2px solid transparent; text-decoration: none; color: var(--color-mid-gray); font-weight: 500; white-space: nowrap;
+    transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  }
+  .admin-nav a:hover { color: var(--color-ink); }
+  .admin-nav a[aria-current="page"] { color: var(--color-ink); border-bottom-color: var(--color-ink); }
+  .admin-cuerpo { width: 100%; max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  .admin .control, .campos-16 .control { font-size: var(--text-body-lg); }
+  .fila-admin { display: grid; gap: 0.75rem; padding: 1rem 1.25rem; min-width: 0; }
+  .fila-admin__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .fila-admin__dato { font-size: var(--text-small); color: var(--color-mid-gray); }
+  .fila-admin__motivo { white-space: pre-line; overflow-wrap: anywhere; }
+  .contador-filtro { font-variant-numeric: tabular-nums; }
+
+  .dialogo {
+    width: min(28rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.5rem;
+    background: var(--color-paper); color: var(--color-ink); border: 1px solid var(--color-hairline); border-radius: var(--radius-cards);
+    box-shadow: var(--shadow-card);
+  }
+  .dialogo::backdrop { background: rgb(10 10 10 / 0.45); }
+  .dialogo__acciones { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
+
+  .clave-totp {
+    display: block; padding: 0.75rem 1rem; border-radius: var(--radius-nested); background: var(--color-canvas);
+    font-size: var(--text-body-lg); font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  }
+  .codigos-respaldo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0; margin: 0; list-style: none; }
+  .codigos-respaldo li { padding: 0.5rem 0.75rem; border-radius: var(--radius-nested); background: var(--color-canvas); font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; overflow-wrap: anywhere; }
+  .pasos-numerados { counter-reset: paso; display: flex; flex-direction: column; gap: 1.25rem; padding: 0; margin: 0; list-style: none; }
+  .pasos-numerados > li { counter-increment: paso; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0.75rem; }
+  .pasos-numerados > li::before {
+    content: counter(paso); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--color-ink); color: #fafafa; font-size: var(--text-small); font-weight: 600;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .paso--entrar { animation: entrar var(--dur-base) var(--ease-out); }
   }
@@ -559,6 +605,10 @@
     /* En escritorio el panel vuelve a 14px: la decision 6 aplica al celular. */
     .control { font-size: var(--text-body); }
     .solo-movil { display: none !important; }
+  }
+  @media (min-width: 768px) {
+    .fila-admin { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(12rem, auto); align-items: start; column-gap: 1.5rem; }
+    .fila-admin__acciones { justify-content: flex-end; }
   }
   @media (max-width: 1023.98px) { .solo-escritorio { display: none !important; } }
   /* Decisión del Director (b): en la página pública los campos van en 16px en todos los anchos. */
