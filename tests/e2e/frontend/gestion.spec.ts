@@ -248,6 +248,8 @@ test("recorrido: reserva con email → email en la bandeja → link → reprogra
     await page.goto(`/${n.slug}/reservar`);
     await elegirServicio(page);
     await page.locator(".dia input:not([disabled])").nth(1).click({ force: true });
+    // El negocio abre 08:00: hasta que aparezca, la lista todavía es la de hoy (carrera de la prueba, QA etapa 7).
+    await expect(page.locator(".hora input").first()).toHaveValue("08:00");
     await page.locator(".hora input").first().check({ force: true });
     await page.getByRole("button", { name: /^Seguir con el / }).click();
     await page.getByLabel("Nombre y apellido").fill(`Ana ${MARCA}`);
@@ -400,6 +402,8 @@ test("sin email: el link destacado para copiar en la confirmación y al reprogra
   await page.goto(`/${n.slug}/reservar`);
   await elegirServicio(page);
   await page.locator(".dia input:not([disabled])").nth(2).click({ force: true });
+  // El negocio abre 08:00: hasta que aparezca, la lista todavía es la de hoy (carrera de la prueba, QA etapa 7).
+  await expect(page.locator(".hora input").first()).toHaveValue("08:00");
   await page.locator(".hora input").nth(1).check({ force: true });
   await page.getByRole("button", { name: /^Seguir con el / }).click();
   await page.getByLabel("Nombre y apellido").fill(`Beto ${MARCA}`);
