@@ -9,6 +9,8 @@ export class ApiError extends Error {
     message: string,
     readonly fields?: Record<string, string>,
     readonly headers?: Record<string, string>,
+    /** Datos que acompañan a `error` en el cuerpo (p. ej. la disponibilidad en `SLOT_TAKEN`). */
+    readonly extra?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -21,6 +23,20 @@ export const noActiveBusiness = () => new ApiError(409, "NO_ACTIVE_BUSINESS", "E
 export const readOnly = () =>
   new ApiError(403, "READ_ONLY", "El negocio está suspendido: por ahora el panel es solo de lectura.");
 export const unsupportedMediaType = (message: string) => new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", message);
+export const bookingUnavailable = () =>
+  new ApiError(423, "BOOKING_UNAVAILABLE", "Por ahora no se pueden reservar turnos en este negocio.");
+export const slotTaken = (availability: unknown) =>
+  new ApiError(409, "SLOT_TAKEN", "Ese horario ya no está disponible, elegí otro.", undefined, undefined, { availability });
+export const outsideBookingWindow = () =>
+  new ApiError(422, "OUTSIDE_BOOKING_WINDOW", "Ese horario está fuera del plazo para reservar. Elegí otro.");
+export const outsideWorkingHours = () =>
+  new ApiError(422, "OUTSIDE_WORKING_HOURS", "Ese horario no está disponible. Elegí otro.");
+export const tooManyFutureAppointments = () =>
+  new ApiError(
+    422,
+    "TOO_MANY_FUTURE_APPOINTMENTS",
+    "Ya tenés la cantidad máxima de turnos pendientes. Para sacar otro, comunicate con el negocio.",
+  );
 export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
 export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.") =>
   new ApiError(400, "VALIDATION_ERROR", message, fields);
@@ -61,7 +77,7 @@ export function pgError(error: unknown): { code: string; constraint_name?: strin
 export function errorResponse(error: unknown): Response {
   if (error instanceof ApiError) {
     const body: ApiErrorBody = { error: { code: error.code, message: error.message, fields: error.fields } };
-    return Response.json(body, { status: error.status, headers: { "Cache-Control": "no-store", ...error.headers } });
+    return Response.json({ ...error.extra, ...body }, { status: error.status, headers: { "Cache-Control": "no-store", ...error.headers } });
   }
   console.error(`[api] error no previsto | ${describeError(error)}`);
   const body: ApiErrorBody = { error: { code: "INTERNAL", message: "Algo salió mal. Probá de nuevo." } };

@@ -96,3 +96,9 @@ Body:
 ## 4. Rendimiento (regla 17, PLAN.md)
 
 Dónde y cómo se mide la línea base: build de producción local (`npm run build && npm start`), base local con datos de demo, Lighthouse (paquete `lighthouse`, verificar que exista) en modo móvil emulado (perfil por defecto de Lighthouse: Moto G Power, 4G lento, CPU ×4) sobre `/demo-barberia` y `/demo-barberia/reservar`, 3 corridas, mediana. Se informa LCP, CLS, TBT, peso transferido JS/CSS, y qué NO cubre (red real, Vercel, CDN). Las metas se fijan después con el Director.
+
+## 5. Notas de Backend (2026-12-26): puntos a confirmar por el Líder
+No cambian el contrato; el detalle de lo implementado está en `etapa-6-implementacion.md`.
+1. **Borde de la anticipación máxima.** Se implementó §1 (`start < startOfDay(now) + maxAdvanceDays`): con 30, el último día reservable es hoy + 29. HU-DIS-04 ("no más de N días") y CL-04 ("límite inclusivo") admitirían hoy + 30.
+2. **Reintento sin duplicar (HU-RES-03, CL-18).** El contrato no lo dice y la spec lo exige: ver `etapa-6-implementacion.md`, "Reintentos".
+3. **Nombre anterior en el turno (CL-12).** La spec pide conservar en cada turno el nombre usado, pero `appointment` no tiene esa columna. No se implementó (requiere migración y cambiar el modelo de datos).

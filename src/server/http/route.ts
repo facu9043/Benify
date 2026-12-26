@@ -16,6 +16,11 @@ export interface RouteOptions {
    * "none" es para un POST sin cuerpo.
    */
   body?: keyof typeof BODY_TYPES | "none";
+  /**
+   * Ruta sin sesión: no hay cookie que proteger, así que no se exige `Origin`. El `Content-Type`
+   * sigue siendo obligatorio (D-40) y, sin cabeceras CORS, otro sitio no puede mandar JSON.
+   */
+  public?: boolean;
 }
 
 /** D-40: un formulario simple de otro sitio no puede mandar estos tipos sin permiso de CORS. */
@@ -40,7 +45,7 @@ export function route<Context = unknown>(
     const origin = request.headers.get("origin");
     try {
       if (!SAFE_METHODS.has(request.method)) {
-        if (origin !== appOrigin()) throw forbidden("Origen no permitido.");
+        if (!options.public && origin !== appOrigin()) throw forbidden("Origen no permitido.");
         assertContentType(request, options.body);
       }
       const response = await handler(request, context);
@@ -50,6 +55,10 @@ export function route<Context = unknown>(
       return errorResponse(error);
     }
   };
+}
+
+export interface SlugContext {
+  params: Promise<{ slug: string }>;
 }
 
 export const noContent = () => new Response(null, { status: 204 });

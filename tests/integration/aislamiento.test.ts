@@ -128,6 +128,13 @@ const SESSION_ROUTES = [
 ];
 const SESSION_HANDLERS = [business.POST, slugCheck.GET, me.GET, activeBusiness.PUT, accept.POST];
 
+/** Sin sesión: el negocio sale del slug. Su aislamiento se prueba en publico.test.ts. */
+const PUBLIC_ROUTES = [
+  "GET public/[slug]",
+  "GET public/[slug]/availability",
+  "POST public/[slug]/appointments",
+];
+
 function declaredRoutes(): string[] {
   const root = path.join(process.cwd(), "src/app/api/v1");
   return readdirSync(root, { recursive: true, encoding: "utf8" })
@@ -140,7 +147,7 @@ function declaredRoutes(): string[] {
 }
 
 it("todas las rutas de /api/v1 están cubiertas acá", () => {
-  expect(declaredRoutes().sort()).toEqual([...ROUTES.map((r) => r.id), ...SESSION_ROUTES].sort());
+  expect(declaredRoutes().sort()).toEqual([...ROUTES.map((r) => r.id), ...SESSION_ROUTES, ...PUBLIC_ROUTES].sort());
   expect(SESSION_HANDLERS).toHaveLength(SESSION_ROUTES.length);
 });
 

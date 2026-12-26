@@ -7,8 +7,11 @@ const DAY = 24 * 60 * 60 * 1000;
 interface DemoBusiness {
   slug: string;
   name: string;
-  category: "barberia" | "unas";
+  category: "barberia" | "unas" | "pestanas_cejas";
   description: string;
+  /** Ficticios: celular +54 9 11 0000-xxxx y email @example.com. */
+  phone: string;
+  address: string;
   brandColor: string;
   professionals: string[];
   services: { name: string; durationMin: number; priceCents: number }[];
@@ -21,6 +24,8 @@ const DEMOS: DemoBusiness[] = [
     category: "barberia",
     description: "Negocio ficticio de demostracion.",
     brandColor: "#1d4ed8",
+    phone: "+5491100000001",
+    address: "Calle Ficticia 100, Ciudad Demo",
     professionals: ["Profesional Demo Uno", "Profesional Demo Dos"],
     services: [
       { name: "Corte", durationMin: 30, priceCents: 800000 },
@@ -34,19 +39,79 @@ const DEMOS: DemoBusiness[] = [
     category: "unas",
     description: "Negocio ficticio de demostracion.",
     brandColor: "#be185d",
+    phone: "+5491100000002",
+    address: "Calle Ficticia 200, Ciudad Demo",
     professionals: ["Profesional Demo Tres"],
     services: [
       { name: "Esmaltado semipermanente", durationMin: 60, priceCents: 1000000 },
       { name: "Unas esculpidas", durationMin: 120, priceCents: 2200000 },
     ],
   },
+  {
+    slug: "demo-pestanas",
+    name: "Pestanas Demo",
+    category: "pestanas_cejas",
+    description: "Negocio ficticio de demostracion.",
+    // Color dificil a proposito: no contrasta sobre blanco.
+    brandColor: "#f5e642",
+    phone: "+5491100000003",
+    address: "Calle Ficticia 300, Ciudad Demo",
+    professionals: ["Profesional Demo Cuatro", "Profesional Demo Cinco"],
+    services: [
+      { name: "Lifting de pestanas", durationMin: 60, priceCents: 1500000 },
+      { name: "Extensiones clasicas", durationMin: 120, priceCents: 2500000 },
+      { name: "Perfilado de cejas", durationMin: 30, priceCents: 700000 },
+      { name: "Diseno personalizado", durationMin: 45, priceCents: 0 },
+    ],
+  },
 ];
 
+/** Lunes a sabado, con corte al mediodia. */
+const WEEKDAYS = [1, 2, 3, 4, 5, 6];
+const TRAMOS = [
+  ["09:00", "13:00"],
+  ["14:00", "19:00"],
+] as const;
+
 async function main() {
-  const { eq } = await import("drizzle-orm");
+  const { and, eq, isNull } = await import("drizzle-orm");
   const { db, sql } = await import("../src/server/db/client");
   const s = await import("../src/server/db/schema");
   const { computeBrandColors } = await import("../src/domain/brand-color");
+
+  /**
+   * Deja un negocio demo con disponibilidad: completa solo lo que falta (contacto vacio y horario de
+   * los profesionales que no tienen ninguno). No pisa ni borra datos cargados.
+   */
+  async function completeDemo(businessId: string, demo: DemoBusiness) {
+    const contact = {
+      phone: demo.phone,
+      whatsapp: demo.phone,
+      address: demo.address,
+      contactEmail: `${demo.slug}@example.com`,
+    };
+    for (const [field, value] of Object.entries(contact) as [keyof typeof contact, string][]) {
+      await db
+        .update(s.business)
+        .set({ [field]: value })
+        .where(and(eq(s.business.id, businessId), isNull(s.business[field])));
+    }
+
+    const pros = await db.select().from(s.professional).where(eq(s.professional.businessId, businessId));
+    for (const pro of pros) {
+      const [scheduled] = await db
+        .select({ id: s.weeklySchedule.id })
+        .from(s.weeklySchedule)
+        .where(eq(s.weeklySchedule.professionalId, pro.id))
+        .limit(1);
+      if (scheduled) continue;
+      await db.insert(s.weeklySchedule).values(
+        WEEKDAYS.flatMap((weekday) =>
+          TRAMOS.map(([startTime, endTime]) => ({ businessId, professionalId: pro.id, weekday, startTime, endTime })),
+        ),
+      );
+    }
+  }
 
   try {
     const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
@@ -79,7 +144,8 @@ async function main() {
         .where(eq(s.business.slug, demo.slug))
         .limit(1);
       if (existing) {
-        console.log(`${demo.slug}: ya existe, se omite`);
+        await completeDemo(existing.id, demo);
+        console.log(`${demo.slug}: ya existe, se completa lo que falte`);
         continue;
       }
       const now = new Date();
@@ -122,23 +188,7 @@ async function main() {
         ),
       );
 
-      const tramos = [
-        ["09:00", "13:00"],
-        ["14:00", "19:00"],
-      ] as const;
-      await db.insert(s.weeklySchedule).values(
-        pros.flatMap((p) =>
-          [1, 2, 3, 4, 5, 6].flatMap((weekday) =>
-            tramos.map(([startTime, endTime]) => ({
-              businessId,
-              professionalId: p.id,
-              weekday,
-              startTime,
-              endTime,
-            })),
-          ),
-        ),
-      );
+      await completeDemo(businessId, demo);
 
       await db.insert(s.client).values({
         businessId,

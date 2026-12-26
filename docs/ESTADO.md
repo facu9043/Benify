@@ -13,6 +13,11 @@ Ronda 2: Frontend página pública y reserva. Ronda 3: Seguridad, QA, línea bas
 - Backend 4–5 (`etapa-4-5/api`, último `e63451d`): Seguridad "Apto con reservas" (re-auditoría `0315cac`; SEG-E45-12 Baja y encabezado de IP antes de desplegar); QA "Aprobado" (re-test `e63451d`: 130 unit, 332 db, 96 e2e). Merge a main pendiente del OK del Director.
 - Las correcciones de QA (D-38..D-44) no tuvieron re-auditoría de Seguridad propia: entran en el alcance de la auditoría de la ronda 3.
 
+### Etapa 6, Backend (2026-12-26, rama `etapa-6/backend`)
+- Hecho y verificado: motor `src/domain/availability/`, las 3 rutas públicas, demo `demo-pestanas`. lint, typecheck, 163 unit, 365 db, build y 96 e2e (108 omitidas). Evidencia: `docs/evidencia/etapa-6-backend.txt`; referencia: `docs/api/etapa-6-implementacion.md`.
+- A decidir por el Líder: `docs/api/etapa-6.md` §5.
+- Procesos: servidor de prueba en 3100 (PID 16424) detenido; contenedores `beni-wt-db-1` y `beni-wt-db-test-1` detenidos y borrados (volúmenes conservados). En el volumen queda la base `beni_qa` creada para correr los e2e.
+
 ## Puertos y bases
 | Agente | App | Postgres |
 |---|---|---|
