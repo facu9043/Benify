@@ -1,0 +1,52 @@
+# Seguridad etapa 6 — dependencias, licencias y secretos en commits (2026-12-26T06:52:43-03:00), HEAD a3c50dd
+## npm audit (completo)
+# npm audit report
+esbuild  <=0.24.2
+Severity: moderate
+esbuild enables any website to send any requests to the development server and read the response - https://github.com/advisories/GHSA-67mh-4wv8-2f99
+fix available via `npm audit fix --force`
+Will install drizzle-kit@0.18.1, which is a breaking change
+node_modules/@esbuild-kit/core-utils/node_modules/esbuild
+  @esbuild-kit/core-utils  *
+  Depends on vulnerable versions of esbuild
+  node_modules/@esbuild-kit/core-utils
+    @esbuild-kit/esm-loader  *
+    Depends on vulnerable versions of @esbuild-kit/core-utils
+    node_modules/@esbuild-kit/esm-loader
+      drizzle-kit  0.19.0 - 1.0.0-beta.1-fd8bfcc
+      Depends on vulnerable versions of @esbuild-kit/esm-loader
+      node_modules/drizzle-kit
+4 moderate severity vulnerabilities
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+## npm audit --omit=dev
+4 moderate severity vulnerabilities
+## Dependencias nuevas del tramo (package.json 0315cac..HEAD)
++    "lucide-react": "^1.96.0",
+## lucide-react en el lockfile
+{"version":"1.96.0","license":"ISC","resolved":"https://registry.npmjs.org/lucide-react/-/lucide-react-1.96.0.tgz","integrity":true,"hasInstallScript":false,"dependencies":{},"peerDependencies":{"@types/react":"*","react":"^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0"}}
+## licencia declarada en node_modules/lucide-react
+ISC https://github.com/lucide-icons/lucide.git
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+## Paquetes del lockfile con scripts de instalación
+node_modules/@esbuild-kit/core-utils/node_modules/esbuild@0.18.20
+node_modules/drizzle-kit/node_modules/esbuild@0.25.12
+node_modules/esbuild@0.28.2
+node_modules/fsevents@2.3.3
+## Lockfile: ¿todo resuelto desde registry.npmjs.org?
+fuera del registro: 0
+## Secretos en los commits del tramo (0315cac..HEAD), patrones
+patron 'BEGIN (RSA|EC|OPENSSH) PRIVATE': 0
+patron 'AKIA[0-9A-Z]{16}': 0
+patron 're_[A-Za-z0-9]{20,}': 0
+patron 'sk_(live|test)_': 0
+patron 'BETTER_AUTH_SECRET=[A-Za-z0-9+/]{20,}': 0
+patron 'CRON_SECRET=[A-Za-z0-9+/]{20,}': 0
+patron 'postgres://[^:]+:[^@]+@[^ ]*(neon|vercel|amazonaws)': 0
+patron 'vercel_blob_rw_': 0
+## Archivos .env versionados
+.env.example

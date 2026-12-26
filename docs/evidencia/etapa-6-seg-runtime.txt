@@ -1,0 +1,284 @@
+# Seguridad etapa 6 — pruebas en ejecución (2026-12-26T09:46:29.663Z)
+App: next start -p 3120 -H 127.0.0.1, BETTER_AUTH_URL=http://localhost:3120, NODE_ENV=production, TRUSTED_IP_HEADER=x-real-ip (.env.local).
+Base: beni-fe-db-1 (127.0.0.1:5435). Cuentas seg.e6.*@example.com; negocios seg-e6-a y seg-e6-b. IPs de prueba 198.51.100.0/24 (TEST-NET-2).
+Cookies, tokens y contraseñas redactados.
+
+## S. Preparación
+dueño A: sign-up 200 verify 302 set-cookie de login: ["better-auth.session_token=<redactado>; Max-Age=604800; Path=/; HttpOnly; SameSite=Lax"]
+dueño B: sign-up 200 verify 302
+alta negocio A con cargas XSS: 201 7134cb8b-dd23-4271-86ae-25a1902fb0dc
+alta negocio B: 201 b3a2019e-1a75-448a-b346-071571446fe0
+ajustes A: 200
+profesional del dueño A: 200 3300abe0-84f5-4478-a569-7d51a31a75ab
+displayName con XSS: 200
+segundo profesional: 201 3efb3c44-1882-4c54-8d30-26b98b491fba
+tercer profesional (para invitar): 201 0fc37eed-aae9-4174-bc3f-fefda3304089
+horario 3300abe0-84f5-4478-a569-7d51a31a75ab 200
+horario 3efb3c44-1882-4c54-8d30-26b98b491fba 200
+horario 0fc37eed-aae9-4174-bc3f-fefda3304089 200
+servicio con XSS: 201 2232f1b4-382e-421c-a127-68565fc661cf
+servicio solo de Pro Dos: 201 04857e0e-5e0e-4c5b-a18c-0a45588e9f39
+servicio inactivo: 201 2cc3e47d-dba8-40c5-b7c8-1d57b4b3badf
+servicio B: 201 27089168-3935-4166-a297-cb5e1a6d8e63
+invitación: 201
+token de invitación en la bandeja local: true
+ids guardados para limpieza: {"bizA":"7134cb8b-dd23-4271-86ae-25a1902fb0dc","bizB":"b3a2019e-1a75-448a-b346-071571446fe0","users":2}
+
+## 1. Datos públicos: qué devuelve GET /api/v1/public/{slug}
+status 200 cache-control public, max-age=60
+claves de primer nivel: ["slug","name","category","description","address","phone","whatsapp","instagram","logoUrl","coverUrl","brand","timeZone","weeklySummary","services","professionals","showPrices","bookingOpen","bookingClosedReason","nextFreeSlot"]
+servicio[0] claves: ["id","name","description","durationMin","priceCents","professionalIds"] profesional[0] claves: ["id","displayName","photoUrl"]
+¿aparece contactEmail? false
+¿aparece businessId? false
+¿aparece ownerEmail? false
+¿aparece inactivo? false
+¿aparece maxFuturePerPhone? false
+¿aparece userId? false
+¿aparece el profesional sin servicios activos (Pro Tres)? false
+
+## 2. XSS almacenado en la página pública (HTML del servidor)
+/seg-e6-a status 200 bytes 50434
+  name: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  description: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  address: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  service: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  serviceDesc: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  pro: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  etiquetas <script> en el documento: 12 | `</script><script>alert` literal: false
+  style del contenedor: class="publica" style="--color-brand:#0a0a0a;--color-brand-foreground:#ffffff;--color-brand-strong:#0a0a0a"
+/seg-e6-a/reservar status 200 bytes 23403
+  name: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  description: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  address: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  service: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  serviceDesc: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  pro: crudo en el HTML fuera de scripts = 0 | escapado (&lt;) = false
+  etiquetas <script> en el documento: 14 | `</script><script>alert` literal: false
+  style del contenedor: class="publica publica--flujo" style="--color-brand:#0a0a0a;--color-brand-foreground:#ffffff;--color-brand-strong:#0a0a0a"
+
+## 3. Color de marca: inyección de CSS
+PUT brand "red" -> 400 VALIDATION_ERROR
+PUT brand "#fff" -> 400 VALIDATION_ERROR
+PUT brand "#1d4ed8;background:url(//evil.example/x)" -> 400 VALIDATION_ERROR
+PUT brand "#1d4ed8\"" -> 400 VALIDATION_ERROR
+PUT brand "#1d4ed8 " -> 400 VALIDATION_ERROR
+PUT brand "var(--x)" -> 400 VALIDATION_ERROR
+PUT brand "#1d4ed8\n" -> 400 VALIDATION_ERROR
+PUT brand "expression(alert(1))" -> 400 VALIDATION_ERROR
+PUT brand #be185d -> 200
+UPDATE directo en la base con brand_color malicioso: error: ERROR:  value too long for type character(7)
+
+## 4. Enumeración de slugs
+API existente 200 | inexistente 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+API: 125 slugs inexistentes desde la misma IP -> {"404":120,"429":5} Retry-After del último: 56
+Página: 300 slugs inexistentes por el proxy (20 en paralelo, misma IP) -> {"404":300} en 568 ms (sin límite de tasa)
+después, la página existente: 200 4 ms
+
+## 5. Cabecera x-beni-slug-inexistente enviada por el cliente y variantes del 404
+/demo-barberia {}: con cabecera 200, sin cabecera 200
+/demo-barberia/reservar {}: con cabecera 200, sin cabecera 200
+/demo-barberia {"rsc":"1"}: con cabecera 307, sin cabecera 307
+/demo-barberia?_rsc=abc {"rsc":"1"}: con cabecera 307, sin cabecera 307
+/demo-barberia/reservar?_rsc=abc {"rsc":"1","next-router-prefetch":"1"}: con cabecera 307, sin cabecera 307
+/ingresar {}: con cabecera 200, sin cabecera 200
+/panel {}: con cabecera 200, sin cabecera 200
+/registro {}: con cabecera 200, sin cabecera 200
+GET /no-existe-seg -> 404 (404 de BENi) 
+GET /no-existe-seg/reservar -> 404 (404 de BENi) 
+GET /package.json -> 404 (404 de BENi) 
+GET /.env -> 404 (404 de BENi) 
+GET /api -> 404 (404 de BENi) 
+GET /a/b/c -> 404 (404 de BENi) 
+GET /DEMO-BARBERIA -> 200 (404 de BENi) 
+GET /demo%2Dbarberia -> 404 (404 de BENi) 
+GET /%00 -> 404 (404 de BENi) 
+GET /_next -> 404 (404 de BENi) 
+GET /media -> 404 (404 de BENi) 
+GET /invitacion -> 404 (404 de BENi) 
+
+## 6. Disponibilidad y lo que expone
+availability any: open freeCount 47 primer slot {"startsAt":"2026-12-27T00:00:00.000-03:00","professionalIds":["3300abe0-84f5-4478-a569-7d51a31a75ab","3efb3c44-1882-4c54-8d30-26b98b491fba"]}
+claves de la respuesta: ["timeZone","days","nextAvailableDate"] slot: ["startsAt","professionalIds"]
+
+## 7. Content-Type, Origin y CORS en el POST público
+text/plain desde Origin ajeno -> 415 UNSUPPORTED_MEDIA_TYPE
+form-urlencoded -> 415 UNSUPPORTED_MEDIA_TYPE
+multipart -> 415 UNSUPPORTED_MEDIA_TYPE
+preflight OPTIONS desde evil.example -> 204 ACAO: null ACAH: null
+
+## 8. Reserva legítima y la ficha del cliente (D-39)
+V reserva slot0 -> 201 claves: ["appointmentId","startsAt","endsAt","service","professional","business","emailSent"] emailSent true
+¿la respuesta trae datos de otros clientes o ids de cliente/negocio? false
+ficha 1140000001: Victima Uno / seg.e6.victima@example.com / +5491140000001
+
+## 9. Riesgo de Backend: quien conoce un teléfono cambia nombre y email de la ficha
+A reserva con el teléfono de V (otro formato) -> 201
+ficha después: Atacante / seg.e6.atacante@example.com / +5491140000001 | fichas con esa clave: 1
+turnos de esa ficha: 2
+confirmaciones en la bandeja local: a la víctima 1 | al atacante 1
+
+## 10. Reintento (HU-RES-03): con el nombre ya cambiado, el atacante recibe el turno de la víctima
+mismo servicio y hora del turno de V, nombre 'atacante' -> 201 appointmentId igual al de V: true profesional: <script>alert('pro')</script>
+turnos nuevos creados: 0
+
+## 11. Oráculo TOO_MANY_FUTURE_APPOINTMENTS sin efectos (maxFuturePerPhone=2)
+teléfono con 2 turnos futuros, hora pasada -> 422 TOO_MANY_FUTURE_APPOINTMENTS
+teléfono sin turnos, hora pasada -> 422 OUTSIDE_BOOKING_WINDOW
+turnos creados por las sondas: 0 | fichas creadas para 1140000099: 0
+nombre de la ficha de V tras la sonda: Atacante / seg.e6.atacante@example.com / +5491140000001
+
+## 12. Límites de tasa
+11 POST inválidos desde una IP -> 400,400,400,400,400,400,400,400,400,400,429
+Retry-After: 600
+7 pedidos con el mismo teléfono desde 7 IP -> 422,422,422,422,422,429,429
+mismo número con +54 9 desde otras IP -> 429,429,429
+¿la IP se toma de X-Forwarded-For?
+  con x-real-ip ya agotada y XFF variable -> 429,429,429
+
+## 13. Honeypot
+website con texto -> 201 appointmentId en la base: 0 | turnos nuevos: 0 | emails al bot: 0
+honeypot con hora pasada -> 201 (una reserva real daría 422)
+website numérico -> 201
+
+## 14. Concurrencia: 8 pedidos simultáneos al mismo horario
+profesional fijo -> 201,409,409,409,409,409,409,409 | 409 trae availability: true
+turnos en ese horario para ese profesional: 1
+'cualquiera' con 2 profesionales -> 409,409,201,409,409,409,409,201
+turnos en ese horario: 2
+409: claves del cuerpo ["availability","error"] ¿trae datos de clientes? false
+
+## 15. Validaciones de texto en la reserva (D-43)
+nombre con NUL -> 400 VALIDATION_ERROR {"client.name":"El texto tiene caracteres no permitidos"}
+nombre con CRLF -> 400 VALIDATION_ERROR {"client.name":"El texto tiene caracteres no permitidos"}
+comentario con CR/LF (multilínea) -> 422 OUTSIDE_BOOKING_WINDOW {}
+comentario 301 -> 400 VALIDATION_ERROR {"comment":"Demasiado grande: se esperaba que texto tuviera <=300 caracteres"}
+teléfono extranjero -> 400 VALIDATION_ERROR {"client.phone":"Escribí el número con el código de área, por ejemplo 11 5555-0000 o +54 9 11 5555 0000"}
+email con CRLF -> 400 VALIDATION_ERROR {"client.email":"Inválido dirección de correo electrónico"}
+acceptPrivacy=false -> 400 {"acceptPrivacy":"Tenés que aceptar el aviso de privacidad"}
+campo extra -> 400
+
+## 16. Servicio o profesional de otro negocio en la API pública
+servicio de B en el slug de A -> 404 NOT_FOUND
+profesional activo que no hace el servicio -> 400 VALIDATION_ERROR
+availability de servicio inactivo -> 404
+days=15 -> 400
+
+## 17. Vista previa de invitación (GET /api/v1/invitations/{token})
+token válido, sin sesión -> 200 {"businessName":"<img src=x onerror=alert('nombre')>","role":"profesional","professionalName":"Pro Tres","expiresAt":"2027-01-02T09:46:32.695Z","emailHint":"s***@example.com"}
+token con formato válido inexistente -> 404 NOT_FOUND
+token con traversal -> 404
+31 tokens desde una IP -> {"404":30,"429":1}
+página /invitacion/<token> -> 200 Referrer-Policy: strict-origin-when-cross-origin | scripts externos: 0 | token en el HTML: false
+
+## 18. Profesional invitado (seg.e6.p) acepta
+aceptar -> 200
+negocio activo -> 200
+/me del profesional: role profesional suspended false
+
+## 19. IDOR / BOLA en los GET por id (dueño B sobre A)
+B GET /api/v1/panel/services/<id de A> -> 404 NOT_FOUND
+B GET /api/v1/panel/professionals/<id de A> -> 404 NOT_FOUND
+B GET /api/v1/panel/professionals/<id de A>/schedule -> 404 NOT_FOUND
+B PUT horario de A -> 404
+A GET servicio inexistente -> 404
+A GET id malformado -> 404
+
+## 20. Profesional: GET por id y horario propio (D-41)
+P GET servicio que no hace -> 403 FORBIDDEN
+P GET servicio inactivo propio -> 404 NOT_FOUND
+P GET otro profesional -> 403 FORBIDDEN
+P GET él mismo -> 200 
+P GET horario de otro -> 403 FORBIDDEN
+P GET su horario -> 200 
+P GET negocio -> 403 FORBIDDEN
+P GET servicio de B -> 404 NOT_FOUND
+claves del profesional (dueño): ["id","displayName","photoUrl","active","sortOrder","serviceIds","hasLogin"]
+P PUT su horario -> 200
+P PUT horario de otro -> 403 FORBIDDEN
+P PATCH su perfil -> 403
+
+## 21. CSRF en mutaciones del panel
+PATCH negocio Origin ajeno -> 403
+PATCH negocio sin Origin -> 403
+PATCH negocio Origin null -> 403
+PATCH negocio Origin con sufijo -> 403
+PATCH negocio text/plain con Origin propio -> 415 UNSUPPORTED_MEDIA_TYPE
+PUT horario del profesional con Origin ajeno -> 403
+accept con Origin ajeno -> 403
+sign-out con Origin ajeno -> 403
+
+## 22. Correcciones D-38..D-44
+D-43 NUL en nombre de negocio -> 400 VALIDATION_ERROR
+D-43 CRLF en dirección -> 400 VALIDATION_ERROR
+D-43 salto de línea en nombre de servicio -> 400
+U+2028 en displayName (no es Cc) -> 200
+D-38 WhatsApp fijo -> 400 {"whatsapp":"WhatsApp necesita un número de celular. Escribilo así: 11 5555-0000 o +54 9 11 5555 0000"}
+D-40 PATCH sin Content-Type -> 415 UNSUPPORTED_MEDIA_TYPE
+D-40 subida con JSON -> 415 UNSUPPORTED_MEDIA_TYPE
+D-44 reset sin redirectTo -> 200 
+D-44 reset externo -> 403 INVALID_REDIRECT_URL
+D-44 reset protocol-relative -> 403 INVALID_REDIRECT_URL
+D-44 reset /\\ -> 403 INVALID_REDIRECT_URL
+D-44 reset /..// -> 200 
+  link de reseteo: callbackURL = /ingresar/restablecer
+  GET link -> 302 Location: http://localhost:3120/ingresar/restablecer?token=<redactado>
+  link de reseteo: callbackURL = /..//evil.example/x
+  GET link -> 302 Location: http://localhost:3120//evil.example/x?token=<redactado>
+
+## 23. Cookies y cabeceras
+Set-Cookie de sign-in: ["better-auth.session_token=<redactado>; Max-Age=604800; Path=/; HttpOnly; SameSite=Lax"]
+/seg-e6-a 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+/seg-e6-a/reservar 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+/ingresar 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: s-maxage=31536000
+/ingresar/restablecer 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: s-maxage=31536000
+/registro 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: s-maxage=31536000
+/registro/revisa-tu-email 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: s-maxage=31536000
+/invitacion/<token> 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: null
+/panel/servicios 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: s-maxage=31536000
+/panel/pagina 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: s-maxage=31536000
+/panel/alta 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: s-maxage=31536000
+/no-existe-seg 404 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+/api/v1/public/seg-e6-a 200 | CSP: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none' | XFO: DENY | nosniff: nosniff | HSTS: true | Referrer: strict-origin-when-cross-origin | Permissions: true | X-Powered-By: null | Cache-Control: public, max-age=60
+
+## 24. Negocio suspendido (pregunta K) y suspended en /me (D-42)
+GET público -> 200 bookingOpen false unavailable nextFreeSlot null
+availability -> 423 BOOKING_UNAVAILABLE
+POST reserva -> 423 BOOKING_UNAVAILABLE
+/me suspended: [true]
+profesional PUT su horario con negocio suspendido -> 403 READ_ONLY
+estado restaurado a: prueba
+
+## 25. Emails generados por las reservas (bandeja local .data/outbox, D-27)
+{"to":"seg.e6.atacante@example.com","subject":"Tu turno en <img src=x onerror=alert('nombre')>","replyTo":"seg.e6.contacto@example.com"}
+<p>Tu turno en &lt;img src=x onerror=alert(&#39;nombre&#39;)&gt; quedó confirmado.</p>
+<p>Servicio: &lt;img src=x onerror=alert(&#39;serv&#39;)&gt;;,\ (30 min)</p>
+<p>Profesional: Pro Dos</p>
+<p>Fecha y hora: domingo, 27 de diciembre de 2026, 01:00 (hora de Argentina)</p>
+<p>Precio: $ 1.000</p>
+<p>Dirección: &quot;&gt;&lt;img src=x onerror=alert(&#39;dir&#39;)&gt; ; , \ calle</p>
+<p>Teléfono del negocio: +5491149990001</p>
+<p>Para cancelar o cambiar el turno, comunicate con el negocio al menos 12 horas antes.</p>
+{"to":"seg.e6.victima@example.com","subject":"Tu turno en <img src=x onerror=alert('nombre')>","replyTo":"seg.e6.contacto@example.com"}
+<p>Tu turno en &lt;img src=x onerror=alert(&#39;nombre&#39;)&gt; quedó confirmado.</p>
+<p>Servicio: &lt;img src=x onerror=alert(&#39;serv&#39;)&gt;;,\ (30 min)</p>
+<p>Profesional: &lt;script&gt;alert(&#39;pro&#39;)&lt;/script&gt;</p>
+<p>Fecha y hora: domingo, 27 de diciembre de 2026, 00:00 (hora de Argentina)</p>
+<p>Precio: $ 1.000</p>
+<p>Dirección: &quot;&gt;&lt;img src=x onerror=alert(&#39;dir&#39;)&gt; ; , \ calle</p>
+<p>Teléfono del negocio: +5491149990001</p>
+<p>Para cancelar o cambiar el turno, comunicate con el negocio al menos 12 horas antes.</p>
+Nota: la confirmación al email escrito por quien reserva se manda sin verificar que sea suyo (seg.e6.atacante@example.com la recibió). El HTML va escapado; el asunto es texto plano.
+
+## 26. Limpieza por id
+filas borradas: {"app_rate_limit_phone":9,"app_rate_limit_ip":48,"rate_limit_auth":21,"notification":8,"appointment_change":0,"manage_token":0,"appointment":6,"client":5,"time_off":0,"weekly_schedule":15,"service_professional":4,"invitation":1,"membership":3,"service":4,"professional":4,"subscription":2,"business":2,"user":3}
+emails de prueba borrados de .data/outbox: 14
+verificación: negocios seg-e6: 0 | usuarios seg.e6: 0 | fichas/turnos de esos negocios: 0 | app_rate_limit con IP de prueba: 0
+negocios que quedan: demo-barberia, demo-pestanas, demo-unas
+admin_audit_log: no se toca (append-only por trigger, D-20); filas de los negocios de prueba: 0
+GET /seg-e6-a tras borrar: 404 | GET /api/v1/public/seg-e6-a tras borrar: 404 (dos veces cada uno)
+
+## 27. Procesos
+- beni-fe-db-1 (127.0.0.1:5435): `docker compose up -d --wait db` con COMPOSE_PROJECT_NAME=beni-fe y DB_PORT=5435; db:migrate (sin migraciones nuevas, solo NOTICE) y db:seed (los 3 demo ya existían). Al final `docker compose stop db` + `rm -f db`; volúmenes beni-fe_beni_pgdata y beni-fe_beni_pgdata_test conservados.
+- next start -p 3120 -H 127.0.0.1: PID 19312 (hijo de 17732), parado con taskkill /T; puerto 3120 libre.
+- Log del servidor (15 líneas): solo avisos "[reserva] honeypot completado" (3) y "[auth] Invalid origin/redirectURL" (4). Ninguna aparición de emails, nombres ni teléfonos de prueba.
+- Pool: durante las pruebas pg_stat_activity mostró 10 conexiones de beni_app (max: 10 de src/server/db/client.ts) y 1 de beni (psql de la auditoría): el proxy no abre un segundo pool.

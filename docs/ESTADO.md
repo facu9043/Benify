@@ -35,6 +35,8 @@ Ninguno corriendo. Frontend, ronda 2 (etapa-6/frontend), usó y ya paró: `next 
 
 Antes: Frontend (etapa-4-6/frontend) usó y ya paró: next dev en 127.0.0.1:3110, los builds de E2E en 3111 y 3130 (Playwright los cierra) y el contenedor `beni-fe-db-1` (127.0.0.1:5435, proyecto compose `beni-fe`, override fuera del repo). Quedó detenido con su volumen `beni-fe_beni_pgdata`; se borra con `docker compose -p beni-fe down -v` cuando el Líder lo decida.
 
+- Seguridad, auditoría de la etapa 6 (2026-12-26, `etapa-6/frontend`): usó y ya paró `beni-fe-db-1` (127.0.0.1:5435; detenido y borrado, volúmenes conservados) y `next start` en 127.0.0.1:3120 (PID 19312, hijo de 17732, parado con taskkill /T). Datos de prueba `seg.e6.*` y `seg-e6-*` borrados por id. Informe: `docs/security/etapa-6.md` (Apto con reservas; SEG-E6-01 Media se corrige antes de desplegar; SEG-E6-02 y 05 Media piden decisión de producto).
+
 ## Abierto para el Director
 - SEG-E45-12: ¿un dueño suspendido puede crear otro negocio?
 - ¿El profesional puede borrar bloqueos de su agenda creados por el dueño?

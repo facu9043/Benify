@@ -1,0 +1,27 @@
+# Seguridad etapa 6 — secretos en el bundle del cliente (.next/static) — 2026-12-26T06:43:38-03:00
+Commit: a3c50dd. Build: npm run build (NODE_ENV=production).
+## Archivos en .next/static: 38
+patron 'BETTER_AUTH_SECRET': archivos con coincidencia = 0
+patron 'DATABASE_URL': archivos con coincidencia = 0
+patron 'DATABASE_URL_OWNER': archivos con coincidencia = 0
+patron 'CRON_SECRET': archivos con coincidencia = 0
+patron 'TEST_DATABASE_URL': archivos con coincidencia = 0
+patron 'BENI_APP_PASSWORD': archivos con coincidencia = 0
+patron 'BENI_OWNER_PASSWORD': archivos con coincidencia = 0
+patron 'POSTGRES_PASSWORD': archivos con coincidencia = 0
+patron 'postgres://': archivos con coincidencia = 0
+patron 'beni_app_dev_only': archivos con coincidencia = 0
+patron 'beni_owner_dev_only': archivos con coincidencia = 0
+patron 'TRUSTED_IP_HEADER': archivos con coincidencia = 0
+patron 'process.env': archivos con coincidencia = 0
+## Valores reales de .env.local (se buscan los valores, no se imprimen)
+valor de BETTER_AUTH_SECRET (len 44) en .next/static: 0 archivos
+valor de CRON_SECRET (len 44) en .next/static: 0 archivos
+valor de DATABASE_URL en .next/static: 0 archivos
+## Variables NEXT_PUBLIC_ en src: 0
+## Mapas de fuente publicados (.map) en .next/static: 0
+## HTML/RSC prerenderizados que se envían al navegador (.next/server/app/**/*.html|*.rsc|*.body)
+archivos: 121
+valor de BETTER_AUTH_SECRET en prerenderizados: 0
+valor de CRON_SECRET en prerenderizados: 0
+valor de DATABASE_URL en prerenderizados: 0
