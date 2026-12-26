@@ -1,22 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ApiError, generalMessage } from "@/ui/api";
 import { authApi, passwordProblem, rateLimitMessage, REGISTRO_EMAIL_KEY, verificationCallback } from "@/ui/auth";
 import { Aviso, BotonEnvio, Campo } from "@/ui/components";
-import { safeNextPath } from "@/ui/format";
 import { PasswordInput } from "@/ui/password-input";
 import type { Fields } from "@/ui/validate";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function RegistroForm() {
+/** Cuenta de un profesional invitado (HU-INV-13): solo con el token de su invitación y el email invitado. */
+export function RegistroForm({ siguiente, invitationToken }: { siguiente: string; invitationToken: string }) {
   const router = useRouter();
-  const params = useSearchParams();
-  const rawNext = params.get("siguiente");
-  const siguiente = rawNext ? safeNextPath(rawNext) : null;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,14 +37,20 @@ export function RegistroForm() {
         email: email.trim(),
         password,
         callbackURL: verificationCallback(siguiente),
+        invitationToken,
       });
       sessionStorage.setItem(REGISTRO_EMAIL_KEY, email.trim());
-      router.push(siguiente ? `/registro/revisa-tu-email?siguiente=${encodeURIComponent(siguiente)}` : "/registro/revisa-tu-email");
+      router.push(`/registro/revisa-tu-email?siguiente=${encodeURIComponent(siguiente)}`);
     } catch (error) {
       setPending(false);
       const pw = passwordProblem(error);
       if (pw) return setFields({ password: pw });
       if (error instanceof ApiError) {
+        if (error.code === "INVITATION_REQUIRED") {
+          return setGeneral(
+            "No pudimos crear la cuenta. Usá el mismo email al que te llegó la invitación. Si la invitación venció, pedile al negocio una nueva.",
+          );
+        }
         if (error.code === "INVALID_EMAIL") return setFields({ email: "Escribí un email válido, por ejemplo nombre@gmail.com." });
         if (error.code === "INVALID_NAME") return setFields({ name: "Escribí tu nombre (hasta 80 caracteres)." });
         if (error.status === 429) return setGeneral(rateLimitMessage(error));
@@ -60,8 +63,8 @@ export function RegistroForm() {
   return (
     <>
       <h1 className="text-heading-sm">Creá tu cuenta</h1>
-      <p className="t-muted mt-1">Con tu cuenta armás la página de turnos de tu negocio.</p>
-      <form className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <p className="t-muted mt-1">Usá el mismo email al que te llegó la invitación.</p>
+      <form className="tarjeta campos-16 mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
         {general ? (
           <Aviso tipo="error" role="alert">
             {general}
@@ -96,7 +99,7 @@ export function RegistroForm() {
       </form>
       <p className="mt-5 text-center">
         ¿Ya tenés cuenta?{" "}
-        <Link className="enlace" href={siguiente ? `/ingresar?siguiente=${encodeURIComponent(siguiente)}` : "/ingresar"}>
+        <Link className="enlace" href={`/ingresar?siguiente=${encodeURIComponent(siguiente)}`}>
           Ingresá
         </Link>
       </p>

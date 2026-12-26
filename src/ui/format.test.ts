@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatArPhone, formatDuration, formatPrice, initials, parsePriceInput, priceInputValue, safeNextPath, slugify } from "./format";
+import { addDays, formatArPhone, formatDateTime, formatDuration, formatPrice, initials, parsePriceInput, priceInputValue, safeNextPath, slugify } from "./format";
 
 describe("precios", () => {
   it("formato argentino con espacio duro y 0 = Consultar", () => {
@@ -64,6 +64,19 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/panel/horarios")).toBe("/panel/horarios");
     expect(safeNextPath("/invitacion/x")).toBe("/invitacion/x");
     expect(safeNextPath("/panel/./agenda")).toBe("/panel/agenda");
+    expect(safeNextPath("/admin")).toBe("/admin");
+    expect(safeNextPath("/admin/invitaciones")).toBe("/admin/invitaciones");
+    expect(safeNextPath("/invitacion-negocio/abc?continuar=1")).toBe("/invitacion-negocio/abc?continuar=1");
+  });
+
+  it("rechaza rutas que solo se parecen a las de la lista", () => {
+    for (const payload of ["/administrador", "/invitacion-negocio/", "/invitacion-negocio", "/admin/../..//evil.example", "/paneles"]) {
+      expect(safeNextPath(payload), payload).toBe("/panel");
+    }
+  });
+
+  it("fecha y hora de Argentina", () => {
+    expect(formatDateTime(new Date("2026-12-26T18:05:00Z"))).toBe("sáb 26 dic 2026, 15:05");
   });
 
   it("SEG-E6-01: valida después de normalizar (payloads del informe)", () => {

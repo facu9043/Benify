@@ -62,13 +62,17 @@ const NEXT_BASE = "http://beni.local";
 const NEXT_UNSAFE = /[\u0000-\u001f\u007f\\]/;
 const NEXT_UNSAFE_ESCAPE = /%(?:2e|2f|5c|[01][0-9a-f]|7f)/i;
 
+const NEXT_SECTIONS = ["/panel", "/admin"];
+const NEXT_TOKEN_PAGES = ["/invitacion/", "/invitacion-negocio/"];
+
 function allowedNextPath(path: string): boolean {
-  if (path === "/panel" || path.startsWith("/panel/")) return true;
-  return path.startsWith("/invitacion/") && path.length > "/invitacion/".length;
+  if (NEXT_SECTIONS.some((base) => path === base || path.startsWith(`${base}/`))) return true;
+  return NEXT_TOKEN_PAGES.some((base) => path.startsWith(base) && path.length > base.length);
 }
 
 /**
- * Destino interno seguro para `?siguiente=`: solo `/panel` (y sus subrutas) o `/invitacion/{token}`.
+ * Destino interno seguro para `?siguiente=`: solo `/panel` y `/admin` (y sus subrutas), `/invitacion/{token}`
+ * o `/invitacion-negocio/{token}`.
  * Valida el resultado DESPUÉS de que `new URL` resuelva `..`, `%2e%2e`, tabs y saltos (SEG-E6-01):
  * si la ruta normalizada empieza con `//` o `/\`, trae otro origen, credenciales, caracteres de
  * control, escapes de punto, barra o contrabarra, o no está en la lista, devuelve `fallback`.
@@ -131,6 +135,11 @@ export function formatDay(date: Date, withYear = false): string {
 
 export function formatTime(date: Date): string {
   return timeFormatter.format(date);
+}
+
+/** "sáb 26 dic 2026, 15:00", en hora de Argentina. */
+export function formatDateTime(date: Date): string {
+  return `${formatDay(date, true)}, ${formatTime(date)}`;
 }
 
 export const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const;
