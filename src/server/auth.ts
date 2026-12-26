@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
@@ -123,7 +124,8 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-up/email") {
         // Antes de que Better Auth busque el email: sin invitación no hay usuario, email ni diferencia.
         const email = bodyEmail(ctx.body);
-        if (email && !(await canCreateAccount(email))) throw invitationRequired();
+        // Uno mal formado sigue a la validación de Better Auth (400): no puede ser de ninguna cuenta.
+        if (email && z.email().safeParse(email).success && !(await canCreateAccount(email))) throw invitationRequired();
       }
       // Sin "confiar en este dispositivo": cada ingreso pide el segundo factor (CA-03.2).
       if (body && ctx.path.startsWith("/two-factor/verify") && body.trustDevice) {

@@ -155,6 +155,11 @@ describe("registro cerrado (CA-01)", () => {
     expect([await count("user"), outbox().length]).toEqual(before);
   });
 
+  it("un email mal formado sigue dando 400, como antes", async () => {
+    const response = await authCall("/sign-up/email", { name: "X", email: "no-es-email", password: PASSWORD });
+    expect(response.status).toBe(400);
+  });
+
   it("el hook de la base frena la creación aunque se llame a la API del servidor", async () => {
     const email = newEmail();
     await expect(auth.api.signUpEmail({ body: { email, name: "X", password: PASSWORD } })).rejects.toMatchObject({
