@@ -6,3 +6,6 @@ import { createCachedSlugLookup } from "../slug-cache";
  * publicado, suspendido o sin reservas cuentan igual. Eso lo resuelve la página.
  */
 export const slugExists = createCachedSlugLookup(slugIsInUse);
+
+/** Respuesta ya guardada y positiva, sin ir a la base. */
+export const slugIsKnown = (slug: string) => slugExists.isKnown(slug);

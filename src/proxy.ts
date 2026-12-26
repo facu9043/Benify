@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { parseSlug } from "@/domain/slug";
 import { describeError } from "@/server/log";
-import { slugExists } from "@/server/services/slug-exists";
+import { clientIp } from "@/server/security/client-ip";
+import { createMissLimiter } from "@/server/security/miss-limit";
+import { slugExists, slugIsKnown } from "@/server/services/slug-exists";
 
 /**
  * D-45: 404 real para la página pública. Con `cacheComponents` la página ya mandó 200 antes de
@@ -26,11 +28,13 @@ export const config = {
 
 export const NOT_FOUND_HEADER = "x-beni-slug-inexistente";
 
-async function isMissing(rawSlug: string): Promise<boolean> {
-  const parsed = parseSlug(rawSlug);
-  if (!parsed.ok) return true;
+const takeMiss = createMissLimiter();
+
+/** `slug` es null si la dirección no puede ser un negocio. */
+async function isMissing(slug: string | null): Promise<boolean> {
+  if (slug === null) return true;
   try {
-    return !(await slugExists(parsed.slug));
+    return !(await slugExists(slug));
   } catch (error) {
     // Sin base no se puede saber: sigue a la página, que maneja su propio error.
     console.error(`[proxy] no se pudo consultar el slug: ${describeError(error)}`);
@@ -42,6 +46,29 @@ export async function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   // La marca solo la puede poner el Proxy: la que mande el navegador se descarta.
   headers.delete(NOT_FOUND_HEADER);
-  if (await isMissing(request.nextUrl.pathname.split("/")[1] ?? "")) headers.set(NOT_FOUND_HEADER, "1");
+
+  const parsed = parseSlug(request.nextUrl.pathname.split("/")[1] ?? "");
+  const slug = parsed.ok ? parsed.slug : null;
+  // Un negocio ya conocido pasa siempre, aunque la IP haya agotado su cupo de 404.
+  if (slug === null || !slugIsKnown(slug)) {
+    // D-48: sin IP confiable no se limita, para que un solo origen no bloquee a todos.
+    const ip = clientIp(request);
+    const attempt = ip === "desconocida" ? null : takeMiss(ip);
+    if (attempt && "retryAfter" in attempt) return tooManyMisses(attempt.retryAfter);
+    if (await isMissing(slug)) headers.set(NOT_FOUND_HEADER, "1");
+    else attempt?.refund();
+  }
   return NextResponse.next({ request: { headers } });
+}
+
+/** Se corta antes de consultar la base: tampoco sirve para seguir probando nombres. */
+function tooManyMisses(retryAfter: number) {
+  return new NextResponse("Demasiados intentos, probá de nuevo en un rato.", {
+    status: 429,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": String(retryAfter),
+    },
+  });
 }
