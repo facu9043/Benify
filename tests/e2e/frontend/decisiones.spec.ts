@@ -1,7 +1,8 @@
 import path from "node:path";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import sharp from "sharp";
-import { registerVerified, type Actor } from "../support/actor";
+import type { Actor } from "../support/actor";
+import { registerOwner } from "../support/owners";
 import { openSql, Tracker, type Sql } from "../support/db";
 import { linkIn, waitForMessage } from "../support/outbox";
 import { nuevaPersona, objetivos44, revisarAxe, RUN, sinDesborde } from "./ayuda";
@@ -39,7 +40,7 @@ async function persona(browser: Parameters<typeof nuevaPersona>[0], baseURL: str
   const actor = await nuevaPersona(browser, baseURL, `${label}-${sufijo(info)}`, info);
   actores.push(actor);
   await actor.page.goto("/");
-  await registerVerified(actor, tracker, nombre);
+  await registerOwner(sql, actor, tracker, nombre);
   return actor;
 }
 

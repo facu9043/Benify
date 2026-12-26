@@ -2,7 +2,8 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { registerVerified, type Actor } from "../support/actor";
+import type { Actor } from "../support/actor";
+import { registerOwner } from "../support/owners";
 import { openSql, Tracker, type Sql } from "../support/db";
 import { linkIn, waitForMessage } from "../support/outbox";
 import { campos16, nuevaPersona, objetivos44, revisarAxe, RUN, sinDesborde } from "./ayuda";
@@ -84,7 +85,7 @@ test("cada pantalla: axe, responsive, 44px y 16px en celular", async ({ browser,
   const ids = { business: "", owner: "", lucho: "", fede: "", corte: "" };
   await test.step("datos de ejemplo por la API", async () => {
     await dueno.page.goto("/");
-    await registerVerified(dueno, tracker, "Tomás Ríos");
+    await registerOwner(sql, dueno, tracker, "Tomás Ríos");
     const b = await dueno.post("/api/v1/panel/business", {
       name: "Barbería Ombú",
       slug: `fe-rec-${RUN}-${s}`,
@@ -127,7 +128,7 @@ test("cada pantalla: axe, responsive, 44px y 16px en celular", async ({ browser,
     ).toBe(201);
 
     await pro.page.goto("/");
-    await registerVerified(pro, tracker, "Luciano Paz");
+    await registerOwner(sql, pro, tracker, "Luciano Paz", { canOwnBusiness: false });
     expect((await dueno.post(`/api/v1/panel/professionals/${ids.lucho}/invite`, { email: pro.email })).status).toBe(201);
     const mail = await waitForMessage(pro.email, "Te invitaron");
     tracker.files.push(mail.file);
@@ -249,7 +250,7 @@ test("cada pantalla: axe, responsive, 44px y 16px en celular", async ({ browser,
     const nuevo = await nuevaPersona(browser, baseURL!, `rec-alta-${s}`, testInfo);
     actores.push(nuevo);
     await nuevo.page.goto("/");
-    await registerVerified(nuevo, tracker, "Nadia Suárez");
+    await registerOwner(sql, nuevo, tracker, "Nadia Suárez");
     await nuevo.page.goto("/panel/alta");
     await nuevo.page.getByLabel("Nombre del negocio").fill("Nácar Uñas");
     await nuevo.page.getByLabel("Dirección de tu página").fill(`fe-rec-${RUN}-${s}`);

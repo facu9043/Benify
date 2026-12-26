@@ -2,7 +2,8 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import sharp from "sharp";
-import { registerVerified, type Actor } from "../support/actor";
+import type { Actor } from "../support/actor";
+import { registerOwner } from "../support/owners";
 import { openSql, Tracker, type Sql } from "../support/db";
 import { campos16, nuevaPersona, objetivos44, revisarAxe, RUN, sinDesborde } from "./ayuda";
 
@@ -413,7 +414,7 @@ test("reservas pausadas (página) y 423 al confirmar", async ({ browser, baseURL
   const cliente = await nuevaPersona(browser, baseURL!, `res-cliente-${s}`, info);
   actores.push(dueno, cliente);
   await dueno.page.goto("/");
-  await registerVerified(dueno, tracker, `Dueña ${MARCA}`);
+  await registerOwner(sql, dueno, tracker, `Dueña ${MARCA}`);
 
   const crear = async (sufijo: string, nombre: string) => {
     const slug = `fe-${RUN}-${sufijo}-${s}`;

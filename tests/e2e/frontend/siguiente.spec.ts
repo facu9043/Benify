@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { registerVerified, type Actor } from "../support/actor";
+import type { Actor } from "../support/actor";
+import { registerOwner } from "../support/owners";
 import { openSql, Tracker, type Sql } from "../support/db";
 import { nuevaPersona, PASSWORD, RUN } from "./ayuda";
 
@@ -61,7 +62,7 @@ test("ingresar con `siguiente` malicioso termina en /panel, dentro de BENi", asy
   actores.push(persona);
   const salidas = await vigilarSalidas(persona);
   await persona.page.goto("/");
-  await registerVerified(persona, tracker, "Persona Redirección");
+  await registerOwner(sql, persona, tracker, "Persona Redirección");
   const origen = new URL(baseURL!).origin;
 
   for (const payload of MALICIOSOS) {
@@ -74,7 +75,7 @@ test("ingresar con `siguiente=/invitacion/x` vuelve a esa invitación", async ({
   const persona = await nuevaPersona(browser, baseURL!, "sig-ok", testInfo);
   actores.push(persona);
   await persona.page.goto("/");
-  await registerVerified(persona, tracker, "Persona Invitada");
+  await registerOwner(sql, persona, tracker, "Persona Invitada");
 
   await ingresarCon(persona.page, persona, "/invitacion/x");
   await expect(persona.page).toHaveURL(`${new URL(baseURL!).origin}/invitacion/x`);
@@ -85,7 +86,7 @@ test("/panel/elegir con `siguiente` malicioso abre /panel al elegir negocio", as
   actores.push(dueno);
   const salidas = await vigilarSalidas(dueno);
   await dueno.page.goto("/");
-  await registerVerified(dueno, tracker, "Dueño Dos Locales");
+  await registerOwner(sql, dueno, tracker, "Dueño Dos Locales");
   for (const [n, nombre] of [
     [1, "Ombú Barbería"],
     [2, "Ombú Palermo"],

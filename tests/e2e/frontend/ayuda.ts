@@ -1,9 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { Actor, ipFor, PASSWORD } from "../support/actor";
-import type { Tracker } from "../support/db";
-import { linkIn, waitForMessage } from "../support/outbox";
+import type { Sql, Tracker } from "../support/db";
+import { createAccount } from "../support/owners";
 
 export { PASSWORD };
 
@@ -42,26 +42,84 @@ export async function nuevaPersona(browser: Browser, baseURL: string, label: str
   return actor;
 }
 
-/** Registro por pantalla, verificación con el link de la bandeja local e ingreso por pantalla. */
-export async function registrarseYEntrar(page: Page, actor: Actor, tracker: Tracker, nombre: string) {
-  await page.goto("/registro");
-  await page.getByLabel("Tu nombre").fill(nombre);
-  await page.getByLabel("Email").fill(actor.email);
-  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Crear mi cuenta" }).click();
-  await expect(page).toHaveURL(/\/registro\/revisa-tu-email/);
-  await expect(page.getByRole("heading", { name: "Revisá tu email" })).toBeVisible();
-  await expect(page.getByText(actor.email)).toBeVisible();
+export interface InvitacionDeDueno {
+  id: string;
+  token: string;
+  path: string;
+}
 
-  const mensaje = await waitForMessage(actor.email, "Confirmá tu email");
-  tracker.files.push(mensaje.file);
-  await page.goto(linkIn(mensaje));
-  await expect(page).toHaveURL(/\/ingresar\?verificado=1/);
-  await expect(page.getByText("Tu email quedó confirmado")).toBeVisible();
+/**
+ * Invitación de dueño escrita directo en la base, con un token conocido (el servidor guarda solo su
+ * SHA-256). Sirve para los estados que no se pueden provocar desde la pantalla (vencida, aceptada,
+ * "no se pudo enviar"). `creadorId` es el usuario que figura como quien invitó.
+ */
+export async function invitacionDeDueno(
+  sql: Sql,
+  datos: {
+    email: string;
+    creadorId: string;
+    name?: string | null;
+    businessName?: string | null;
+    category?: string | null;
+    vence?: Date;
+    status?: "pendiente" | "aceptada" | "cancelada";
+    sendStatus?: "enviado" | "fallido";
+  },
+): Promise<InvitacionDeDueno> {
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const vence = datos.vence ?? new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const [row] = await sql<{ id: string }[]>`
+    insert into owner_invitation (email, name, business_name, category, token_hash, status, send_status, expires_at, last_sent_at, created_by,
+      cancelled_at, cancel_reason, accepted_at)
+    values (${datos.email.toLowerCase()}, ${datos.name ?? null}, ${datos.businessName ?? null}, ${datos.category ?? null}, ${tokenHash},
+      ${datos.status ?? "pendiente"}, ${datos.sendStatus ?? "enviado"}, ${vence}, ${new Date(vence.getTime() - 24 * 60 * 60 * 1000)},
+      ${datos.creadorId}, ${datos.status === "cancelada" ? new Date() : null}, ${datos.status === "cancelada" ? "Cargada por la prueba" : null},
+      ${datos.status === "aceptada" ? new Date() : null})
+    returning id`;
+  return { id: row!.id, token, path: `/invitacion-negocio/${token}` };
+}
 
-  await page.getByLabel("Email").fill(actor.email);
-  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Ingresar", exact: true }).click();
+/** Usuario que figura como quien creó invitaciones de prueba. */
+export async function creadorDeInvitaciones(sql: Sql, tracker: Tracker): Promise<string> {
+  const id = await createAccount(sql, { email: `fe-creador-${randomUUID().slice(0, 8)}@example.com`, canOwnBusiness: false, isSuperAdmin: true });
+  tracker.userIds.push(id);
+  return id;
+}
+
+/**
+ * Pedidos e invitaciones de dueño de la prueba: hay que borrarlos antes que a los usuarios
+ * (`access_request.resolved_by` y `owner_invitation.created_by` apuntan a `user`). Solo por email o por id.
+ */
+export async function limpiarInvitaciones(sql: Sql, tracker: Tracker, emails: string[]) {
+  const lower = emails.map((e) => e.toLowerCase());
+  if (lower.length > 0) {
+    await sql`delete from access_request where email in ${sql(lower)}`;
+    await sql`delete from owner_invitation where email in ${sql(lower)}`;
+  }
+  if (tracker.userIds.length > 0) {
+    await sql`delete from access_request where resolved_by in ${sql(tracker.userIds)}`;
+    await sql`delete from owner_invitation where created_by in ${sql(tracker.userIds)}`;
+    await sql`delete from two_factor where user_id in ${sql(tracker.userIds)}`;
+  }
+}
+
+/**
+ * Alta de un dueño por pantalla (D-61: el registro está cerrado): invitación en la base, link,
+ * "Continuar", "Creá tu cuenta" y "Activar mi cuenta". Queda con sesión en `/panel/alta`.
+ */
+export async function registrarseYEntrar(page: Page, actor: Actor, tracker: Tracker, nombre: string, sql: Sql) {
+  const creador = await creadorDeInvitaciones(sql, tracker);
+  const invitacion = await invitacionDeDueno(sql, { email: actor.email, creadorId: creador, name: nombre });
+  await page.goto(invitacion.path);
+  await expect(page.getByRole("heading", { name: "Te invitaron a BENi" })).toBeVisible();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { name: "Creá tu cuenta" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue(actor.email.toLowerCase());
+  await expect(page.getByLabel("Nombre y apellido")).toHaveValue(nombre);
+  await page.getByLabel("Elegí una contraseña").fill(PASSWORD);
+  await page.getByLabel("Repetí la contraseña").fill(PASSWORD);
+  await page.getByRole("button", { name: "Activar mi cuenta" }).click();
 }
 
 export async function idDeUsuario(actor: Actor): Promise<string> {

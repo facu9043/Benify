@@ -2,7 +2,8 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Browser, type Page, type Response, type TestInfo } from "@playwright/test";
 import sharp from "sharp";
-import { registerVerified, type Actor } from "../support/actor";
+import type { Actor } from "../support/actor";
+import { registerOwner } from "../support/owners";
 import { openSql, Tracker, type Sql } from "../support/db";
 import { linkIn, waitForMessage } from "../support/outbox";
 import { campos16, nuevaPersona, objetivos44, revisarAxe, RUN, sinDesborde } from "./ayuda";
@@ -124,7 +125,7 @@ async function dueno(browser: Browser, baseURL: string, info: TestInfo) {
   const actor = await nuevaPersona(browser, baseURL, `ges-dueno-${sufijo(info)}`, info);
   actores.push(actor);
   await actor.page.goto("/");
-  await registerVerified(actor, tracker, `Dueño ${MARCA}`);
+  await registerOwner(sql, actor, tracker, `Dueño ${MARCA}`);
   duenos.set(clave, actor);
   return actor;
 }
