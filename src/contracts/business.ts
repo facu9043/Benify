@@ -60,7 +60,9 @@ export const updateBusinessSchema = z
   .partial();
 
 export const brandColorSchema = z.strictObject({
-  brandColor: inputText()
+  // Sin `inputText`: no se recorta, y el patrón anclado ya rechaza cualquier otro carácter.
+  brandColor: z
+    .string()
     .regex(/^#[0-9a-fA-F]{6}$/, "Usá un color con el formato #RRGGBB")
     .transform((value) => value.toLowerCase()),
 });
