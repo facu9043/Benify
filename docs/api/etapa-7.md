@@ -400,3 +400,14 @@ B = bloquea dibujar o probar un estado; I = importante; M = menor. Los textos nu
 
 **Lo que no cambia**
 `actions` y `reason` alcanzan para decidir los botones sin calcular plazos en la pantalla. Cuando la pantalla se queda abierta mucho tiempo, el `409 ACTION_NOT_ALLOWED` se resuelve volviendo a pedir el GET (tabla de estados).
+
+### Decisiones del Líder sobre la revisión de Frontend (2026-12-26)
+Se aceptan F1–F16 con sus propuestas. Precisiones:
+- F1: `appointment.clientFirstName` (primera palabra) en lugar de `clientName`.
+- F2–F4: mismas formas y reglas que la API pública (`brand` como objeto, convención de precio pública, WhatsApp solo celular filtrado en el servidor).
+- F5: `appointment.hasEmail: boolean`. F6: `business.bookingOpen`.
+- F7: texto "acepta cambios hasta N horas antes" y, con 0, "acepta cambios hasta el horario del turno" (texto nuevo, se informa al Director).
+- F8: sin `cancelledBy`; `asistio` y `no_vino` se exponen como `realizado`.
+- F10 (resuelve el bloqueo): al reprogramar, el token usado en el pedido sigue válido y su `expires_at` se actualiza a `ends_at` nuevo + 7 días; los demás se revocan; se emite uno nuevo para el email. La respuesta trae `manageUrl` nuevo y la pantalla reemplaza la URL (history.replaceState) y, si no hay email o no se envió, lo muestra para copiar. El texto de la maqueta "el anterior ya no sirve" se reemplaza por "Guardá este link para volver a tu turno" (texto nuevo, se informa al Director).
+- F11–F13, F15, F16: como propone Frontend. F14: se actualizan esos E2E.
+- F9: sin cambios por ahora (una sola zona).
