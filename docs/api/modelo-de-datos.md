@@ -86,7 +86,7 @@ Slugs reservados (no se permiten): `admin`, `api`, `panel`, `login`, `logout`, `
 Tramos del mismo profesional y día no se superponen: restricción de exclusión o validación en servidor + prueba (Backend decide y lo anota).
 
 ### time_off (bloqueos)
-| id · business_id · professional_id uuid null (null = todo el negocio) · starts_at timestamptz · ends_at timestamptz · kind enum `time_off_kind` (`bloqueo`, `vacaciones`, `feriado`) · reason text null (≤ 120) · check `starts_at < ends_at` |
+| id · business_id · professional_id uuid null (null = todo el negocio) · starts_at timestamptz · ends_at timestamptz · kind enum `time_off_kind` (`bloqueo`, `vacaciones`, `feriado`) · reason text null (≤ 120) · created_by text null (fk `user`, `on delete set null`; DIR-02: quién lo cargó; null en los bloqueos anteriores, que solo borra el dueño) · check `starts_at < ends_at` |
 
 ### client
 | id · business_id · name (≤ 80) · phone_e164 text not null · phone_key (columna generada: 10 dígitos área+número, sin 54 ni 9; D-39) · email text null · internal_note text null (≤ 500) · anonymized_at timestamptz null · created_at, updated_at · unique (business_id, phone_e164) · unique (business_id, phone_key) · unique (business_id, id) |

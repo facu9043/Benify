@@ -15,7 +15,7 @@ Fuera de alcance: todo lo de pagos (decisión del Director 2026-12-26), reservas
 - Respuestas en `camelCase`. Horas de horario `"HH:MM"` (24 h). Fechas-hora ISO 8601 con offset.
 - Error nuevo: `409 NO_ACTIVE_BUSINESS` (usuario sin negocio activo elegido o sin negocios).
 - El fin de la prueba no bloquea nada: la suscripción se crea en `prueba` con `trial_ends_at`; no hay chequeos de vencimiento (interpretación del Líder 2026-12-26).
-- Negocio `suspendida` (pregunta K, aprobada por el Director 2026-12-26): panel en solo lectura. Toda mutación de `/api/v1/panel/*` sobre ese negocio → `403 READ_ONLY`; los GET y la vista previa de color siguen. No afecta el alta de otro negocio ni el cambio de negocio activo.
+- Negocio `suspendida` (pregunta K, aprobada por el Director 2026-12-26): panel en solo lectura. Toda mutación de `/api/v1/panel/*` sobre ese negocio → `403 READ_ONLY`; los GET y la vista previa de color siguen. No afecta el cambio de negocio activo. El alta de otro negocio se rechaza para su dueño (DIR-01, `403 OWNER_SUSPENDED`).
 
 ## 1. Cuentas (Better Auth, `/api/auth/*`)
 
@@ -41,9 +41,10 @@ Endpoints de Better Auth (`sign-up/email`, `sign-in/email`, `sign-out`, `get-ses
   "contactEmail": null, "description": null }
 ```
 - `slug`: `parseSlug` (trim, minúsculas, formato, reservados D-19). Tomado o reservado → `409 SLUG_TAKEN`.
-- Teléfonos (D-38, lógica en `src/domain/phone.ts`): `+54 9`, nacional con 15 o nacional sin 15 → celular `+549…`; `+54` (o `0054`, `54`) sin 9 ni 15 → fijo `+54…`; sin código de área → `VALIDATION_ERROR`. `phone` acepta fijos; `whatsapp` solo celulares.
+- Teléfonos (D-38, lógica en `src/domain/phone.ts`): `+54 9`, nacional con 15 o nacional sin 15 → celular `+549…`; `+54` (o `0054`, `54`) sin 9 ni 15 → fijo `+54…`; sin código de área → `VALIDATION_ERROR`; con prefijo de otro país (`+` que no es `+54`, `00` que no es `0054`) → `422 VALIDATION_ERROR` "Por ahora solo aceptamos teléfonos de Argentina." (DIR-03; vale también en el PATCH y en la reserva pública). `phone` acepta fijos; `whatsapp` solo celulares.
 - En una transacción crea: `business` (colores por defecto), `membership` (`dueno`), un `professional` con el nombre del usuario vinculado a la membresía, `subscription` (`prueba`, `trial_ends_at = now + plan.trial_days`), y fija `session.activeBusinessId`.
 - 201 → `BusinessDto`.
+- DIR-01: si el usuario es `dueno` de algún negocio con suscripción `suspendida` → `403 OWNER_SUSPENDED`, "Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro." (un profesional de un negocio suspendido sí puede crear).
 
 ### `GET /api/v1/panel/business`, `PATCH /api/v1/panel/business` (dueño)
 PATCH acepta subconjunto de: `name, category, description, address, phone, whatsapp, instagram, contactEmail, slotIntervalMin, bufferMin, minAdvanceMin, maxAdvanceDays, cancelLimitHours, reminderEnabled, reminderHoursBefore, maxFuturePerPhone, showPrices, onlineBookingEnabled` con los rangos del modelo de datos. `slug` no se acepta (decisión 26) → `VALIDATION_ERROR` si viene.
@@ -64,7 +65,7 @@ PATCH acepta subconjunto de: `name, category, description, address, phone, whats
 200 `{ "slug": "barberia-pulgar", "available": false, "reason": "taken" | "reserved" | "invalid" | null }`. Rate limit 30/min por usuario.
 
 ### `GET /api/v1/panel/me`, `PUT /api/v1/panel/active-business`
-`me`: `{ user: { id, name, email, emailVerified }, memberships: [{ businessId, businessName, slug, role, suspended }], activeBusinessId }`. Sin datos de suscripción/pagos salvo `suspended` (D-42: el negocio está en solo lectura).
+`me`: `{ user: { id, name, email, emailVerified }, memberships: [{ businessId, businessName, slug, role, suspended }], activeBusinessId, canCreateBusiness }`. `canCreateBusiness` es `false` solo por DIR-01 (no refleja email sin verificar ni el límite diario de altas). Sin datos de suscripción/pagos salvo `suspended` (D-42: el negocio está en solo lectura).
 `PUT { businessId }`: solo si hay membresía (si no, 404); actualiza la sesión.
 
 ### Color de marca: `POST /api/v1/panel/business/brand/preview` y `PUT /api/v1/panel/business/brand` (dueño)
@@ -124,9 +125,9 @@ Token mal formado, desconocido o reemplazado → 404 `NOT_FOUND`; vencido o usad
 |---|---|---|
 | `GET /api/v1/panel/time-off?from=YYYY-MM-DD&to=YYYY-MM-DD` | dueño (todos); profesional (propios + del negocio) | `[TimeOffDto]`, rango ≤ 366 días |
 | `POST /api/v1/panel/time-off` | dueño; profesional (solo su `professionalId`, HU-PRO-03) | `{ professionalId: uuid \| null, startsAt, endsAt, kind, reason? }` o atajo `{ professionalId, allDay: true, date: "2027-01-01", kind, reason? }` (00:00–24:00 en la zona del negocio). `feriado` exige `professionalId` null. Profesional sobre otro del negocio o sobre todo el negocio → 403; id de otro negocio → 404 |
-| `DELETE /api/v1/panel/time-off/{id}` | dueño; profesional (solo bloqueos de su `professionalId`) | 204; bloqueo del negocio o de otro profesional → 403; de otro negocio → 404 |
+| `DELETE /api/v1/panel/time-off/{id}` | dueño (todos); profesional (solo los de su `professionalId` que cargó él, DIR-02) | 204; del negocio, de otro profesional, cargado por otro o sin autor → `403 FORBIDDEN` "Solo podés quitar bloqueos que cargaste vos."; de otro negocio → 404 |
 
-`TimeOffDto`: `{ id, professionalId, startsAt, endsAt, kind, reason }`.
+`TimeOffDto`: `{ id, professionalId, startsAt, endsAt, kind, reason, canDelete }`. `canDelete` sale de la misma función que autoriza el DELETE (`src/domain/time-off.ts`). No contempla el negocio suspendido: ahí todo DELETE da `READ_ONLY` (ver `suspended`).
 
 ## 5. Adaptadores (D-27)
 

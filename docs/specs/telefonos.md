@@ -13,5 +13,6 @@ Fuente: Product Owner, consulta del Líder del 2026-12-26 (QA OBS-4 y OBS-9). Im
 - CA-TEL-09: un fijo en el campo WhatsApp del negocio se rechaza con "WhatsApp necesita un número de celular. Escribilo así: 11 5555-0000 o +54 9 11 5555 0000" y el valor anterior queda igual.
 - CA-TEL-10: un cliente con fijo puede reservar; no se le muestra botón de WhatsApp para ese número (etapa 6 y panel).
 - CA-TEL-11: la validación de CA-TEL-09 también rige para envíos hechos a mano.
+- CA-TEL-12 (DIR-03, solo Argentina): un número que empieza con `+` y no es `+54`, o con `00` y no es `0054` (p. ej. `+1 212 555 0000`, `+34 600 000 000`, `0034 600000000`, `+598 99 123 456`), se rechaza con `422` y el mensaje de campo "Por ahora solo aceptamos teléfonos de Argentina.", en el teléfono del cliente al reservar, el teléfono del negocio y el WhatsApp. No se guarda nada.
 
-Riesgos aceptados: un fijo escrito sin +54 (`011 4555-1234`) se toma como celular; un celular escrito con +54 y sin 9 queda como fijo. Pregunta abierta al Director: teléfonos extranjeros de clientes (hoy no se aceptan).
+Riesgos aceptados: un fijo escrito sin +54 (`011 4555-1234`) se toma como celular; un celular escrito con +54 y sin 9 queda como fijo. Los teléfonos extranjeros no se aceptan (DIR-03, cierra la pregunta abierta).

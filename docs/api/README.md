@@ -21,8 +21,10 @@ Modelo de datos: `docs/api/modelo-de-datos.md`. Specs: `docs/specs/v1.md`.
 | HTTP | code | Cuándo |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Entrada inválida (`fields` por campo) |
+| 422 | `VALIDATION_ERROR` | Teléfono de otro país (DIR-03, CA-TEL-12); mismo formato con `fields` |
 | 401 | `UNAUTHENTICATED` | Sin sesión |
 | 403 | `FORBIDDEN` | Rol insuficiente (dentro de su propio negocio) |
+| 403 | `OWNER_SUSPENDED` | Alta de negocio siendo dueño de uno suspendido (DIR-01) |
 | 403 | `READ_ONLY` | Suscripción vencida/suspendida: panel solo lectura (HU-SUS-05) |
 | 404 | `NOT_FOUND` | No existe o es de otro negocio |
 | 409 | `SLOT_TAKEN` | Hueco ocupado (incluye violación de `appointment_no_overlap`) |
