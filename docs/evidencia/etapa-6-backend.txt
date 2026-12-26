@@ -1,0 +1,116 @@
+# Etapa 6 - Backend - evidencia (2026-12-26, rama etapa-6/backend, commit de codigo 4193c44)
+
+===== npm run lint (salida 0)
+
+> beni@0.1.0 lint
+> eslint
+
+
+===== npm run typecheck (salida 0)
+
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+
+===== npm run test (salida 0)
+
+> beni@0.1.0 test
+> vitest run --project unit
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+
+ Test Files  8 passed (8)
+      Tests  163 passed (163)
+   Start at  03:15:27
+   Duration  803ms (import 56%, tests 29%, transform 9%, worker 5%)
+
+
+===== npm run test:db (salida 0)
+
+> beni@0.1.0 test:db
+> vitest run --project db
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+
+ Test Files  13 passed (13)
+      Tests  365 passed (365)
+   Start at  03:15:29
+   Duration  109.33s (tests 87%, import 13%, transform 1%)
+
+
+===== npm run build (salida 0)
+├ ƒ /api/auth/[...all]
+├ ƒ /api/cron/maintenance
+├ ƒ /api/v1/invitations/[token]/accept
+├ ƒ /api/v1/panel/active-business
+├ ƒ /api/v1/panel/business
+├ ƒ /api/v1/panel/business/brand
+├ ƒ /api/v1/panel/business/brand/preview
+├ ƒ /api/v1/panel/business/images/[kind]
+├ ƒ /api/v1/panel/business/slug-check
+├ ƒ /api/v1/panel/me
+├ ƒ /api/v1/panel/professionals
+├ ƒ /api/v1/panel/professionals/[id]
+├ ƒ /api/v1/panel/professionals/[id]/invite
+├ ƒ /api/v1/panel/professionals/[id]/photo
+├ ƒ /api/v1/panel/professionals/[id]/schedule
+├ ƒ /api/v1/panel/professionals/[id]/services
+├ ƒ /api/v1/panel/services
+├ ƒ /api/v1/panel/services/[id]
+├ ƒ /api/v1/panel/services/[id]/professionals
+├ ƒ /api/v1/panel/time-off
+├ ƒ /api/v1/panel/time-off/[id]
+├ ƒ /api/v1/public/[slug]
+├ ƒ /api/v1/public/[slug]/appointments
+├ ƒ /api/v1/public/[slug]/availability
+└ ƒ /media/[...key]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+===== npm run test:e2e (salida 0)
+[WebServer] [auth] haveIBeenPwned no respondió; se acepta la contraseña sin verificar (D-26)
+[WebServer] [auth] Rate limiting could not determine a client IP and is falling back to a single shared per-path bucket. Ensure your runtime forwards a trusted client IP header, then set `advanced.ipAddress.ipAddressHeaders` or `advanced.ipAddress.trustedProxies` so the address can be resolved.
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Reset Password: User not found
+[WebServer] [auth] User not found
+[WebServer] [auth] User not found
+[WebServer] [auth] User not found
+[WebServer] [auth] User not found
+[WebServer] [auth] User not found
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] Invalid password
+[WebServer] [auth] User not found
+[WebServer] [auth] Invalid redirectURL: https://evil.example/robar
+[WebServer] [auth] Invalid redirectURL: //evil.example/robar
+[WebServer] [auth] Invalid redirectURL: http://127.0.0.1.evil.example/x
+[WebServer] [auth] Invalid redirectURL: http://127.0.0.1:9999/ingresar/restablecer
+[WebServer] [auth] Invalid redirectURL: [email]
+[WebServer] [auth] Invalid redirectURL: /\evil.example
+[WebServer] [auth] Invalid redirectURL: javascript:alert(1)
+
+  108 skipped
+  96 passed (1.5m)
+
+===== rendimiento del motor (vitest --reporter=verbose)
+computeAvailability 14 dias x 10 profesionales x grilla 10 min: mediana 8.2 ms (5 corridas, meta < 50 ms; solo el motor, sin base ni HTTP)
+
+===== slug con NUL antes del arreglo
+[api] error no previsto | postgres 22021
+AssertionError: expected 500 to be 404 (publico.test.ts, 'un slug imposible'); con el arreglo, pasa.
