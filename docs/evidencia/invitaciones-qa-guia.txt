@@ -1,0 +1,167 @@
+Validacion de docs/PROBAR-EN-TU-PC.md. Copia limpia de la rama (clon en carpeta temporal, commit 6930439; codigo de app = c861eed), proyecto Docker beni-qa-guia con volumen nuevo en 5433, app en 127.0.0.1:3135 en vez de 3100. .env.local armado desde .env.example con BETTER_AUTH_URL=http://127.0.0.1:3135 (no se leyo el .env.local del Director). Contrasenas y emails ficticios.
+
+== Levantar ==
+$ npm ci  -> exit 0 (aviso de npm audit: 4 moderadas; install-scripts sin aprobar para esbuild)
+$ git branch --show-current
+invitaciones/duenos
+$ npm run db:up
+
+> beni@0.1.0 db:up
+> docker compose up -d --wait db
+
+ Volume beni-qa-guia_beni_pgdata Creating 
+ Volume beni-qa-guia_beni_pgdata Creating 
+ Network beni-qa-guia_default Creating 
+ Network beni-qa-guia_default Creating 
+ Volume beni-qa-guia_beni_pgdata Created 
+ Volume beni-qa-guia_beni_pgdata Created 
+ Network beni-qa-guia_default Created 
+ Network beni-qa-guia_default Created 
+ Container beni-qa-guia-db-1 Creating 
+ Container beni-qa-guia-db-1 Created 
+ Container beni-qa-guia-db-1 Starting 
+ Container beni-qa-guia-db-1 Started 
+ Container beni-qa-guia-db-1 Waiting 
+ Container beni-qa-guia-db-1 Healthy 
+[exit 0]
+$ npm run db:migrate
+
+> beni@0.1.0 db:migrate
+> tsx scripts/migrate.ts
+
+◇ injected env (16) from .env.local
+Migraciones aplicadas
+[exit 0]
+$ npm run db:seed
+
+> beni@0.1.0 db:seed
+> tsx scripts/seed.ts
+
+◇ injected env (16) from .env.local
+plan BENi creado
+demo-barberia: creado
+demo-unas: creado
+demo-pestanas: creado
+[exit 0]
+$ npm run dev -- -p 3135
+- Local:         http://127.0.0.1:3135
+✓ Ready in 482ms
+$ npm run cron:local
+> beni@0.1.0 cron:local
+> tsx scripts/cron-local.ts
+Llamando a http://127.0.0.1:3135/api/cron/notifications cada 60 s. Ctrl+C para cortar.
+06:49:32 cron de emails: la app no responde en http://127.0.0.1:3135
+06:50:32 cron de emails: 200 {"processed":0,"sent":0,"failed":0,"skipped":0}
+06:51:32 cron de emails: 200 {"processed":0,"sent":0,"failed":0,"skipped":0}
+
+== Usuario de administracion (scripts en tests/qa-guia/) ==
+$ npm run admin:crear   (sin terminal interactiva)
+
+> beni@0.1.0 admin:crear
+> tsx scripts/crear-admin.ts
+
+Este comando es interactivo: ejecutalo en una terminal (PowerShell o Windows Terminal).
+[exit 1]
+
+$ npm run admin:crear   (TTY simulada; respuestas por tuberia)
+
+> beni@0.1.0 admin:crear
+> tsx scripts/crear-admin.ts
+
+Email: no-es-email
+Ingresá un email válido.
+Email: director.qa@example.com
+Nombre y apellido: Director QA
+Contraseña (10 caracteres o más, no se ve al escribir): 
+La contraseña tiene que tener entre 10 y 128 caracteres.
+Contraseña (10 caracteres o más, no se ve al escribir): 
+Repetí la contraseña: 
+Las contraseñas no coinciden.
+Contraseña (10 caracteres o más, no se ve al escribir): 
+Repetí la contraseña: 
+
+Listo. Entrá en http://127.0.0.1:3135/ingresar con ese email.
+En el primer ingreso vas a configurar la verificación en dos pasos (necesitás una app de autenticación).
+
+[exit 0]
+
+$ npm run admin:crear   (segunda vez)
+
+> beni@0.1.0 admin:crear
+> tsx scripts/crear-admin.ts
+
+Ya existe un super-admin: no se crea otro.
+
+[exit 1]
+
+== Recorrido en Chromium (tests/qa-guia/guia.mjs) ==
+OK    Abrir http://127.0.0.1:PUERTO -> 200 "BENi"
+OK    Ingresar y configurar la verificación en dos pasos (clave escrita a mano) -> 10 códigos de respaldo; lista vacía "No hay pedidos nuevos."
+OK    Como cliente: reservar en /demo-barberia (celular emulado)
+OK    Como cliente: reservar en /demo-unas (celular emulado)
+OK    Como cliente: reservar en /demo-pestanas (celular emulado)
+OK    El link de la confirmación permite ver y cancelar
+OK    /no-existe muestra "No encontramos este negocio"
+OK    Amigo: /registro muestra "Solicitar acceso" y envía amigo@example.com
+OK    Admin: el pedido aparece y se toca "Invitar"
+OK    Existe "Invitaciones" -> "Invitar por email"
+      archivo: 2026-12-26T21-50-38-083Z-5292a379-633f-40d1-b6c0-7823709e0cdf.json
+      línea:   "text": "Hola Amigo Guia,\n\nTe invitamos a usar BENi para los turnos de tu negocio. Tocá el botón para crear tu cuenta.\n\nAceptar la invitación: http://127.0.0.1:3135/invitacion-negocio/…AbdsTNpc\n\nEl link vence en 24 horas y se puede usar una sola vez. Si no lo esperabas, ignorá este mensaje."
+OK    El archivo más nuevo de .data\outbox tiene la línea "text" con el link -> lo que dice la guía que se copie tiene 184 caracteres; el link real tiene 84
+FALLA Pegar en incógnito lo copiado tal como dice la guía y ver la invitación
+      locator.waitFor: Timeout 30000ms exceeded.
+      Call log:
+        - waiting for getByRole('heading', { name: /Te invitaron a BENi|Esta invitación venció o ya se usó/ }) to be visible
+      
+OK    Con el link bien cortado: Continuar, nombre y contraseña, llegar al alta (datos precargados) -> precargado "La Navaja"
+OK    La agenda dice Próximamente
+OK    Cargar servicios (pantalla Servicios)
+OK    Existe la sección "Horarios" -> Horarios
+OK    Existe la sección "Bloqueos y feriados" -> Bloqueos y feriados
+OK    Existe la sección "Equipo" -> Equipo
+OK    Existe la sección "Mi página y color" -> Mi página y color
+OK    Cargar servicio y horario (por la API de la sesión) y reservar en la página propia
+
+Pasos con falla: 1: Pegar en incógnito lo copiado tal como dice la guía y ver la invitación
+
+== Link pegado tal como dice la guia (captura invitaciones-qa-guia-link-literal.png) ==
+status 404 | h1: No encontramos este negocio
+ruta pedida: /invitacion-negocio/…AbdsTNpc/n/nEl%20link%20vence%20en%2024%20horas%20y%20se%20puede%20usar%20una%20sola%20vez.%20Si%20no%20lo%20esperabas,%20ignor%C3%A1%20este%20mensaje.
+
+== Si .env.local trae localhost (como .env.example) ==
+BETTER_AUTH_URL=http://localhost:3135, abriendo http://127.0.0.1:3135: sign-in 403 {"message":"Invalid origin","code":"INVALID_ORIGIN"}
+   pantalla: Ingresá a tu panel Algo salió mal. Probá de nuevo. Email Contraseña ¿Te olvidaste la contraseña? Ingresar ¿No tenés cuenta? Solicitar acceso
+BETTER_AUTH_URL=http://localhost:3135, abriendo http://localhost:3135: sign-in 200 {"twoFactorRedirect":true,"twoFactorMethods":["totp"]}
+   pantalla: Verificación en dos pasos Abrí tu app de autenticación y escribí el código de 6 números que muestra para BENi. Código de 6 números Verificar Usar un c
+
+== Apagar ==
+$ npm run db:down
+
+> beni@0.1.0 db:down
+> docker compose down
+
+ Container beni-qa-guia-db-1 Stopping 
+ Container beni-qa-guia-db-1 Stopped 
+ Container beni-qa-guia-db-1 Removing 
+ Container beni-qa-guia-db-1 Removed 
+ Network beni-qa-guia_default Removing 
+ Network beni-qa-guia_default Removed 
+[exit 0]
+$ npm run db:up
+
+> beni@0.1.0 db:up
+> docker compose up -d --wait db
+
+ Network beni-qa-guia_default Creating 
+ Network beni-qa-guia_default Creating 
+ Network beni-qa-guia_default Created 
+ Network beni-qa-guia_default Created 
+ Container beni-qa-guia-db-1 Creating 
+ Container beni-qa-guia-db-1 Created 
+ Container beni-qa-guia-db-1 Starting 
+ Container beni-qa-guia-db-1 Started 
+ Container beni-qa-guia-db-1 Waiting 
+ Container beni-qa-guia-db-1 Healthy 
+[exit 0]
+datos que quedaron (usuarios|negocios|turnos):
+2|4|4
