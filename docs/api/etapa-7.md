@@ -248,3 +248,67 @@ Reglas:
 
 ## 9. Revisión del contrato
 (Backend y Frontend anotan acá sus observaciones antes de construir; el Líder decide y actualiza el contrato.)
+
+### Backend (2026-12-26), contra el código de `etapa-7/decisiones`
+
+B = bloquea construir (decidir antes); I = importante; M = menor. Sin respuesta del Líder, no se implementa nada de §1–§7.
+
+**Contradicciones y huecos que bloquean**
+
+- **B1. Revocar al cancelar contradice HU-GES-02** ("un turno ya cancelado: el link muestra el estado y la opción de reservar de nuevo") y deja inalcanzable `reason: "cancelled"` de §3: con el token revocado todo es `404`, también cuando cancele el negocio en la etapa 8.
+  *Propuesta:* no revocar al cancelar (un turno cancelado no admite acciones, el link queda de solo lectura hasta `ends_at + 7 días`); revocar solo al reprogramar. Cambia D-51. Con esto la cancelación idempotente sale sola: `UPDATE ... WHERE status = 'confirmado'`; si no afecta filas y el estado es `cancelado_por_cliente`, `200` sin efectos.
+  *Si D-51 se mantiene:* el POST cancel (solo ese) busca también tokens revocados y no vencidos, con la fila del turno bloqueada (`FOR UPDATE`); responde `200` sin efectos solo si el turno está `cancelado_por_cliente` y `manage_token.revoked_at = appointment.cancelled_at` (revocado por esa cancelación); si no, `404`.
+- **B2. Un email fallido revocaría el link de la pantalla.** §2 dice que la confirmación usa "el mismo token" en pantalla y email, y que si el envío falla se revoca. Justo cuando el email falla, el cliente pierde el único link que le quedaba (HU-EML-06).
+  *Propuesta:* un token para la pantalla y otro para cada intento de email. Solo se revoca el del email.
+- **B3. El token en claro no se puede recuperar para reintentar.** La cola guarda `to_email`, `kind` y `appointment_id`, no el mensaje.
+  *Propuesta:* el mensaje se arma al momento de cada intento desde la base y ahí se emite el token (vale para confirmación, recordatorio y reprogramación). Antes de armarlo se revalida: si es `confirmacion`, `recordatorio`, `reprogramacion` o `aviso_negocio_nueva` y el turno ya no está `confirmado`, pasa a `cancelado` / `turno_cambiado`.
+- **B4. La cola puede mandar dos veces.** El email inmediato queda `pendiente` con `scheduled_for = ahora` mientras se envía fuera de la transacción: el cron puede tomarlo a la vez. Además, mantener `FOR UPDATE SKIP LOCKED` mientras se envían 50 emails ocupa una conexión del pool (máx. 10) durante todo el lote.
+  *Propuesta:* un único "reclamo" para envío inmediato y cron: transacción corta que toma las filas con `SKIP LOCKED`, suma `attempts` y pone `next_attempt_at = ahora + 5 min` (arriendo); se envía fuera; se marca el resultado. Garantía "al menos una vez" (una caída entre enviar y marcar repite el email): documentarlo y, al integrar el proveedor real, usar su clave de idempotencia con `notification.id` (verificar entonces que la tenga).
+- **B5. `next_attempt_at` contra `scheduled_for`.** *Propuesta:* columna nueva `next_attempt_at`, sin reutilizar `scheduled_for` (que queda como la hora prevista, útil para auditar). Índice parcial `(next_attempt_at) WHERE status = 'pendiente'`. Entre reintentos el estado sigue `pendiente`; `fallido` solo al agotarlos (hoy `markNotification` pone `fallido` al primer error: se cambia).
+- **B6. "3 intentos con esperas de 1, 5 y 30 min" no cierra:** 3 intentos tienen 2 esperas.
+  *Propuesta:* 1 envío + 3 reintentos (`attempts` máx. 4). Ajustar D-53.
+- **B7. Las `dedupe_key` pierden emails.** (a) `recordatorio:{id}:{startsAt}`: reprogramar A → B → A repite la clave de la fila ya cancelada y `onConflictDoNothing` la descarta: no hay recordatorio. (b) `aviso_*:{id}:{evento}:{destinatario}`: la segunda reprogramación queda descartada.
+  *Propuesta:* incluir el `changeId` en las claves que dependen de una reprogramación: `recordatorio:{id}:{changeId|alta}`, `aviso_negocio_reprogramacion:{changeId}:{índice}`. Mantener índice en vez del email (no repetir datos personales).
+- **B8. La cola no sabe qué cambio ni qué horario representa cada fila** ("fecha anterior y nueva", "mismo `startsAt` para el que se agendó"), y no conviene deducirlo de la clave.
+  *Propuesta:* columnas `appointment_change_id uuid null` (FK compuesta) y `appointment_starts_at timestamptz null`.
+- **B9. Reprogramar no es reintentable.** Si se corta la red después del cambio, el token ya está revocado: el segundo POST da `404` y un cliente sin email pierde el link para siempre.
+  *Propuesta:* no revocar el token usado en el pedido (lo tiene la misma persona); revocar los demás y devolver igual el `manageUrl` nuevo. Un POST con el mismo horario que ya tiene el turno responde `200` sin efectos (hoy no está definido y generaría cambios y emails vacíos).
+
+**Diferencias con el código y otros documentos**
+
+- **I1. Enum:** `reprogramacion` YA existe; falta solo `aviso_negocio_reprogramacion`. El valor nuevo no puede usarse en la misma tanda de migraciones (Drizzle las corre en una transacción): sin índices ni datos que lo nombren.
+- **I2. Estado del turno:** el enum es `no_vino`, no `no_asistio`. *Propuesta:* usar `no_vino` en §3.
+- **I3. `docs/api/README.md` dice otra cosa:** `410 TOKEN_EXPIRED`, `422 CANCEL_LIMIT_PASSED`, `canCancel`/`canReschedule`. `ACTION_NOT_ALLOWED` no existe en `ApiErrorCode`, y `{ reason }` no tiene lugar definido.
+  *Propuesta:* vale este contrato; `409 ACTION_NOT_ALLOWED` con `{ error, reason }` (como `availability` en `SLOT_TAKEN`); actualizar el README al implementar.
+- **I4. `manageUrl` en el alta:** falta en `PublicAppointmentDto` y el contrato no dice qué responde el honeypot. *Propuesta:* `manageUrl: string | null`; el honeypot devuelve uno falso con el mismo formato (si no, se distingue).
+- **I5. Fechas:** §3 pide "ISO UTC"; el resto de la API responde con offset del negocio (`toZonedIso`). *Propuesta:* con offset.
+- **I6. Origin:** en `route()` la opción `public: true` lo desactiva (así está la reserva pública). *Propuesta:* las rutas `/manage` NO usan `public`, así exigen Origin y `Content-Type`.
+
+**Reglas sin definir**
+
+- **I7. Profesional o servicio desactivado, o que ya no hace el servicio:** `selectProfessionals` daría `404`. *Propuesta:* `actions.reschedule = false`, `reason: "unavailable"`; cancelar sigue. Con `professionalAuto`, alcanza con que quede alguno.
+- **I8. Duración, precio y margen al reprogramar:** *propuesta:* se conservan duración y precio del turno (no los actuales del servicio); el buffer es el vigente. Excluir el propio turno exige un parámetro nuevo en `loadWindow`/`loadAgendas`.
+- **I9. Concurrencia:** reprogramar toma el mismo candado `booking:{businessId}` que la reserva y actualiza con `WHERE status = 'confirmado' AND starts_at = <el leído>`, para no pisarse con una cancelación.
+- **I10. `reason`:** falta el turno en curso (`startsAt <= ahora < endsAt`): *propuesta* `deadline_passed`. Prioridad: `cancelled` > `finished` > `deadline_passed` > `unavailable`; `asistio`/`no_vino` → `finished`. `unavailable` es el único que convive con `cancel: true`.
+- **I11. Aviso al profesional si cambia** (turno "cualquiera"): *propuesta:* avisar al anterior y al nuevo, sin repetir destinatarios.
+- **I12. Recordatorio desactivado después de agendado:** *propuesta:* revisar `reminder_enabled` al enviar. Negocio suspendido: se envía igual (los turnos siguen).
+- **I13. Tope por destinatario:** *propuesta:* contar al momento del envío las filas al cliente `enviado` en 24 h por `(business_id, lower(to_email))` (hoy el email del turno no se guarda en minúsculas). Es aproximado con envíos simultáneos; alcanza. Riesgo a aceptar: un tercero que reserve con el email de otro le agota el cupo.
+
+**Seguridad y operación**
+
+- **I14. `APP_URL`:** no agregar variable. Usar `appOrigin()` (`BETTER_AUTH_URL`), que ya es obligatoria y es la que valida Origin.
+- **I15. Logs:** la app no registra pedidos y `describeError` solo redacta emails. *Propuesta:* sumar `/gestion/` y `/api/v1/manage/` a `logging.incomingRequests.ignore` de `next.config.ts` y a `redact()`. Límite: el proveedor de hosting sí registra rutas y eso no se redacta desde la app. Antes del primer despliegue decidir si se acepta o si el token pasa al fragmento (`/gestion#token`, que no llega al servidor; cambia rutas y contrato).
+- **I16. Cabeceras de `/gestion/*`:** hoy `next.config.ts` pone `Referrer-Policy: strict-origin-when-cross-origin` en todo; hace falta una regla posterior para `/gestion/:path*`. Next puede pisar `Cache-Control` de páginas en producción: verificarlo sobre `next build`. El proxy de D-45 no toca `/gestion/{token}` (dos segmentos).
+- **I17. Límite por token:** la clave en `app_rate_limit` es el hash del token, nunca el token. Sin `TRUSTED_IP_HEADER` (desarrollo) todos comparten el cupo por IP.
+- **I18. Caché:** cancelar y reprogramar llaman a `invalidatePublicPage` (cambia "próximo lugar libre").
+- **I19. Retención:** `notification.to_email` y `manage_token` se acumulan. *Propuesta:* que `maintenance` borre tokens vencidos y filas cerradas después de N días (N lo define el Director), y que la anonimización de clientes (etapa 8) las incluya.
+- **M1. Logo en emails:** `logoUrl` es relativa (`/media/...`) y WebP; hay que hacerla absoluta, y varios clientes de correo no muestran WebP. *Propuesta:* nombre siempre en texto y logo como adorno con `alt`; revisar PNG antes del proveedor real.
+- **M2. Remitente:** `EmailMessage` no tiene `from`. Sumar `fromName`; `replyTo` queda vacío si el negocio no cargó email de contacto (definir si se usa el del dueño; propuesta: no, no exponerlo).
+- **M3. Cron:** extraer el control de `CRON_SECRET` de `maintenance` a una función compartida. `cron:local` es un script nuevo que llama a `BETTER_AUTH_URL`. Definir `{ processed, sent, failed, skipped }`: `failed` = intentos fallidos en esta corrida (se reintenten o no).
+- **M4. Envío inmediato:** la reserva hoy espera los envíos para devolver `emailSent`. *Propuesta:* mantenerlo, con un tiempo máximo por envío (p. ej. 5 s) para que un proveedor lento no trabe la reserva.
+- **M5. Índice de `manage_token`:** alcanza el existente `(appointment_id)`; no agregar el parcial.
+
+**Sobre §0, ya implementado**
+
+- DIR-03 responde `422 VALIDATION_ERROR` (pedido del Líder); el resto de los teléfonos inválidos sigue en `400`. §0.3 no decía el código.
+- `canDelete` no contempla el negocio suspendido: Frontend tiene que seguir ocultando los botones con `suspended` y no mostrar ahí "Lo cargó el negocio".
