@@ -1,0 +1,110 @@
+BENi — Etapa 6, Frontend: página pública /[slug] y reserva /[slug]/reservar
+Fecha: 2026-12-26. Rama etapa-6/frontend. Base local beni-fe-db-1 (127.0.0.1:5435) con db:migrate + db:seed.
+
+== Calidad estática, unitarias y build
+$ npm run lint
+> beni@0.1.0 lint
+> eslint
+
+$ npm run typecheck
+
+Generating route types...
+✓ Types generated successfully
+$ npm test
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi
+
+
+ Test Files  11 passed (11)
+      Tests  179 passed (179)
+   Start at  06:12:43
+   Duration  844ms (import 50%, transform 23%, tests 21%, worker 5%)
+
+$ npm run build
+✓ Running next.config.ts took 33ms
+✓ Compiled successfully in 1149ms
+  Generating static pages using 11 workers (0/36) ...
+  Generating static pages using 11 workers (9/36) 
+  Generating static pages using 11 workers (18/36) 
+  Generating static pages using 11 workers (27/36) 
+✓ Generating static pages using 11 workers (36/36) in 711ms
+├   /[slug]
+│ └ ◐ /[slug]
+├   /[slug]/reservar
+│ └ ◐ /[slug]/reservar
+├ ƒ /api/v1/panel/business/slug-check
+├ ƒ /api/v1/public/[slug]
+├ ƒ /api/v1/public/[slug]/appointments
+├ ƒ /api/v1/public/[slug]/availability
+(eslint sin salida = sin problemas)
+
+== E2E de Frontend: npx playwright test -c playwright.frontend.config.ts (FE_BASE_URL=http://127.0.0.1:3112, build de producción)
+  ok  1 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (2.5s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email (2.1s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (3.0s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.8s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (26.1s)
+  ok  6 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (3.5s)
+  ok  7 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (2.9s)
+  ok  8 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.3s)
+  ok  9 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:241:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok 10 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:302:1 › profesional único: el paso del profesional no aparece (457ms)
+  ok 11 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:317:1 › estados del envío: 422, 429 y error de red con reintento (3.0s)
+  ok 12 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:375:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 13 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:407:1 › reservas pausadas (página) y 423 al confirmar (2.8s)
+  ok 14 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:451:1 › slug inexistente: 404 sin color de marca (439ms)
+  -  15 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -  16 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email
+  -  17 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  ok 18 [movil-375] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.8s)
+  ok 19 [movil-375] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (26.3s)
+  ok 20 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (3.5s)
+  ok 21 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (2.9s)
+  ok 22 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.4s)
+  ok 23 [movil-375] › tests\e2e\frontend\reserva.spec.ts:241:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.5s)
+  ok 24 [movil-375] › tests\e2e\frontend\reserva.spec.ts:302:1 › profesional único: el paso del profesional no aparece (464ms)
+  ok 25 [movil-375] › tests\e2e\frontend\reserva.spec.ts:317:1 › estados del envío: 422, 429 y error de red con reintento (2.8s)
+  ok 26 [movil-375] › tests\e2e\frontend\reserva.spec.ts:375:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.5s)
+  ok 27 [movil-375] › tests\e2e\frontend\reserva.spec.ts:407:1 › reservas pausadas (página) y 423 al confirmar (2.8s)
+  ok 28 [movil-375] › tests\e2e\frontend\reserva.spec.ts:451:1 › slug inexistente: 404 sin color de marca (420ms)
+  3 skipped
+  25 passed (1.9m)
+  Los 3 omitidos de cuenta.spec en movil-375 ya estaban omitidos por diseño (test.skip en ese proyecto).
+  Limpieza: después de la corrida, 0 usuarios fe-/qa-, 0 negocios fe-/qa- y 0 clientes de prueba en la base 5435.
+
+== E2E de QA: E2E_DATABASE_URL=postgres://beni_app:***@localhost:5435/beni npm run test:e2e (puerto 3130, build propio)
+  1) [escritorio] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout 
+  2) [escritorio] › tests\e2e\cabeceras.spec.ts:20:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Powered
+  3) [escritorio] › tests\e2e\flujo-dueno.spec.ts:317:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › RNF-SEG-07: /media solo sirve .webp propios y rechaza recorridos de 
+  4) [movil-pixel] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout 
+  5) [movil-pixel] › tests\e2e\cabeceras.spec.ts:20:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Powere
+  6) [movil-iphone] › tests\e2e\base.spec.ts:67:3 › pagina marcador / › ruta inexistente responde 404 sin romper el layout 
+  7) [movil-iphone] › tests\e2e\cabeceras.spec.ts:20:3 › SEG-E2-04: cabeceras de seguridad que ve el navegador › todas las respuestas de /, sus recursos y un 404 las traen y ninguna trae X-Power
+  7 failed
+  114 skipped
+  7 did not run
+  118 passed (4.2m)
+
+  Detalle de los fallos (los 7 tienen la misma causa):
+    Expected: 404
+    Received: 200
+    68 |     const response = await page.goto("/no-existe-qa");
+    > 69 |     expect(response?.status()).toBe(404);
+    Expected: 404
+    Received: 200
+    32 |     const notFound = await page.goto("/ruta-que-no-existe-qa");
+    > 33 |     expect(notFound?.status()).toBe(404);
+    Error: /media/%2e%2e/%2e%2e/package.json
+    Expected: 404
+    Received: 200
+    > 327 |       expect(r.status(), ruta).toBe(404);
+
+  Causa: la ruta nueva /[slug] atrapa cualquier dirección de un segmento (/no-existe-qa, /ruta-que-no-existe-qa y
+  /media/%2e%2e/%2e%2e/package.json, que el cliente normaliza a /package.json). Con cacheComponents activo, Next 16.5
+  manda el shell con 200 antes de que la página lea params; el notFound() posterior pinta "No encontramos este negocio"
+  y agrega <meta name="robots" content="noindex">, pero el estado HTTP queda en 200
+  (node_modules/next/dist/docs/app/api-reference/file-conventions/not-found.md: "After streaming starts, the status code remains 200";
+  node_modules/next/dist/docs/app/guides/streaming.md: "With Cache Components ... This starts a 200 response even when ... the route sets instant = false").
+  Comprobado con curl contra el build en 3112: GET /fe-no-existe -> 200 (en next dev da 404). El cuerpo esperado es la
+  pantalla "No encontramos este negocio" (verificado en navegador para /fe-no-existe-*; el cuerpo de la URL /media puntual no se revisó).
+  Los "did not run" son las pruebas en serie de flujo-dueno que siguen al fallo de RNF-SEG-07.
+  No se modificaron las pruebas de QA. Decisión pendiente del Líder (ver informe): Proxy con chequeo de slug o aceptar 200+noindex.
