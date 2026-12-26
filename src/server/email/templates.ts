@@ -51,3 +51,67 @@ export const invitationEmail = (to: string, businessName: string, url: string) =
     [`${businessName} te invitó a ver tu agenda en BENi.`, "El enlace vence en 7 días y sirve una sola vez."],
     { label: "Aceptar la invitación", url },
   );
+
+export interface BookingEmailData {
+  businessName: string;
+  serviceName: string;
+  professionalName: string;
+  /** Fecha y hora ya escritas en la hora del negocio. */
+  when: string;
+  durationMin: number;
+  /** null si el negocio oculta los precios. */
+  priceCents: number | null;
+  address: string | null;
+  phone: string | null;
+  cancelLimitHours: number;
+}
+
+const pesos = (cents: number) =>
+  cents === 0
+    ? "Consultar"
+    : new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: cents % 100 ? 2 : 0 }).format(
+        cents / 100,
+      );
+
+const lines = (entries: (string | false | null)[]) => entries.filter((entry): entry is string => Boolean(entry));
+
+/** HU-EML-01. El link para cancelar o reprogramar llega en la etapa 7. */
+export function bookingConfirmationEmail(to: string, data: BookingEmailData, replyTo?: string): EmailMessage {
+  const message = compose(
+    to,
+    `Tu turno en ${data.businessName}`,
+    lines([
+      `Tu turno en ${data.businessName} quedó confirmado.`,
+      `Servicio: ${data.serviceName} (${data.durationMin} min)`,
+      `Profesional: ${data.professionalName}`,
+      `Fecha y hora: ${data.when} (hora de Argentina)`,
+      data.priceCents !== null && `Precio: ${pesos(data.priceCents)}`,
+      data.address && `Dirección: ${data.address}`,
+      data.phone && `Teléfono del negocio: ${data.phone}`,
+      data.cancelLimitHours > 0
+        ? `Para cancelar o cambiar el turno, comunicate con el negocio al menos ${data.cancelLimitHours} horas antes.`
+        : "Para cancelar o cambiar el turno, comunicate con el negocio.",
+      "Enviado por BENi",
+    ]),
+  );
+  return { ...message, replyTo };
+}
+
+/** HU-EML-05: aviso al dueño y al profesional. */
+export const newBookingEmail = (
+  to: string,
+  data: BookingEmailData & { clientName: string; clientPhone: string; comment: string | null },
+) =>
+  compose(
+    to,
+    `Nueva reserva: ${data.serviceName}, ${data.when}`,
+    lines([
+      `Nueva reserva online en ${data.businessName}.`,
+      `Cliente: ${data.clientName} (${data.clientPhone})`,
+      `Servicio: ${data.serviceName} (${data.durationMin} min)`,
+      `Profesional: ${data.professionalName}`,
+      `Fecha y hora: ${data.when} (hora de Argentina)`,
+      data.comment && `Comentario: ${data.comment}`,
+      "Enviado por BENi",
+    ]),
+  );

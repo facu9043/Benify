@@ -10,6 +10,11 @@ export type ApiErrorCode =
   | "FILE_TOO_LARGE"
   | "UNSUPPORTED_MEDIA_TYPE"
   | "RATE_LIMITED"
+  | "BOOKING_UNAVAILABLE"
+  | "SLOT_TAKEN"
+  | "OUTSIDE_BOOKING_WINDOW"
+  | "OUTSIDE_WORKING_HOURS"
+  | "TOO_MANY_FUTURE_APPOINTMENTS"
   | "INTERNAL";
 
 export interface ApiErrorBody {
