@@ -327,3 +327,76 @@ Se aceptan TODAS las propuestas de B1–B9, I1–I18 y M1–M5, con estas precis
 - I15: `/gestion/` y `/api/v1/manage/` fuera de los logs de la app. Token en fragmento (`#`): decisión antes del primer despliegue (pendiente de despliegue, no ahora).
 - I19: en esta etapa `maintenance` borra solo `manage_token` vencidos hace más de 30 días. La retención de `notification` (datos personales) es del Director: queda abierta.
 - M2: sin email de contacto del negocio, `replyTo` vacío (no se expone el del dueño).
+
+### Frontend (2026-12-26), contra `gestion.html`, la confirmación de la reserva (`src/app/[slug]/reservar/reserva.tsx`) y §3, §6 y las decisiones del Líder
+B = bloquea dibujar o probar un estado; I = importante; M = menor. Los textos nuevos marcados "texto a aprobar" son del Director (regla 14): hasta que los apruebe, la pantalla usa la propuesta y queda anotada.
+
+**Datos que pide la pantalla y el contrato no define bien**
+
+- **F1 (I). Saludo "Hola, Martín".** `clientName` alcanza, pero hoy es el nombre completo cargado en la reserva y el link se reenvía con facilidad. *Propuesta:* el GET devuelve solo el primer nombre (`clientFirstName`, primera palabra, igual que hace hoy la confirmación con `primerNombre`). Si viene vacío, el título es "Tu turno".
+- **F2 (I). Color de marca con otra forma.** §3 trae `brand`, `brandForeground` y `brandStrong` sueltos. La API pública usa `brand: { brandColor, brandForeground, brandStrong }`, que es lo que reciben `brandStyle()` y los componentes de `src/ui/publica-componentes.tsx`. *Propuesta:* usar en `manage` la misma forma que `PublicBusinessDto`, para reutilizar sin adaptar.
+- **F3 (I). Precio.** `priceCents` + `showPrice` no coincide con la convención pública (`priceCents: null` si el negocio oculta precios; `0` = "Consultar"). *Propuesta:* la misma convención que la pública y sin `showPrice`. Así el talón muestra el precio con `formatPrice` igual que en la confirmación.
+- **F4 (I). WhatsApp de un fijo.** §6 pide WhatsApp "solo si es celular". La API pública ya solo manda celulares (CA-TEL-10). *Propuesta:* aplicar la misma regla en el servidor del GET de `manage`, así `BotonesContacto` se usa tal como está y la pantalla no decide nada.
+- **F5 (I). "Te mandamos un email…".** La maqueta lo dice en cancelado y en reprogramado. La pantalla no sabe si el turno tiene email, y está bien que §3 no lo exponga. *Propuesta:* `appointment.hasEmail: boolean` (sin la dirección). Sin email, la frase no aparece.
+- **F6 (I). "Reservar de nuevo" puede llevar a una página cerrada.** Con el negocio suspendido, sin publicar o con reservas pausadas, `/{slug}` no deja reservar o da 404. Después de cancelar, `reason` pasa a `cancelled` y se pierde el `unavailable`. *Propuesta:* agregar `business.bookingOpen`, el mismo de la API pública. Si es `false`, en lugar del botón aparecen los botones de contacto.
+- **F7 (M). Límite en horas para el texto de fuera de plazo.** La maqueta dice "acepta cambios hasta 12 horas antes". Sale de `startsAt − cancelDeadline` sin repetir la regla. Con `cancel_limit_hours = 0` el texto queda raro. *Propuesta, texto a aprobar:* "acepta cambios hasta el horario del turno".
+- **F8 (M). Redundancias.** `cancelledBy` repite lo que ya dice `status` (`cancelado_por_cliente` o `cancelado_por_negocio`). *Propuesta:* quitarlo. Además, `asistio` y `no_vino` le dicen al cliente si el negocio lo marcó como ausente, y la pantalla no lo va a mostrar. *Propuesta:* no exponer esa diferencia: los dos salen como `finished` (decide el Líder).
+- **F9 (M). Zona horaria.** La pantalla formatea con `TIME_ZONE` (Argentina), igual que la reserva. Si en el futuro hay negocios en otra zona, conviene `business.timeZone`, como en la pública. Hoy no bloquea.
+- **Sin cambios:** la dirección (`business.address`, dato "Dónde" del talón), el logo (`logoUrl`, que usa `LogoNegocio`) y el ícono del rubro (`category`, que usa `CATEGORY_ICONS` de DIR-04) ya están en §3.
+
+**Estados: qué dibuja la pantalla según la respuesta (orden de I10)**
+
+| Respuesta | Estado | Qué muestra |
+|---|---|---|
+| `404` | no válido | Página de BENi sin marca ni datos del negocio: "Este link no es válido". Texto a aprobar: "Puede que haya vencido o que esté incompleto. Si te llegó más de un email, usá el link del más reciente." Sin botón a ningún negocio |
+| `cancelled` + `cancelado_por_cliente` | cancelado | Insignia "Cancelado por vos" y el talón tachado o atenuado. Si viene del POST de esta visita: "Listo, cancelamos tu turno" (maqueta). Si se vuelve a abrir el link: "Este turno está cancelado" (texto a aprobar). "Reservar otro turno", o contacto según F6 |
+| `cancelled` + `cancelado_por_negocio` | cancelado por el negocio (no está en la maqueta) | Insignia "Cancelado por el negocio". Texto a aprobar: "{Negocio} canceló este turno. Si querés, reservá otro horario o escribiles." Contacto y "Reservar otro turno" (F6) |
+| `finished` | realizado (no está en la maqueta) | Talón de solo lectura con la insignia "Turno realizado" y sin acciones. Texto a aprobar: "Este turno ya pasó. ¡Gracias por venir!" no sirve con `no_vino` (F8), así que se propone "Este turno ya pasó." y "Reservar otro turno" |
+| `deadline_passed` | fuera de plazo | Como la maqueta, pero el título depende del día: "Tu turno es hoy a las 17:00", "mañana" o "el jueves 14 a las 17:00". También cubre el turno en curso (I10) |
+| `unavailable` (cancelar sí, reprogramar no) | turno sin reprogramar (no está en la maqueta) | El talón con solo "Cancelar turno", y un aviso informativo (texto a aprobar): "Por ahora no se puede cambiar el horario desde acá. Si necesitás otro día, comunicate con el negocio." Con contacto. No dice por qué (D-55: no revelar la suspensión) |
+| `null` | turno | Como la maqueta |
+| GET sin red o `5xx` | error de red | Sin marca (todavía no se conoce el negocio): `ErrorCarga` con "Reintentar" |
+| POST sin red | error de red en la acción | Aviso en la misma pantalla, sin perder el motivo ni el horario elegido, y "Reintentar". Cancelar es idempotente y reprogramar también (B9), así que reintentar es seguro |
+| `429` | espera | Igual que la reserva: "Esperá N y probá de nuevo", con `Retry-After` |
+| `409 SLOT_TAKEN` | horario tomado | Se queda en "Elegí el nuevo horario" con la disponibilidad del día que trae el 409, como en la reserva. Texto a aprobar: "Ese horario se acaba de ocupar. Tu turno sigue el miércoles 13 a las 17:00." |
+| `409 ACTION_NOT_ALLOWED` | el estado cambió mientras la página estaba abierta | La pantalla vuelve a pedir el GET y dibuja el estado nuevo. Es mejor que mostrar un error: el caso típico es que pasó el límite con la página abierta |
+| cargando | — | Esqueleto del talón, sin color de marca |
+
+- **F10 (B). El link después de reprogramar.** La maqueta dice "Te mandamos un email con el link nuevo; el anterior ya no sirve". Con B9 eso deja de ser cierto: el link en uso sigue valiendo. Además, ese token vence a `ends_at` viejo + 7 días, así que si el turno se movió más adelante puede vencer antes que el turno nuevo. Para un cliente sin email ese link es el único que tiene. *Propuesta:*
+  - al reprogramar, la pantalla reemplaza la URL por el `manageUrl` nuevo con `history.replaceState` (sin recargar ni pedir otro GET);
+  - sin email (F5), muestra el link nuevo destacado con un botón "Copiar link", igual que la confirmación (F13);
+  - texto a aprobar: "Te mandamos un email con el link nuevo. Los links de los emails anteriores ya no sirven." o, sin email, "Guardá este link nuevo: es el que sirve para tu turno."
+  - Backend confirma cómo vence el token que se usó.
+- **F11 (I). El horario actual en el selector.** El turno propio no cuenta como ocupado, así que su horario aparece libre, y elegirlo da `200` sin efectos (B9). *Propuesta:* la pantalla lo muestra con la marca "tu turno" y deshabilitado, comparando `startsAt` con el del turno. No hace falta cambiar el contrato.
+
+**Reutilizar el selector de horarios de la reserva**
+
+- **F12 (I).** Hoy `SelectorDias`, `Horas`, `BuscandoHorarios`, `ErrorHorarios` y `SinHorarios`, y la ventana de 14 días (`VENTANA`, de `src/ui/reserva.ts`), viven dentro de `reserva.tsx` y están atados a `EstadoReserva` y a la URL (`irA(hrefReserva(...))`). *Propuesta:*
+  - pasarlos a `src/ui/horarios.tsx` como un `SelectorHorario` controlado, con estas props:
+    - `cargar(from): Promise<AvailabilityDto>`;
+    - `dia`, `onDia`, `hora` y `onHora`;
+    - `actual?: string`, el horario de F11;
+    - `onOtroProfesional?`: en gestión no se pasa, porque no se puede cambiar de profesional (§3);
+  - la reserva lo sigue usando con el estado en la URL; gestión, con estado local, para no sumar parámetros a una URL que ya lleva el token;
+  - es una refactorización de Frontend sin cambios visibles: las E2E de la reserva actuales la cubren;
+  - el formato de `availability` de `manage` igual al público (§3) alcanza. Para `days` se usa `VENTANA` = 14, que entra en `1..14`.
+
+**Confirmación de la reserva (etapa 6)**
+
+- **F13 (I). Cuándo destacar el link.** §6 lo destaca solo si el cliente no dejó email. También hay que destacarlo si dejó email pero `emailSent` es `false`, porque el email pudo no salir (HU-EML-06). *Propuesta:*
+  - destacado con "Copiar link" cuando no hay email o cuando `emailSent` es `false`;
+  - si no, un link secundario "Ver, cancelar o reprogramar tu turno".
+  - El link a copiar se arma con `location.origin` + `manageUrl`. Si el portapapeles no está disponible, se muestra un campo de solo lectura con el texto ya seleccionado.
+  - Texto a aprobar del destacado: "Guardá este link: con él podés cambiar o cancelar tu turno."
+- **F14 (M). E2E de la etapa 6 que cambian.** `tests/e2e/frontend/reserva.spec.ts` hoy afirma que la confirmación NO tiene link de gestión, y que no aparece "Guardalo". Se actualiza junto con `manageUrl` (I4). El honeypot recibe un `manageUrl` falso que lleva a "no válido": está bien así.
+
+**Cómo se arma la página**
+
+- **F15 (I). Client Component, no SSR.** *Propuesta:* `/gestion/[token]` es una página sin datos en el servidor que pide `GET /api/v1/manage/{token}` desde el navegador.
+  - El límite por IP y la respuesta igual para tokens inválidos viven en un solo lugar, la ruta de la API. Si el servidor renderizara la página, habría que repetirlos.
+  - Costo: el primer pintado es neutro (esqueleto sin marca) y el `<title>` es fijo ("Tu turno · BENi"), así el nombre del negocio no queda en el historial ni en las pestañas compartidas.
+  - Con Cache Components activo, la página no puede quedar prerenderizada con datos. Así no corre ese riesgo.
+- **F16 (M). Cabecera.** La maqueta enlaza a `/{slug}` desde el nombre del negocio. Va con `rel="noreferrer"`, además de la `Referrer-Policy` de I16, para que el token no salga en el referer ni dentro de BENi.
+
+**Lo que no cambia**
+`actions` y `reason` alcanzan para decidir los botones sin calcular plazos en la pantalla. Cuando la pantalla se queda abierta mucho tiempo, F9/`ACTION_NOT_ALLOWED` se resuelve volviendo a pedir el GET.
