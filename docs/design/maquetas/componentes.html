@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Componentes · Maquetas BENi</title>
+<link rel="stylesheet" href="assets/maquetas.css">
+<style>
+.foco-demo { outline: 2px solid var(--color-brand-strong); outline-offset: 2px; }
+.foco-demo-campo { background: var(--color-paper); border-color: var(--color-brand-strong); outline: 2px solid var(--color-brand-strong); outline-offset: 2px; }
+.comp-grilla { display: grid; gap: 16px; }
+@media (min-width: 900px) { .comp-grilla { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.comp h2 { margin-bottom: 4px; }
+.comp > p { margin-bottom: 16px; }
+.comp + .comp { margin-top: 56px; }
+code { font-size: 0.8125rem; }
+</style>
+</head>
+<body>
+<!-- iconos:inicio --><svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></symbol><symbol id="i-calendar-days" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /><path d="M16 2v3" /><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" /><path d="M8 13h.01" /><path d="M12 13h.01" /><path d="M16 13h.01" /><path d="M8 17h.01" /><path d="M12 17h.01" /><path d="M16 17h.01" /></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-circle-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></symbol><symbol id="i-clipboard-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></symbol><symbol id="i-message-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol><symbol id="i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" /><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></symbol><symbol id="i-user-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m16 11 2 2 4-4" /><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /></symbol><symbol id="i-user-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="17" x2="22" y1="8" y2="13" /><line x1="22" x2="17" y1="8" y2="13" /></symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" /></symbol></svg><!-- iconos:fin -->
+<main class="indice">
+  <p class="t-caption">BENi · Etapa 3 · Dirección de arte</p>
+  <h1 class="t-heading-lg" style="margin-top:8px">Componentes</h1>
+  <p class="t-lg t-muted" style="margin-top:8px;max-width:60ch">Base de DESIGN.md con el color de cada negocio como único acento. Las tres columnas son el mismo componente con tres marcas distintas.</p>
+
+  <section class="comp" style="margin-top:48px" aria-labelledby="c-color">
+    <h2 id="c-color" class="t-heading-sm">Color</h2>
+    <p class="t-muted">Neutros del sistema (iguales para todos los negocios).</p>
+    <div class="tarjeta tarjeta--lista tabla-envoltura" tabindex="0" role="region" aria-label="Tabla de neutros">
+      <table class="tabla"><thead><tr><th scope="col">Token</th><th scope="col">Valor</th><th scope="col">Uso y contraste</th></tr></thead><tbody>
+<tr><th scope="row"><code>--color-canvas</code></th><td><span class="muestra" style="background:#f5f5f5"></span> <code>#f5f5f5</code></td><td>Fondo de página, relleno de campos y botón secundario</td></tr>
+<tr><th scope="row"><code>--color-paper</code></th><td><span class="muestra" style="background:#ffffff"></span> <code>#ffffff</code></td><td>Tarjetas</td></tr>
+<tr><th scope="row"><code>--color-surface-alt</code></th><td><span class="muestra" style="background:#fafafa"></span> <code>#fafafa</code></td><td>Menú lateral, cabeceras de tabla</td></tr>
+<tr><th scope="row"><code>--color-ink</code></th><td><span class="muestra" style="background:#0a0a0a"></span> <code>#0a0a0a</code></td><td>Texto principal; marca por defecto (panel y admin)</td></tr>
+<tr><th scope="row"><code>--color-ink-soft</code></th><td><span class="muestra" style="background:#171717"></span> <code>#171717</code></td><td>Badge sólido</td></tr>
+<tr><th scope="row"><code>--color-mid-gray</code></th><td><span class="muestra" style="background:#666666"></span> <code>#666666</code></td><td>Texto secundario (antes #737373): 5,74 sobre paper, 5,27 sobre canvas</td></tr>
+<tr><th scope="row"><code>--color-control-border</code></th><td><span class="muestra" style="background:#8a8a8a"></span> <code>#8a8a8a</code></td><td>Borde de campos, chips y botón con borde: 3,45 sobre paper, 3,17 sobre canvas</td></tr>
+<tr><th scope="row"><code>--color-hairline</code></th><td><span class="muestra" style="background:#e5e5e5"></span> <code>#e5e5e5</code></td><td>Bordes de tarjeta y divisores (decorativos)</td></tr>
+<tr><th scope="row"><code>--color-ember</code></th><td><span class="muestra" style="background:#e7000b"></span> <code>#e7000b</code></td><td>Solo errores y acciones destructivas: 4,77 sobre paper</td></tr>
+      </tbody></table>
+    </div>
+    <p class="t-muted" style="margin:24px 0 16px">Color de marca calculado con el algoritmo del contrato (culori, WCAG 2.x).</p>
+    <div class="tarjeta tarjeta--lista tabla-envoltura" tabindex="0" role="region" aria-label="Tabla de colores de marca">
+      <table class="tabla"><thead><tr><th scope="col">Negocio</th><th scope="col">brand (rellenos)</th><th scope="col">brand-foreground</th><th scope="col">brand-strong (bordes, foco, íconos)</th><th scope="col">¿Ajustado?</th></tr></thead><tbody>
+<tr><th scope="row">Barbería Ombú</th><td><span class="muestra" style="background:#1d4ed8"></span> <code>#1d4ed8</code></td><td><span class="muestra" style="background:#ffffff"></span> <code>#ffffff</code> · 6,70:1</td><td><span class="muestra" style="background:#1d4ed8"></span> <code>#1d4ed8</code> · 6,70:1</td><td>no</td></tr>
+<tr><th scope="row">Nácar Uñas</th><td><span class="muestra" style="background:#be185d"></span> <code>#be185d</code></td><td><span class="muestra" style="background:#ffffff"></span> <code>#ffffff</code> · 6,04:1</td><td><span class="muestra" style="background:#be185d"></span> <code>#be185d</code> · 6,04:1</td><td>no</td></tr>
+<tr><th scope="row">Estudio Girasol</th><td><span class="muestra" style="background:#f5e642"></span> <code>#f5e642</code></td><td><span class="muestra" style="background:#0a0a0a"></span> <code>#0a0a0a</code> · 15,35:1</td><td><span class="muestra" style="background:#a19500"></span> <code>#a19500</code> · 3,08:1</td><td>sí (1,29 → 3,08)</td></tr>
+      </tbody></table>
+    </div>
+  </section>
+
+  <section class="comp" aria-labelledby="c-tipo">
+    <h2 id="c-tipo" class="t-heading-sm">Tipografía</h2>
+    <p class="t-muted">Geist, una sola familia. La hora es la protagonista: cifras tabulares a 48 px.</p>
+    <div class="tarjeta pila-4">
+      <p class="talon__hora">16:30</p>
+      <p class="t-heading-lg">Barbería Ombú</p>
+      <p class="t-heading-sm">¿Qué día te queda bien?</p>
+      <p class="t-sub">Semipermanente en manos</p>
+      <p class="t-lg">Texto de campos y precios en la página pública: 16 px.</p>
+      <p>Texto de cuerpo: 14 px. <span class="t-muted">Secundario en #666666.</span></p>
+      <p class="t-caption">Etiqueta de sección · 12 px</p>
+    </div>
+  </section>
+
+  <section class="comp" aria-labelledby="c-btn">
+    <h2 id="c-btn" class="t-heading-sm">Botones</h2>
+    <p class="t-muted">Píldora de 44 px como mínimo. El relleno de marca lleva el texto calculado; el foco usa brand-strong.</p>
+    <div class="comp-grilla">
+<div class="tarjeta pila-4" style="--color-brand:#1d4ed8;--color-brand-foreground:#ffffff;--color-brand-strong:#1d4ed8"><p class="t-caption">Barbería Ombú</p><div class="fila envolver">
+<button class="btn btn--marca" type="button">Reservar turno</button>
+<button class="btn btn--sec" type="button">Ver horarios</button>
+<button class="btn btn--borde" type="button"><svg class="icono" aria-hidden="true"><use href="#i-message-circle"/></svg>WhatsApp</button>
+<button class="btn btn--marca foco-demo" type="button">Con foco</button>
+</div></div>
+<div class="tarjeta pila-4" style="--color-brand:#be185d;--color-brand-foreground:#ffffff;--color-brand-strong:#be185d"><p class="t-caption">Nácar Uñas</p><div class="fila envolver">
+<button class="btn btn--marca" type="button">Reservar turno</button>
+<button class="btn btn--sec" type="button">Ver horarios</button>
+<button class="btn btn--borde" type="button"><svg class="icono" aria-hidden="true"><use href="#i-message-circle"/></svg>WhatsApp</button>
+<button class="btn btn--marca foco-demo" type="button">Con foco</button>
+</div></div>
+<div class="tarjeta pila-4" style="--color-brand:#f5e642;--color-brand-foreground:#0a0a0a;--color-brand-strong:#a19500"><p class="t-caption">Estudio Girasol</p><div class="fila envolver">
+<button class="btn btn--marca" type="button">Reservar turno</button>
+<button class="btn btn--sec" type="button">Ver horarios</button>
+<button class="btn btn--borde" type="button"><svg class="icono" aria-hidden="true"><use href="#i-message-circle"/></svg>WhatsApp</button>
+<button class="btn btn--marca foco-demo" type="button">Con foco</button>
+</div></div>
+    </div>
+    <div class="tarjeta fila envolver" style="margin-top:16px">
+      <button class="btn btn--tinta" type="button"><svg class="icono" aria-hidden="true"><use href="#i-plus"/></svg>Nuevo turno (panel)</button>
+      <button class="btn btn--peligro" type="button">Sí, cancelar el turno</button>
+      <button class="btn btn--texto-peligro" type="button"><svg class="icono" aria-hidden="true"><use href="#i-circle-x"/></svg>Cancelar turno</button>
+      <button class="btn" type="button" disabled>No disponible</button>
+    </div>
+  </section>
+
+  <section class="comp" aria-labelledby="c-sel">
+    <h2 id="c-sel" class="t-heading-sm">Chip de horario, selector de día, tarjeta de servicio y campo</h2>
+    <p class="t-muted">Lo elegido se marca con relleno, borde de 2 px en brand-strong e ícono de tilde: nunca solo con color.</p>
+    <div class="comp-grilla">
+<div class="tarjeta pila-4" style="--color-brand:#1d4ed8;--color-brand-foreground:#ffffff;--color-brand-strong:#1d4ed8"><p class="t-caption">Barbería Ombú</p><fieldset class="horas" style="grid-template-columns:repeat(3,minmax(0,1fr))"><legend class="sr-only">Horarios Barbería Ombú</legend>
+<label class="hora"><input type="radio" name="h-Barbería Ombú"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>10:00</span></label>
+<label class="hora"><input type="radio" name="h-Barbería Ombú" checked><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>10:30</span></label>
+<label class="hora"><input type="radio" name="h-Barbería Ombú"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>11:00</span></label>
+<label class="hora"><input type="radio" name="h-Barbería Ombú"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>11:30</span></label>
+</fieldset>
+<fieldset style="border:0;margin:0;padding:0"><legend class="sr-only">Días Barbería Ombú</legend><div class="dias">
+<label class="dia"><input type="radio" name="d-Barbería Ombú"><span class="dia__caja"><span class="dia__sem">Hoy</span><span class="dia__num">12</span><span class="dia__nota">2 lugares</span></span></label>
+<label class="dia"><input type="radio" name="d-Barbería Ombú" checked><span class="dia__caja"><span class="dia__sem">Mié</span><span class="dia__num">13</span><span class="dia__nota">6 lugares</span></span></label>
+<label class="dia"><input type="radio" name="d-Barbería Ombú" disabled><span class="dia__caja"><span class="dia__sem">Dom</span><span class="dia__num">17</span><span class="dia__nota">cerrado</span></span></label>
+</div></fieldset>
+<label class="opcion"><input type="radio" name="s-Barbería Ombú" checked><span class="opcion__caja"><span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span><span><span class="opcion__titulo">Servicio elegido</span><br><span class="opcion__meta">45 min</span></span><span class="opcion__precio">$&nbsp;13.500</span></span></label>
+<div class="campos-16 campo"><label for="c-Barbería Ombú">Campo con foco (16 px)</label><input class="control foco-demo-campo" id="c-Barbería Ombú" value="Lucía"></div></div>
+<div class="tarjeta pila-4" style="--color-brand:#be185d;--color-brand-foreground:#ffffff;--color-brand-strong:#be185d"><p class="t-caption">Nácar Uñas</p><fieldset class="horas" style="grid-template-columns:repeat(3,minmax(0,1fr))"><legend class="sr-only">Horarios Nácar Uñas</legend>
+<label class="hora"><input type="radio" name="h-Nácar Uñas"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>10:00</span></label>
+<label class="hora"><input type="radio" name="h-Nácar Uñas" checked><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>10:30</span></label>
+<label class="hora"><input type="radio" name="h-Nácar Uñas"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>11:00</span></label>
+<label class="hora"><input type="radio" name="h-Nácar Uñas"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>11:30</span></label>
+</fieldset>
+<fieldset style="border:0;margin:0;padding:0"><legend class="sr-only">Días Nácar Uñas</legend><div class="dias">
+<label class="dia"><input type="radio" name="d-Nácar Uñas"><span class="dia__caja"><span class="dia__sem">Hoy</span><span class="dia__num">12</span><span class="dia__nota">2 lugares</span></span></label>
+<label class="dia"><input type="radio" name="d-Nácar Uñas" checked><span class="dia__caja"><span class="dia__sem">Mié</span><span class="dia__num">13</span><span class="dia__nota">6 lugares</span></span></label>
+<label class="dia"><input type="radio" name="d-Nácar Uñas" disabled><span class="dia__caja"><span class="dia__sem">Dom</span><span class="dia__num">17</span><span class="dia__nota">cerrado</span></span></label>
+</div></fieldset>
+<label class="opcion"><input type="radio" name="s-Nácar Uñas" checked><span class="opcion__caja"><span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span><span><span class="opcion__titulo">Servicio elegido</span><br><span class="opcion__meta">45 min</span></span><span class="opcion__precio">$&nbsp;13.500</span></span></label>
+<div class="campos-16 campo"><label for="c-Nácar Uñas">Campo con foco (16 px)</label><input class="control foco-demo-campo" id="c-Nácar Uñas" value="Lucía"></div></div>
+<div class="tarjeta pila-4" style="--color-brand:#f5e642;--color-brand-foreground:#0a0a0a;--color-brand-strong:#a19500"><p class="t-caption">Estudio Girasol</p><fieldset class="horas" style="grid-template-columns:repeat(3,minmax(0,1fr))"><legend class="sr-only">Horarios Estudio Girasol</legend>
+<label class="hora"><input type="radio" name="h-Estudio Girasol"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>10:00</span></label>
+<label class="hora"><input type="radio" name="h-Estudio Girasol" checked><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>10:30</span></label>
+<label class="hora"><input type="radio" name="h-Estudio Girasol"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>11:00</span></label>
+<label class="hora"><input type="radio" name="h-Estudio Girasol"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>11:30</span></label>
+</fieldset>
+<fieldset style="border:0;margin:0;padding:0"><legend class="sr-only">Días Estudio Girasol</legend><div class="dias">
+<label class="dia"><input type="radio" name="d-Estudio Girasol"><span class="dia__caja"><span class="dia__sem">Hoy</span><span class="dia__num">12</span><span class="dia__nota">2 lugares</span></span></label>
+<label class="dia"><input type="radio" name="d-Estudio Girasol" checked><span class="dia__caja"><span class="dia__sem">Mié</span><span class="dia__num">13</span><span class="dia__nota">6 lugares</span></span></label>
+<label class="dia"><input type="radio" name="d-Estudio Girasol" disabled><span class="dia__caja"><span class="dia__sem">Dom</span><span class="dia__num">17</span><span class="dia__nota">cerrado</span></span></label>
+</div></fieldset>
+<label class="opcion"><input type="radio" name="s-Estudio Girasol" checked><span class="opcion__caja"><span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span><span><span class="opcion__titulo">Servicio elegido</span><br><span class="opcion__meta">45 min</span></span><span class="opcion__precio">$&nbsp;13.500</span></span></label>
+<div class="campos-16 campo"><label for="c-Estudio Girasol">Campo con foco (16 px)</label><input class="control foco-demo-campo" id="c-Estudio Girasol" value="Lucía"></div></div>
+    </div>
+  </section>
+
+  <section class="comp" aria-labelledby="c-campo">
+    <h2 id="c-campo" class="t-heading-sm">Campos y errores</h2>
+    <p class="t-muted">El error lleva borde de 2 px, ícono y texto que dice qué hacer.</p>
+    <div class="tarjeta pila-4 campos-16" style="max-width:480px">
+      <div class="campo"><label for="ce-1">Nombre y apellido</label><input class="control" id="ce-1" placeholder="Ej.: Lucía Fernández"></div>
+      <div class="campo"><label for="ce-2">Teléfono</label><input class="control num" id="ce-2" value="1234" aria-invalid="true" aria-describedby="ce-2e"><p class="msj-error" id="ce-2e"><svg class="icono" aria-hidden="true"><use href="#i-circle-x"/></svg>Faltan números. Escribilo con código de área, por ejemplo 11 0000-0000.</p></div>
+    </div>
+  </section>
+
+  <section class="comp" aria-labelledby="c-badge">
+    <h2 id="c-badge" class="t-heading-sm">Estado del turno</h2>
+    <p class="t-muted">Neutros, con ícono y palabra. El rojo queda para errores.</p>
+    <div class="tarjeta fila envolver">
+      <span class="badge badge--solida"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Confirmado</span>
+      <span class="badge badge--suave"><svg class="icono" aria-hidden="true"><use href="#i-user-check"/></svg>Vino</span>
+      <span class="badge badge--trazos"><svg class="icono" aria-hidden="true"><use href="#i-user-x"/></svg>No vino</span>
+      <span class="badge badge--borde"><svg class="icono" aria-hidden="true"><use href="#i-ban"/></svg>Canceló</span>
+      <span class="badge badge--borde"><svg class="icono" aria-hidden="true"><use href="#i-ban"/></svg>Cancelado por el negocio</span>
+      <span class="badge badge--alerta"><svg class="icono" aria-hidden="true"><use href="#i-triangle-alert"/></svg>Fuera de horario</span>
+      <span class="badge badge--marca" style="--color-brand:#f5e642;--color-brand-foreground:#0a0a0a;--color-brand-strong:#a19500">Badge de marca</span>
+    </div>
+  </section>
+
+  <section class="comp" aria-labelledby="c-agenda">
+    <h2 id="c-agenda" class="t-heading-sm">Bloque de agenda</h2>
+    <p class="t-muted">Borde izquierdo de 4 px: lleno = confirmado, gris = ya vino, punteado = no vino, tachado = cancelado.</p>
+    <div class="comp-grilla">
+      <a class="turno" href="#c-agenda"><span class="turno__fila"><span class="turno__horas">14:00 – 15:00</span><span class="badge badge--solida"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>Confirmado</span></span><span class="turno__cliente">Micaela Ruiz</span><span class="turno__serv">Semipermanente en manos</span></a>
+      <a class="turno turno--asistio" href="#c-agenda"><span class="turno__fila"><span class="turno__horas">10:00 – 11:00</span><span class="badge badge--suave"><svg class="icono" aria-hidden="true"><use href="#i-user-check"/></svg>Vino</span></span><span class="turno__cliente">Sofía Ríos</span><span class="turno__serv">Kapping en gel</span></a>
+      <a class="turno turno--novino" href="#c-agenda"><span class="turno__fila"><span class="turno__horas">10:00 – 11:00</span><span class="badge badge--trazos"><svg class="icono" aria-hidden="true"><use href="#i-user-x"/></svg>No vino</span></span><span class="turno__cliente">Romina Paz</span><span class="turno__serv">Retiro</span></a>
+      <a class="turno turno--cancelado" href="#c-agenda"><span class="turno__fila"><span class="turno__horas">12:00 – 13:00</span><span class="badge badge--borde"><svg class="icono" aria-hidden="true"><use href="#i-ban"/></svg>Canceló</span></span><span class="turno__cliente">Florencia Ledesma</span><span class="turno__serv">Pedicura</span></a>
+      <a class="turno turno--fuera" href="#c-agenda"><span class="turno__fila"><span class="turno__horas">18:00 – 19:00</span><span class="badge badge--alerta"><svg class="icono" aria-hidden="true"><use href="#i-triangle-alert"/></svg>Fuera de horario</span></span><span class="turno__cliente">Carla Díaz</span><span class="turno__serv">Kapping en gel</span></a>
+      <div class="bloqueo"><svg class="icono icono--s" aria-hidden="true"><use href="#i-lock"/></svg>Bloqueado · Almuerzo</div>
+    </div>
+  </section>
+
+  <section class="comp" aria-labelledby="c-nav">
+    <h2 id="c-nav" class="t-heading-sm">Navegación del panel</h2>
+    <p class="t-muted">Escritorio: menú lateral en surface-alt, la sección activa sube a paper. Celular: barra inferior de 4 secciones.</p>
+    <div class="comp-grilla">
+      <nav class="nav-lateral tarjeta" style="background:var(--color-surface-alt)" aria-label="Ejemplo de menú lateral">
+        <ul class="pila" style="gap:2px">
+          <li><a href="#c-nav" aria-current="page"><svg class="icono" aria-hidden="true"><use href="#i-calendar-days"/></svg>Agenda</a></li>
+          <li><a href="#c-nav"><svg class="icono" aria-hidden="true"><use href="#i-users"/></svg>Clientes</a></li>
+          <li><a href="#c-nav"><svg class="icono" aria-hidden="true"><use href="#i-clipboard-list"/></svg>Servicios y horarios</a></li>
+          <li><a href="#c-nav"><svg class="icono" aria-hidden="true"><use href="#i-palette"/></svg>Mi página y color</a></li>
+        </ul>
+      </nav>
+      <nav class="app-tabs" style="display:grid;position:static;border:1px solid var(--color-hairline);border-radius:var(--radius-cards);overflow:hidden" aria-label="Ejemplo de barra inferior">
+        <a href="#c-nav" aria-current="page"><svg class="icono" aria-hidden="true"><use href="#i-calendar-days"/></svg>Agenda</a>
+        <a href="#c-nav"><svg class="icono" aria-hidden="true"><use href="#i-users"/></svg>Clientes</a>
+        <a href="#c-nav"><svg class="icono" aria-hidden="true"><use href="#i-clipboard-list"/></svg>Servicios</a>
+        <a href="#c-nav"><svg class="icono" aria-hidden="true"><use href="#i-menu"/></svg>Más</a>
+      </nav>
+    </div>
+  </section>
+</main>
+</body>
+</html>

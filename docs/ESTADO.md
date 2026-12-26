@@ -6,7 +6,8 @@ Actualizado: 2026-12-26 por el Líder Técnico.
 Tramo etapa 3 + etapas 4–5 (backend). Contratos listos en `docs/api/etapa-4-5.md`. Delegando en paralelo:
 - Frontend: dirección de arte y maquetas estáticas — checkout principal, rama `etapa-3/direccion-de-arte`, temporales `fe-`.
 - Backend: API etapas 4–5 — worktree `C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend`, rama `etapa-4-5/api`, temporales `be-`.
-Luego: Seguridad y QA sobre el backend.
+Frontend TERMINADO (ad68664, faa9861, 11fa362): dirección de arte y 14 maquetas en docs/design/, esperando aprobación del Director (22 decisiones en docs/design/direccion-de-arte.md §decisiones; la 12 la resolvió el Líder con D-29 en la rama de Backend).
+Backend: entregó las etapas 4–5; aplicando ajustes D-29..D-35. Luego: Seguridad y QA sobre el backend.
 
 ## Hecho y verificado
 - Etapa 1 y etapa 2 en `main` (merges `06bfa39`, `ae9b4a7`). Seguridad etapa 2 apto con reservas aceptadas por el Director; QA aprobado.

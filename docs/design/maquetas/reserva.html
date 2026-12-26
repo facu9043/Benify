@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reservar turno · Nácar Uñas</title>
+<link rel="stylesheet" href="assets/maquetas.css">
+<script src="assets/maquetas.js" defer></script>
+</head>
+<body class="publica" style="padding-bottom:0;--color-brand:#be185d;--color-brand-foreground:#ffffff;--color-brand-strong:#be185d">
+<!-- iconos:inicio --><svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></symbol><symbol id="i-calendar-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18h6" /><path d="M16 2v3" /><path d="M19 15v6" /><path d="M21 11.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.3" /><path d="M3 9h18" /><path d="M8 2v3" /></symbol><symbol id="i-calendar-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /><path d="M16 2v3" /><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" /><path d="m14 13-4 4" /><path d="m10 13 4 4" /></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-circle-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></symbol><symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></symbol><symbol id="i-map-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol><symbol id="i-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3" /><path d="M8.12 8.12 12 12" /><path d="M20 4 8.12 15.88" /><circle cx="6" cy="18" r="3" /><path d="M14.8 14.8 20 20" /></symbol><symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" /></symbol></svg><!-- iconos:fin -->
+<header class="flujo-cabecera">
+  <div class="interior">
+    <div class="fila-entre">
+      <a class="fila t-500" href="publica-unas.html" style="text-decoration:none;min-height:44px"><span class="avatar" style="width:28px;height:28px;font-size:11px" aria-hidden="true">NU</span>Nácar Uñas</a>
+      <span class="t-small t-muted" data-progreso-texto>Paso 1 de 5</span>
+    </div>
+    <div class="progreso" aria-hidden="true"><span class="hecho"></span><span></span><span></span><span></span><span></span></div>
+    <p class="resumen" data-resumen-destino aria-live="polite"><span>Todavía no elegiste nada</span></p>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Servicio -->
+  <section class="paso" id="paso-servicio" data-paso data-progreso="1" data-progreso-texto="Paso 1 de 5" data-resumen="<span>Todavía no elegiste nada</span>" aria-labelledby="t-servicio">
+    <h1 id="t-servicio" class="t-heading-sm paso__titulo">¿Qué te querés hacer?</h1>
+    <p class="paso__bajada">Elegí un servicio. Después vemos día y hora.</p>
+    <form>
+      <fieldset class="opciones">
+        <legend class="sr-only">Servicio</legend>
+        <label class="opcion"><input type="radio" name="servicio" checked><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span><span class="opcion__titulo">Semipermanente en manos</span><br><span class="opcion__meta">1 h · Incluye limado y cutículas</span></span>
+          <span class="opcion__precio">$&nbsp;16.000</span></span></label>
+        <label class="opcion"><input type="radio" name="servicio"><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span><span class="opcion__titulo">Kapping en gel</span><br><span class="opcion__meta">1 h 15 min</span></span>
+          <span class="opcion__precio">$&nbsp;19.500</span></span></label>
+        <label class="opcion"><input type="radio" name="servicio"><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span><span class="opcion__titulo">Esculpidas</span><br><span class="opcion__meta">2 h · Largo a elección</span></span>
+          <span class="opcion__precio">$&nbsp;32.000</span></span></label>
+        <label class="opcion"><input type="radio" name="servicio"><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span><span class="opcion__titulo">Retiro</span><br><span class="opcion__meta">30 min</span></span>
+          <span class="opcion__precio">$&nbsp;6.000</span></span></label>
+        <label class="opcion"><input type="radio" name="servicio"><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span><span class="opcion__titulo">Pedicura con semipermanente</span><br><span class="opcion__meta">1 h</span></span>
+          <span class="opcion__precio">$&nbsp;18.000</span></span></label>
+      </fieldset>
+      <div class="acciones-paso"><a class="btn btn--marca btn--grande btn--bloque" href="#paso-profesional">Seguir</a></div>
+    </form>
+  </section>
+
+  <!-- 2. Profesional -->
+  <section class="paso" id="paso-profesional" data-paso data-progreso="2" data-progreso-texto="Paso 2 de 5" data-resumen="<b>Semipermanente en manos</b><span class='sep'>/</span><span>1 h · $&nbsp;16.000</span>" aria-labelledby="t-profesional">
+    <a class="enlace-acento" href="#paso-servicio"><svg class="icono" aria-hidden="true"><use href="#i-arrow-left"/></svg>Servicio</a>
+    <h1 id="t-profesional" class="t-heading-sm paso__titulo">¿Con quién?</h1>
+    <p class="paso__bajada">Si te da igual, te mostramos todos los horarios libres.</p>
+    <form>
+      <fieldset class="opciones">
+        <legend class="sr-only">Profesional</legend>
+        <label class="opcion"><input type="radio" name="pro"><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span><span class="opcion__titulo">Cualquiera con lugar</span><br><span class="opcion__meta">Más horarios para elegir</span></span>
+          <svg class="icono t-muted" aria-hidden="true"><use href="#i-users"/></svg></span></label>
+        <label class="opcion"><input type="radio" name="pro"><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span class="opcion__titulo">Juli</span><span class="avatar" aria-hidden="true">J</span></span></label>
+        <label class="opcion"><input type="radio" name="pro" checked><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span class="opcion__titulo">Caro</span><span class="avatar" aria-hidden="true">C</span></span></label>
+        <label class="opcion"><input type="radio" name="pro"><span class="opcion__caja">
+          <span class="radio-visual"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span class="opcion__titulo">Meli</span><span class="avatar" aria-hidden="true">M</span></span></label>
+      </fieldset>
+      <div class="acciones-paso"><a class="btn btn--marca btn--grande btn--bloque" href="#paso-hora">Seguir</a></div>
+    </form>
+  </section>
+
+  <!-- 3. Día y hora -->
+  <section class="paso" id="paso-hora" data-paso data-progreso="3" data-progreso-texto="Paso 3 de 5" data-resumen="<b>Semipermanente en manos</b><span class='sep'>/</span><b>Caro</b><span class='sep'>/</span><span>Jue 14 · 16:30</span>" aria-labelledby="t-hora">
+    <a class="enlace-acento" href="#paso-profesional"><svg class="icono" aria-hidden="true"><use href="#i-arrow-left"/></svg>Profesional</a>
+    <h1 id="t-hora" class="t-heading-sm paso__titulo">¿Qué día te queda bien?</h1>
+    <p class="paso__bajada">Enero de 2027</p>
+    <form>
+      <fieldset style="border:0;margin:0;padding:0">
+        <legend class="sr-only">Día</legend>
+        <div class="dias">
+          <label class="dia"><input type="radio" name="dia"><span class="dia__caja"><span class="dia__sem">Hoy</span><span class="dia__num">12</span><span class="dia__nota">2 lugares</span></span></label>
+          <label class="dia"><input type="radio" name="dia"><span class="dia__caja"><span class="dia__sem">Mié</span><span class="dia__num">13</span><span class="dia__nota">sin lugar</span></span></label>
+          <label class="dia"><input type="radio" name="dia" checked><span class="dia__caja"><span class="dia__sem">Jue</span><span class="dia__num">14</span><span class="dia__nota">11 lugares</span></span></label>
+          <label class="dia"><input type="radio" name="dia"><span class="dia__caja"><span class="dia__sem">Vie</span><span class="dia__num">15</span><span class="dia__nota">6 lugares</span></span></label>
+          <label class="dia"><input type="radio" name="dia"><span class="dia__caja"><span class="dia__sem">Sáb</span><span class="dia__num">16</span><span class="dia__nota">3 lugares</span></span></label>
+          <label class="dia"><input type="radio" name="dia" disabled><span class="dia__caja"><span class="dia__sem">Dom</span><span class="dia__num">17</span><span class="dia__nota">cerrado</span></span></label>
+          <label class="dia"><input type="radio" name="dia"><span class="dia__caja"><span class="dia__sem">Lun</span><span class="dia__num">18</span><span class="dia__nota">9 lugares</span></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="franja" style="border:0;margin-left:0;margin-right:0;padding:0">
+        <legend class="franja__titulo t-caption"><svg class="icono icono--s" aria-hidden="true"><use href="#i-clock"/></svg>Mañana · jueves 14</legend>
+        <div class="horas">
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>10:00</span></label>
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>10:30</span></label>
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>11:00</span></label>
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>11:30</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="franja" style="border:0;margin-left:0;margin-right:0;padding:0">
+        <legend class="franja__titulo t-caption"><svg class="icono icono--s" aria-hidden="true"><use href="#i-clock"/></svg>Tarde · jueves 14</legend>
+        <div class="horas">
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>13:00</span></label>
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>14:30</span></label>
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>15:00</span></label>
+          <label class="hora"><input type="radio" name="hora" checked><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>16:30</span></label>
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>17:00</span></label>
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>17:30</span></label>
+          <label class="hora"><input type="radio" name="hora"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>18:00</span></label>
+        </div>
+      </fieldset>
+      <p class="leyenda-hora"><svg class="icono icono--s" aria-hidden="true"><use href="#i-info"/></svg>Horarios en hora de Argentina.</p>
+      <div class="acciones-paso"><a class="btn btn--marca btn--grande btn--bloque" href="#paso-datos">Seguir con el jueves 14 a las 16:30</a></div>
+    </form>
+  </section>
+
+  <!-- 3b. Día sin horarios -->
+  <section class="paso" id="paso-sin-horarios" data-paso data-progreso="3" data-progreso-texto="Paso 3 de 5" data-resumen="<b>Semipermanente en manos</b><span class='sep'>/</span><b>Caro</b>" aria-labelledby="t-sin">
+    <a class="enlace-acento" href="#paso-profesional"><svg class="icono" aria-hidden="true"><use href="#i-arrow-left"/></svg>Profesional</a>
+    <h1 id="t-sin" class="t-heading-sm paso__titulo">¿Qué día te queda bien?</h1>
+    <p class="paso__bajada">Enero de 2027</p>
+    <form>
+      <fieldset style="border:0;margin:0;padding:0">
+        <legend class="sr-only">Día</legend>
+        <div class="dias">
+          <label class="dia"><input type="radio" name="dia2"><span class="dia__caja"><span class="dia__sem">Hoy</span><span class="dia__num">12</span><span class="dia__nota">2 lugares</span></span></label>
+          <label class="dia"><input type="radio" name="dia2" checked><span class="dia__caja"><span class="dia__sem">Mié</span><span class="dia__num">13</span><span class="dia__nota">sin lugar</span></span></label>
+          <label class="dia"><input type="radio" name="dia2"><span class="dia__caja"><span class="dia__sem">Jue</span><span class="dia__num">14</span><span class="dia__nota">11 lugares</span></span></label>
+          <label class="dia"><input type="radio" name="dia2"><span class="dia__caja"><span class="dia__sem">Vie</span><span class="dia__num">15</span><span class="dia__nota">6 lugares</span></span></label>
+          <label class="dia"><input type="radio" name="dia2"><span class="dia__caja"><span class="dia__sem">Sáb</span><span class="dia__num">16</span><span class="dia__nota">3 lugares</span></span></label>
+        </div>
+      </fieldset>
+      <div class="tarjeta tarjeta--plana estado" style="margin-top:16px" role="status">
+        <div class="estado__icono"><svg class="icono" aria-hidden="true"><use href="#i-calendar-x"/></svg></div>
+        <h2 class="t-sub">Caro no tiene lugar el miércoles 13</h2>
+        <p>El próximo día con horarios es el jueves 14, desde las 10:00.</p>
+        <div class="acciones">
+          <a class="btn btn--marca btn--bloque" href="#paso-hora">Ver el jueves 14</a>
+          <a class="btn btn--sec btn--bloque" href="#paso-profesional">Probar con otra profesional</a>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- 3c. El horario se ocupó (409) -->
+  <section class="paso" id="paso-tomado" data-paso data-progreso="3" data-progreso-texto="Paso 3 de 5" data-resumen="<b>Semipermanente en manos</b><span class='sep'>/</span><b>Caro</b><span class='sep'>/</span><span>Jue 14</span>" aria-labelledby="t-tomado">
+    <div class="aviso aviso--error" role="alert">
+      <svg class="icono" aria-hidden="true"><use href="#i-circle-x"/></svg>
+      <div>
+        <h1 id="t-tomado" class="aviso__titulo">Ese horario ya no está disponible</h1>
+        <p style="margin-top:4px">Alguien reservó el jueves 14 a las 16:30 hace un momento. Elegí otro: tus datos quedaron guardados.</p>
+      </div>
+    </div>
+    <form style="margin-top:20px">
+      <fieldset class="franja" style="border:0;margin:0;padding:0">
+        <legend class="franja__titulo t-caption"><svg class="icono icono--s" aria-hidden="true"><use href="#i-refresh-cw"/></svg>Horarios actualizados · jueves 14, tarde</legend>
+        <div class="horas">
+          <label class="hora"><input type="radio" name="hora3"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>13:00</span></label>
+          <label class="hora"><input type="radio" name="hora3"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>14:30</span></label>
+          <label class="hora"><input type="radio" name="hora3"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>15:00</span></label>
+          <label class="hora"><input type="radio" name="hora3" checked><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>17:00</span></label>
+          <label class="hora"><input type="radio" name="hora3"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>17:30</span></label>
+          <label class="hora"><input type="radio" name="hora3"><span class="hora__caja"><svg class="icono" aria-hidden="true"><use href="#i-check"/></svg>18:00</span></label>
+        </div>
+      </fieldset>
+      <p class="leyenda-hora"><svg class="icono icono--s" aria-hidden="true"><use href="#i-info"/></svg>Horarios en hora de Argentina.</p>
+      <div class="acciones-paso"><a class="btn btn--marca btn--grande btn--bloque" href="#paso-confirmado">Confirmar a las 17:00</a></div>
+    </form>
+  </section>
+
+  <!-- 4. Datos -->
+  <section class="paso" id="paso-datos" data-paso data-progreso="4" data-progreso-texto="Paso 4 de 5" data-resumen="<b>Semipermanente en manos</b><span class='sep'>/</span><b>Caro</b><span class='sep'>/</span><b>Jue 14 · 16:30</b>" aria-labelledby="t-datos">
+    <a class="enlace-acento" href="#paso-hora"><svg class="icono" aria-hidden="true"><use href="#i-arrow-left"/></svg>Día y hora</a>
+    <h1 id="t-datos" class="t-heading-sm paso__titulo">Tus datos</h1>
+    <p class="paso__bajada">Solo para avisarte del turno. No necesitás crear una cuenta.</p>
+    <form class="pila-4">
+      <div class="campo">
+        <label for="nombre">Nombre y apellido</label>
+        <input class="control" id="nombre" name="nombre" autocomplete="name" value="Lucía Fernández" required>
+      </div>
+      <div class="campo">
+        <label for="tel">Teléfono</label>
+        <input class="control num" id="tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" value="11 0000-4821" aria-describedby="tel-ayuda" required>
+        <p class="ayuda" id="tel-ayuda">Con código de área. Por ejemplo, 11 0000-0000.</p>
+      </div>
+      <div class="campo">
+        <label for="email">Email <span class="opcional">(opcional)</span></label>
+        <input class="control" id="email" name="email" type="email" autocomplete="email" value="lucia@example.com" aria-describedby="email-ayuda">
+        <p class="ayuda" id="email-ayuda">Si lo dejás, te mandamos la confirmación y un recordatorio el día antes.</p>
+      </div>
+      <div class="campo">
+        <label for="comentario">Comentario <span class="opcional">(opcional)</span></label>
+        <textarea class="control" id="comentario" name="comentario" maxlength="300" aria-describedby="comentario-cuenta" placeholder="Ej.: traigo diseño de referencia"></textarea>
+        <p class="contador" id="comentario-cuenta">0 de 300</p>
+      </div>
+      <label class="casilla">
+        <input type="checkbox" checked required>
+        <span>Acepto que Nácar Uñas use estos datos para gestionar mi turno. <a class="enlace" href="#">Aviso de privacidad</a></span>
+      </label>
+      <div class="acciones-paso" style="margin-top:8px">
+        <a class="btn btn--marca btn--grande btn--bloque" href="#paso-confirmado">Confirmar turno</a>
+        <p class="t-small t-muted" style="text-align:center;margin-top:8px">Si se ocupa el horario mientras confirmás, te avisamos y no perdés lo que escribiste. <a class="enlace" href="#paso-tomado">Ver ese caso</a></p>
+      </div>
+    </form>
+  </section>
+
+  <!-- 5. Confirmación -->
+  <section class="paso" id="paso-confirmado" data-paso data-progreso="5" data-progreso-texto="Listo" data-resumen="<b>Turno reservado</b>" aria-labelledby="t-ok">
+    <p class="fila t-500" style="color:var(--color-ink)"><svg class="icono" aria-hidden="true" style="color:var(--color-brand-strong)"><use href="#i-circle-check"/></svg>Turno reservado</p>
+    <h1 id="t-ok" class="t-heading paso__titulo" style="margin-top:8px">Te esperamos, Lucía</h1>
+    <p class="paso__bajada">Te mandamos la confirmación a lucia@example.com.</p>
+
+    <article class="talon" aria-label="Tu turno">
+      <span class="talon__marca" aria-hidden="true"></span>
+      <div class="talon__arriba">
+        <p class="t-caption">Jueves 14 de enero</p>
+        <p class="talon__hora" style="margin-top:6px">16:30</p>
+        <p class="t-small t-muted" style="margin-top:4px">Hora de Argentina · termina 17:30</p>
+      </div>
+      <div class="talon__corte" aria-hidden="true"></div>
+      <div class="talon__abajo">
+        <ul>
+          <li class="dato"><svg class="icono" aria-hidden="true"><use href="#i-scissors"/></svg><div><p class="dato__et">Servicio</p><p class="dato__val">Semipermanente en manos · $&nbsp;16.000</p></div></li>
+          <li class="dato"><svg class="icono" aria-hidden="true"><use href="#i-user"/></svg><div><p class="dato__et">Te atiende</p><p class="dato__val">Caro</p></div></li>
+          <li class="dato"><svg class="icono" aria-hidden="true"><use href="#i-map-pin"/></svg><div><p class="dato__et">Dónde</p><p class="dato__val">Calle de las Acacias 382, 1.º B</p></div></li>
+        </ul>
+      </div>
+    </article>
+
+    <div class="tarjeta pila" style="margin-top:20px">
+      <h2 class="t-500 t-lg">¿Necesitás cancelar o cambiar el horario?</h2>
+      <p class="t-muted">Usá este link hasta 12 horas antes del turno. Guardalo: es solo tuyo.</p>
+      <div class="link-gestion">
+        <code>beni.app/t/7Qm2…Xa9</code>
+        <button class="btn btn--tinta" type="button" style="padding:0 16px"><svg class="icono icono--s" aria-hidden="true"><use href="#i-copy"/></svg>Copiar</button>
+      </div>
+    </div>
+
+    <div class="pila" style="margin-top:20px">
+      <a class="btn btn--borde btn--bloque" href="#paso-confirmado"><svg class="icono" aria-hidden="true"><use href="#i-calendar-plus"/></svg>Agregar a mi calendario</a>
+      <a class="btn btn--borde btn--bloque" href="publica-unas.html">Volver a Nácar Uñas</a>
+    </div>
+  </section>
+</main>
+</body>
+</html>
