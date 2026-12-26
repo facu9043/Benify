@@ -1,0 +1,120 @@
+node:internal/modules/cjs/loader:1568
+  throw err;
+  ^
+
+Error: Cannot find module '/c/Users/facundo/AppData/Local/Temp/claude/s/196513330738/scratchpad/fe-tools/node_modules/culori/package.json'
+Require stack:
+- C:\Users\facundo\Desktop\tiendas web\BENi\[eval]
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1341:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1674:12)
+    at require (node:internal/modules/helpers:157:16)
+    at [eval]:1:1
+    at runScriptInThisContext (node:internal/vm:219:10) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ 'C:\\Users\\facundo\\Desktop\\tiendas web\\BENi\\[eval]' ]
+}
+
+Node.js v24.22.3
+Etapa 3 Frontend — colores calculados con culori  (wcagContrast, WCAG 2.x). Fecha: 2026-12-26.
+Instalado solo en el scratchpad del agente (npm install culori@4); no se agregó al repo.
+
+== 1. Algoritmo del contrato docs/api/etapa-4-5.md §2 (foreground: blanco o #0a0a0a, el de mayor contraste; strong: bajar L OKLCH de a 0,01 con clampChroma hasta >= 3:1 sobre #ffffff) ==
+--- script fe-colores.mjs ---
+import { wcagContrast, oklch, formatHex, clampChroma, parse } from "culori";
+
+const WHITE = "#ffffff";
+const INK = "#0a0a0a";
+const r2 = (n) => Math.round(n * 100) / 100;
+
+export function brandTokens(input) {
+  const brandColor = input.toLowerCase();
+  const cw = wcagContrast(brandColor, WHITE);
+  const ci = wcagContrast(brandColor, INK);
+  const brandForeground = cw >= ci ? WHITE : INK;
+  let brandStrong = brandColor;
+  let adjusted = false;
+  if (wcagContrast(brandColor, WHITE) < 3) {
+    adjusted = true;
+    const base = oklch(parse(brandColor));
+    let l = base.l;
+    for (;;) {
+      l = Math.round((l - 0.01) * 100) / 100;
+      const cand = formatHex(clampChroma({ mode: "oklch", l, c: base.c ?? 0, h: base.h }, "oklch"));
+      if (wcagContrast(cand, WHITE) >= 3 || l <= 0) {
+        brandStrong = cand;
+        break;
+      }
+    }
+  }
+  return {
+    brandColor,
+    brandForeground,
+    brandStrong,
+    contrast: {
+      foregroundOnBrand: r2(wcagContrast(brandForeground, brandColor)),
+      brandOnWhite: r2(wcagContrast(brandColor, WHITE)),
+      strongOnWhite: r2(wcagContrast(brandStrong, WHITE)),
+      strongOnCanvas: r2(wcagContrast(brandStrong, "#f5f5f5")),
+    },
+    adjusted,
+  };
+}
+
+const casos = process.argv.slice(2);
+const lista = casos.length ? casos : ["#1d4ed8", "#be185d", "#f5e642", "#e7000b", "#ffffff", "#000000"];
+for (const c of lista) console.log(JSON.stringify(brandTokens(c)));
+--- salida ---
+{"brandColor":"#1d4ed8","brandForeground":"#ffffff","brandStrong":"#1d4ed8","contrast":{"foregroundOnBrand":6.7,"brandOnWhite":6.7,"strongOnWhite":6.7,"strongOnCanvas":6.15},"adjusted":false}
+{"brandColor":"#be185d","brandForeground":"#ffffff","brandStrong":"#be185d","contrast":{"foregroundOnBrand":6.04,"brandOnWhite":6.04,"strongOnWhite":6.04,"strongOnCanvas":5.54},"adjusted":false}
+{"brandColor":"#f5e642","brandForeground":"#0a0a0a","brandStrong":"#a19500","contrast":{"foregroundOnBrand":15.35,"brandOnWhite":1.29,"strongOnWhite":3.08,"strongOnCanvas":2.83},"adjusted":true}
+{"brandColor":"#e7000b","brandForeground":"#ffffff","brandStrong":"#e7000b","contrast":{"foregroundOnBrand":4.77,"brandOnWhite":4.77,"strongOnWhite":4.77,"strongOnCanvas":4.38},"adjusted":false}
+{"brandColor":"#ffffff","brandForeground":"#0a0a0a","brandStrong":"#929292","contrast":{"foregroundOnBrand":19.8,"brandOnWhite":1,"strongOnWhite":3.11,"strongOnCanvas":2.85},"adjusted":true}
+{"brandColor":"#000000","brandForeground":"#ffffff","brandStrong":"#000000","contrast":{"foregroundOnBrand":21,"brandOnWhite":21,"strongOnWhite":21,"strongOnCanvas":19.26},"adjusted":false}
+(strongOnCanvas es un dato extra: contraste de brand-strong sobre #f5f5f5, no lo pide el contrato)
+
+== 2. Alternativa: brand-strong calculado contra canvas #f5f5f5 (propuesta, no aplicada) ==
+#f5e642 -> strong #9a8f00 paper 3.33 canvas 3.06
+#ffffff -> strong #8c8c8c paper 3.36 canvas 3.08
+#e7000b -> strong #e7000b paper 4.77 canvas 4.38
+
+== 3. Grises candidatos para el texto secundario (paper / canvas / surface-alt) ==
+#737373 4.74 / 4.35 / 4.54
+#707070 4.95 / 4.54 / 4.74
+#6b6b6b 5.33 / 4.89 / 5.11
+#666666 5.74 / 5.27 / 5.50
+
+== 4. Pares usados en las maquetas ==
+par | contraste | mínimo | resultado
+ink #0a0a0a sobre paper | 19.80:1 | 4.5:1 | cumple
+ink sobre canvas | 18.16:1 | 4.5:1 | cumple
+mid-gray DESIGN #737373 sobre paper | 4.74:1 | 4.5:1 | cumple
+mid-gray DESIGN #737373 sobre canvas | 4.35:1 | 4.5:1 | NO CUMPLE
+mid-gray DESIGN #737373 sobre surface-alt | 4.54:1 | 4.5:1 | cumple
+mid-gray PROPUESTO #666666 sobre paper | 5.74:1 | 4.5:1 | cumple
+mid-gray #666666 sobre canvas | 5.27:1 | 4.5:1 | cumple
+mid-gray #666666 sobre surface-alt | 5.50:1 | 4.5:1 | cumple
+mid-gray #666666 sobre canvas-hover #ebebeb | 4.82:1 | 4.5:1 | cumple
+control-border #8a8a8a sobre paper (componente) | 3.45:1 | 3:1 | cumple
+control-border #8a8a8a sobre canvas (componente) | 3.17:1 | 3:1 | cumple
+hairline #e5e5e5 sobre paper (decorativo) | 1.26:1 | decorativo | n/a
+#fafafa sobre ink (botón panel) | 18.97:1 | 4.5:1 | cumple
+#fafafa sobre ink-soft (badge sólido) | 17.18:1 | 4.5:1 | cumple
+ink-soft sobre canvas (badge suave) | 16.44:1 | 4.5:1 | cumple
+ember #e7000b sobre paper (texto de error) | 4.77:1 | 4.5:1 | cumple
+ember sobre canvas (NO usar texto rojo sobre canvas) | 4.38:1 | 4.5:1 | NO CUMPLE
+blanco sobre ember (botón destructivo) | 4.77:1 | 4.5:1 | cumple
+Ombú: #ffffff sobre #1d4ed8 | 6.70:1 | 4.5:1 | cumple
+Ombú: strong #1d4ed8 sobre paper | 6.70:1 | 3:1 | cumple
+Ombú: strong sobre canvas | 6.15:1 | 3:1 | cumple
+Nácar: #ffffff sobre #be185d | 6.04:1 | 4.5:1 | cumple
+Nácar: strong #be185d sobre paper | 6.04:1 | 3:1 | cumple
+Nácar: strong sobre canvas | 5.54:1 | 3:1 | cumple
+Girasol: #0a0a0a sobre #f5e642 | 15.35:1 | 4.5:1 | cumple
+Girasol: brand #f5e642 sobre paper (solo relleno) | 1.29:1 | 3:1 | NO CUMPLE
+Girasol: strong #a19500 sobre paper | 3.08:1 | 3:1 | cumple
+Girasol: strong #a19500 sobre canvas | 2.83:1 | 3:1 | NO CUMPLE

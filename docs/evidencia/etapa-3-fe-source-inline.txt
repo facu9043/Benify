@@ -1,0 +1,33 @@
+Etapa 3 Frontend — verificación de @source inline (OBS-1 de QA etapa 2). Fecha: 2026-12-26.
+tailwindcss instalado: 4.3.3
+
+== 1. Parser de la versión instalada (node_modules/tailwindcss/dist/lib.js) ==
+if(w.name==="@source"){if(w.nodes.length>0)throw new Error("`@source` cannot have a body.");if(D.parent!==null)throw new Error("`@source` cannot be nested.");let _=!1,z=!1,E=w.params;if(E[0]==="n"&&E.startsWith("not ")&&(_=!0,E=E.slice(4)),E[0]==="i"&&E.startsWith("inline(")&&(z=!0,E=E.slice(7,-1).trim()),E[0]==='"'&&E[E.length-1]!=='"'||E[0]==="'"&&E[E.length-1]!=="'"||E[0]!=="'"&&E[0]!=='"')throw new Error("`@source` paths must be quote
+
+
+== 2. Compilación real con @tailwindcss/node (sin archivos de contenido, build([])) ==
+--- script ---
+import { compile } from "@tailwindcss/node";
+const base = process.cwd();
+const theme = `@import "tailwindcss";
+@theme static { --color-*: initial; --color-brand: #0a0a0a; --color-brand-foreground: #fafafa; --color-brand-strong: #0a0a0a; }`;
+for (const [nombre, css] of [
+  ["sin @source inline", theme],
+  ["con @source inline", theme + `\n@source inline("{hover:,}bg-brand text-brand-foreground {border,ring,outline,text}-brand-strong");`],
+]) {
+  const c = await compile(css, { base, onDependency() {} });
+  const out = c.build([]);
+  const tiene = (s) => out.includes(s);
+  console.log(nombre, JSON.stringify({ ".bg-brand": tiene(".bg-brand"), ".hover\\:bg-brand": tiene("hover\\:bg-brand"), ".text-brand-foreground": tiene(".text-brand-foreground"), ".ring-brand-strong": tiene(".ring-brand-strong"), ".outline-brand-strong": tiene(".outline-brand-strong") }));
+}
+--- salida ---
+sin @source inline {".bg-brand":false,".hover\\:bg-brand":false,".text-brand-foreground":false,".ring-brand-strong":false,".outline-brand-strong":false}
+con @source inline {".bg-brand":true,".hover\\:bg-brand":true,".text-brand-foreground":true,".ring-brand-strong":true,".outline-brand-strong":true}
+
+== 3. Directiva exacta propuesta en direccion-de-arte.md §9 (base src/app, con @source not "../../docs") ==
+.bg-brand true
+.text-brand-foreground true
+hover\:bg-brand true
+focus-visible\:outline-brand-strong true
+.ring-brand-strong true
+.decoration-brand-strong true
