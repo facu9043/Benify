@@ -4,6 +4,7 @@ import * as professionals from "@/app/api/v1/panel/professionals/route";
 import * as professional from "@/app/api/v1/panel/professionals/[id]/route";
 import * as invite from "@/app/api/v1/panel/professionals/[id]/invite/route";
 import * as schedule from "@/app/api/v1/panel/professionals/[id]/schedule/route";
+import * as professionalServices from "@/app/api/v1/panel/professionals/[id]/services/route";
 import * as services from "@/app/api/v1/panel/services/route";
 import * as service from "@/app/api/v1/panel/services/[id]/route";
 import * as serviceProfessionals from "@/app/api/v1/panel/services/[id]/professionals/route";
@@ -107,6 +108,34 @@ describe("profesionales y horarios", () => {
     const edited = await as().send(professional.PATCH, "PATCH", { active: false, sortOrder: 9 }, { id });
     expect(edited.json).toMatchObject({ active: false, sortOrder: 9, displayName: "Otro" });
     expect((await as().send(professionals.POST, "POST", { displayName: "x".repeat(61) })).status).toBe(400);
+  });
+
+  it("reemplaza los servicios de un profesional (inverso de services/{id}/professionals)", async () => {
+    const id = await newPro();
+    const make = async (name: string) =>
+      (await as().send(services.POST, "POST", { name, durationMin: 30, priceCents: 1 })).json.id as string;
+    const [one, two] = [await make("Uno"), await make("Dos")];
+    const put = (serviceIds: string[]) => as().send(professionalServices.PUT, "PUT", { serviceIds }, { id });
+
+    expect((await put([one, two, one])).json.serviceIds.sort()).toEqual([one, two].sort());
+    expect((await put([two])).json.serviceIds).toEqual([two]);
+    const listed = (await as().get(services.GET)).json as { id: string; professionalIds: string[] }[];
+    expect(listed.find((s) => s.id === one)!.professionalIds).toEqual([]);
+    expect(listed.find((s) => s.id === two)!.professionalIds).toEqual([id]);
+    expect((await put([])).json.serviceIds).toEqual([]);
+    expect((await as().send(professionalServices.PUT, "PUT", {}, { id })).status).toBe(400);
+  });
+
+  it("asignar desde los dos lados a la vez no falla", async () => {
+    const id = await newPro();
+    const serviceId = (await as().send(services.POST, "POST", { name: "Cruce", durationMin: 30, priceCents: 1 })).json.id;
+    const results = await Promise.all(
+      [0, 1, 2, 3].flatMap(() => [
+        as().send(professionalServices.PUT, "PUT", { serviceIds: [serviceId] }, { id }),
+        as().send(serviceProfessionals.PUT, "PUT", { professionalIds: [id] }, { id: serviceId }),
+      ]),
+    );
+    expect(results.map((r) => r.status)).toEqual(Array(8).fill(200));
   });
 
   it("reemplaza el horario entero y no guarda nada si hay superposición", async () => {
@@ -248,6 +277,45 @@ describe("invitaciones y rol profesional", () => {
     }
     expect(statuses.filter((s) => s === 201)).toHaveLength(10);
     expect(statuses.at(-1)).toBe(429);
+  });
+
+  it("el profesional bloquea y desbloquea solo su propia agenda (HU-PRO-03)", async () => {
+    const mine = await newPro("Propio");
+    const staff = await createStaff(sql, a, mine);
+    const stranger = await createPopulated(sql);
+    await resetLimits(sql);
+    const self = as(staff.cookie);
+    const post = (body: Record<string, unknown>) =>
+      self.send(timeOff.POST, "POST", { professionalId: mine, allDay: true, date: "2030-05-01", kind: "bloqueo", ...body });
+    const remove = (id: string) => self.send(timeOffItem.DELETE, "DELETE", undefined, { id });
+    const ownerBlock = async (professionalId: string | null, kind = "bloqueo") =>
+      (await as().send(timeOff.POST, "POST", { professionalId, allDay: true, date: "2030-05-02", kind })).json.id as string;
+
+    const hours = await self.send(timeOff.POST, "POST", {
+      professionalId: mine,
+      startsAt: "2030-05-03T10:00:00-03:00",
+      endsAt: "2030-05-03T11:00:00-03:00",
+      kind: "bloqueo",
+      reason: "Turno médico",
+    });
+    expect(hours.status).toBe(201);
+    const vacation = await post({ kind: "vacaciones" });
+    expect(vacation.status).toBe(201);
+    expect((await remove(vacation.json.id)).status).toBe(204);
+    // Un bloqueo de su agenda creado por el dueño también es suyo.
+    expect((await remove(await ownerBlock(mine))).status).toBe(204);
+
+    for (const body of [{ professionalId: null }, { professionalId: null, kind: "feriado" }, { professionalId: a.professionalId }]) {
+      expect((await post(body)).status, JSON.stringify(body)).toBe(403);
+    }
+    expect((await post({ professionalId: stranger.professionalId })).status).toBe(404);
+
+    const foreign = [await ownerBlock(null, "feriado"), await ownerBlock(null), await ownerBlock(a.professionalId)];
+    for (const id of foreign) expect((await remove(id)).status).toBe(403);
+    expect((await remove(stranger.timeOffId)).status).toBe(404);
+    const [{ n }] = await sql<{ n: number }[]>`
+      select count(*)::int as n from time_off where id in ${sql([...foreign, stranger.timeOffId])}`;
+    expect(n).toBe(4);
   });
 
   it("el profesional ve lo propio y lo del negocio, y nada de otros", async () => {

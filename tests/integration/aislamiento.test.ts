@@ -13,6 +13,7 @@ import * as professional from "@/app/api/v1/panel/professionals/[id]/route";
 import * as invite from "@/app/api/v1/panel/professionals/[id]/invite/route";
 import * as photo from "@/app/api/v1/panel/professionals/[id]/photo/route";
 import * as schedule from "@/app/api/v1/panel/professionals/[id]/schedule/route";
+import * as professionalServices from "@/app/api/v1/panel/professionals/[id]/services/route";
 import * as services from "@/app/api/v1/panel/services/route";
 import * as service from "@/app/api/v1/panel/services/[id]/route";
 import * as serviceProfessionals from "@/app/api/v1/panel/services/[id]/professionals/route";
@@ -106,6 +107,10 @@ const ROUTES: Route[] = [
     ...id(t.professionalId),
     body: { email: "intruso@example.com" },
   }), ownerById),
+  define("PUT professionals/[id]/services", professionalServices.PUT, (t) => ({
+    ...id(t.professionalId),
+    body: { serviceIds: [] },
+  }), ownerById),
   define("GET time-off", timeOff.GET, () => ({ path: "/api/v1/panel/time-off?from=2027-01-01&to=2027-01-31" })),
   define("POST time-off", timeOff.POST, (t) => ({
     body: { professionalId: t.professionalId, allDay: true, date: "2027-01-05", kind: "bloqueo" },
@@ -161,6 +166,21 @@ describe("aislamiento entre negocios", () => {
       expect(body ?? "").not.toContain(secret);
     }
     expect(await snapshot(sql, b.businessId)).toEqual(before);
+  });
+
+  it("asignar a un profesional propio servicios de B da 404 y no cambia nada", async () => {
+    const [beforeA, beforeB] = [await snapshot(sql, a.businessId), await snapshot(sql, b.businessId)];
+    for (const serviceIds of [[b.serviceId], [a.serviceId, b.serviceId]]) {
+      const response = await call(professionalServices.PUT, {
+        method: "PUT",
+        cookie: a.cookie,
+        params: { id: a.professionalId },
+        body: { serviceIds },
+      });
+      expect(response.status).toBe(404);
+    }
+    expect(await snapshot(sql, a.businessId)).toEqual(beforeA);
+    expect(await snapshot(sql, b.businessId)).toEqual(beforeB);
   });
 
   it("un businessId en el cuerpo se rechaza", async () => {
