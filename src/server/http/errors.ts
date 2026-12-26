@@ -39,6 +39,15 @@ export const tooManyFutureAppointments = () =>
     "TOO_MANY_FUTURE_APPOINTMENTS",
     "Ya tenés la cantidad máxima de turnos pendientes. Para sacar otro, comunicate con el negocio.",
   );
+const ACTION_MESSAGES: Record<string, string> = {
+  cancelled: "Este turno está cancelado.",
+  finished: "Este turno ya pasó.",
+  deadline_passed: "Ya pasó el plazo para cambiar este turno. Comunicate con el negocio.",
+  unavailable: "Por ahora no se puede cambiar el horario desde acá. Comunicate con el negocio.",
+};
+export const actionNotAllowed = (reason: keyof typeof ACTION_MESSAGES) =>
+  new ApiError(409, "ACTION_NOT_ALLOWED", ACTION_MESSAGES[reason]!, undefined, undefined, { reason });
+export const invalidLink = () => new ApiError(404, "NOT_FOUND", "Este link no es válido.");
 export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
 export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.", status = 400) =>
   new ApiError(status, "VALIDATION_ERROR", message, fields);

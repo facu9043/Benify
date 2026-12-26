@@ -28,6 +28,7 @@ export function loadWindow(
   now: Date,
   days: number,
   executor?: Executor,
+  excludeAppointmentId?: string,
 ) {
   const { today } = bookingWindow(now, business.timeZone, business);
   return loadAgendas(
@@ -36,6 +37,7 @@ export function loadWindow(
     startOfDayInZone(today, business.timeZone),
     startOfDayInZone(today, business.timeZone, days),
     executor,
+    excludeAppointmentId,
   );
 }
 
