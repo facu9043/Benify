@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoría · Administración BENi</title>
+<link rel="stylesheet" href="assets/maquetas.css">
+</head>
+<body>
+<!-- iconos:inicio --><svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-building-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12h4" /><path d="M10 8h4" /><path d="M14 21v-3a2 2 0 0 0-4 0v3" /><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" /><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /></symbol><symbol id="i-calendar-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18h6" /><path d="M16 2v3" /><path d="M19 15v6" /><path d="M21 11.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.3" /><path d="M3 9h18" /><path d="M8 2v3" /></symbol><symbol id="i-circle-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="10" x2="10" y1="15" y2="9" /><line x1="14" x2="14" y1="15" y2="9" /></symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></symbol><symbol id="i-log-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol><symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></symbol><symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></symbol><symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol></svg><!-- iconos:fin -->
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<div class="app">
+  <aside class="app-lateral" aria-label="Menú de administración">
+   <div class="app-lateral__interior">
+    <div class="fila" style="padding:8px 10px 4px;gap:10px">
+      <span class="avatar" style="width:32px;height:32px;border-radius:10px;font-size:12px" aria-hidden="true">B</span>
+      <span><b class="t-600" style="display:block">BENi</b><span class="t-small t-muted">Administración</span></span>
+    </div>
+    <nav class="nav-lateral" aria-label="Secciones">
+      <ul class="pila" style="gap:2px;margin-top:16px">
+        <li><a href="admin-negocios.html" data-nav="negocios"><svg class="icono" aria-hidden="true"><use href="#i-building-2"/></svg>Negocios</a></li>
+        <li><a href="admin-auditoria.html" data-nav="auditoria" aria-current="page"><svg class="icono" aria-hidden="true"><use href="#i-history"/></svg>Auditoría</a></li>
+      </ul>
+    </nav>
+    <div class="pie-lateral fila" style="padding:8px;gap:10px">
+      <span class="avatar avatar--neutro" style="width:32px;height:32px;font-size:12px" aria-hidden="true"><svg class="icono icono--s" aria-hidden="true"><use href="#i-shield"/></svg></span>
+      <span style="flex:1;min-width:0"><b class="t-500" style="display:block">Super-admin</b><span class="t-small t-muted">admin@example.com</span></span>
+      <a class="btn btn--icono btn--sec" href="#" aria-label="Cerrar sesión"><svg class="icono" aria-hidden="true"><use href="#i-log-out"/></svg></a>
+    </div>
+   </div>
+  </aside>
+
+  <header class="app-cabecera">
+    <span class="avatar" style="width:32px;height:32px;font-size:12px;border-radius:10px" aria-hidden="true">B</span>
+    <span class="titulo"><b>Administración</b></span>
+    <a class="btn btn--icono btn--sec" href="#" aria-label="Menú"><svg class="icono" aria-hidden="true"><use href="#i-menu"/></svg></a>
+  </header>
+
+  <main id="contenido" class="app-cuerpo">
+    <h1 class="t-heading-sm">Auditoría</h1>
+    <p class="t-muted" style="margin-top:4px">Todo lo que se hace desde la administración. Los registros no se pueden editar ni borrar.</p>
+    <form class="fila envolver" style="margin:24px 0 16px;gap:12px;align-items:flex-end">
+      <div class="campo" style="flex:1 1 200px"><label for="f-neg">Negocio</label><select class="control" id="f-neg"><option>Todos</option><option>Barbería Ombú</option><option>Nácar Uñas</option></select></div>
+      <div class="campo" style="flex:1 1 200px"><label for="f-acc">Acción</label><select class="control" id="f-acc"><option>Todas</option><option>Extensión gratuita</option><option>Suspensión</option><option>Reactivación</option><option>Datos editados (soporte)</option><option>Intento denegado</option></select></div>
+      <div class="campo" style="flex:1 1 150px"><label for="f-desde">Desde</label><input class="control num" id="f-desde" type="date" value="2026-12-01"></div>
+      <div class="campo" style="flex:1 1 150px"><label for="f-hasta">Hasta</label><input class="control num" id="f-hasta" type="date" value="2027-01-12"></div>
+      <button class="btn btn--tinta" type="button">Filtrar</button>
+    </form>
+    <div class="tarjeta tarjeta--lista tabla-envoltura" tabindex="0" role="region" aria-label="Registros de auditoría (se puede desplazar horizontalmente)">
+      <table class="tabla">
+        <caption class="sr-only">Registros de auditoría, del más nuevo al más viejo. Fechas en hora de Argentina.</caption>
+        <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Quién</th><th scope="col">Acción</th><th scope="col">Negocio</th><th scope="col">Antes → después</th><th scope="col">Motivo</th></tr></thead>
+        <tbody>
+          <tr><td class="num" style="white-space:nowrap">12/01/2027 11:05</td><td>admin@example.com</td><td><span class="badge badge--suave"><svg class="icono" aria-hidden="true"><use href="#i-calendar-plus"/></svg>Extensión gratuita</span></td><td>Barbería Quebracho</td><td class="num">Fin de prueba: 31/01/2027 → 30/06/2027</td><td>Cortesía: amigo del proyecto</td></tr>
+          <tr><td class="num" style="white-space:nowrap">10/01/2027 18:22</td><td>admin@example.com</td><td><span class="badge badge--trazos"><svg class="icono" aria-hidden="true"><use href="#i-circle-pause"/></svg>Suspensión</span></td><td>Uñas Ceibo</td><td class="num">Estado: en prueba → suspendido</td><td>Pidió pausar hasta marzo</td></tr>
+          <tr><td class="num" style="white-space:nowrap">03/01/2027 09:40</td><td>admin@example.com</td><td><span class="badge badge--suave"><svg class="icono" aria-hidden="true"><use href="#i-calendar-plus"/></svg>Extensión gratuita</span></td><td>Barbería Ombú</td><td class="num">Fin de prueba: 05/01/2027 → 15/01/2027</td><td>Arrancó tarde por la mudanza del local</td></tr>
+          <tr><td class="num" style="white-space:nowrap">02/01/2027 16:10</td><td>natalia@example.com</td><td><span class="badge badge--alerta"><svg class="icono" aria-hidden="true"><use href="#i-shield"/></svg>Intento denegado</span></td><td>—</td><td class="num">Quiso abrir la administración sin permiso</td><td>—</td></tr>
+          <tr><td class="num" style="white-space:nowrap">28/12/2026 12:00</td><td>admin@example.com</td><td><span class="badge badge--borde"><svg class="icono" aria-hidden="true"><use href="#i-settings"/></svg>Datos editados (soporte)</span></td><td>Estudio Girasol</td><td class="num">Teléfono: +54 9 11 0000-3400 → +54 9 11 0000-3403</td><td>Pedido por la dueña</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="t-small t-muted" style="margin-top:8px">Fechas y horas en hora de Argentina.</p>
+  </main>
+
+  <nav class="app-tabs" aria-label="Secciones" style="grid-template-columns:repeat(2,1fr)">
+    <a href="admin-negocios.html" data-nav="negocios"><svg class="icono" aria-hidden="true"><use href="#i-building-2"/></svg>Negocios</a>
+    <a href="admin-auditoria.html" data-nav="auditoria" aria-current="page"><svg class="icono" aria-hidden="true"><use href="#i-history"/></svg>Auditoría</a>
+  </nav>
+</div>
+</body>
+</html>
