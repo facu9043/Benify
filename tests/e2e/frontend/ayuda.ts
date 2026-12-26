@@ -23,6 +23,14 @@ export async function nuevaPersona(browser: Browser, baseURL: string, label: str
     locale: "es-AR",
     timezoneId: "America/Argentina/Buenos_Aires",
   });
+  await context.addInitScript(() => {
+    // Indicador de next dev: tapa el pie del menú lateral. No existe en el build de producción.
+    document.addEventListener("DOMContentLoaded", () => {
+      const style = document.createElement("style");
+      style.textContent = "nextjs-portal{display:none!important}";
+      document.head.append(style);
+    });
+  });
   const page = await context.newPage();
   const actor = new Actor(label, email, context, page);
   actor.ip = ipFor(`${label}-${testInfo.project.name}`);

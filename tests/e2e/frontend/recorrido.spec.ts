@@ -37,15 +37,16 @@ async function capturar(page: Page, nombre: string, ancho: number) {
   if (!CAPTURAS) return;
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);
+  await page.evaluate(() => window.scrollTo(0, 0));
   // Captura de página completa: las barras fijas van a su lugar en el documento, no a mitad de la imagen.
   const estilo = await page.addStyleTag({
-    content: ".app-tabs{position:static!important}.app-lateral__interior{position:static!important}nextjs-portal{display:none!important}",
+    content: ".app-tabs,.app-cabecera{position:static!important}.app-lateral__interior{position:static!important}nextjs-portal{display:none!important}",
   });
   const png = await page.screenshot({ fullPage: true, animations: "disabled", caret: "hide" });
   await sharp(png)
     .png({ palette: true, quality: 85, compressionLevel: 9, effort: 8 })
     .toFile(path.join(DIR, `${nombre}-${ancho}.png`));
-  await estilo.evaluate((el) => el.remove());
+  await estilo.evaluate((el) => (el as HTMLElement).remove());
 }
 
 async function revisar(page: Page, nombre: string, movil: boolean, ancho: number, opciones: { panel?: boolean } = {}) {
