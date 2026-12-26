@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/*
+  Tokens de docs/DESIGN.md (BENi, etapa 2).
+  - "static": se emiten siempre como variables CSS, aunque ninguna utilidad las use
+    (las necesitan los estilos en línea de la página pública y la vista previa).
+  - Sin "inline": las utilidades quedan como var(--color-brand) y no con el valor
+    sustituido, así el color de marca se sobreescribe en tiempo de ejecución con
+    style="--color-brand: ..." en el contenedor del negocio (D-09).
+  - Se vacían las escalas por defecto de Tailwind (colores, tamaños de texto, radios)
+    para que solo existan los tokens del sistema.
+*/
+@theme static {
+  --color-*: initial;
+  --color-canvas: #f5f5f5;
+  --color-paper: #ffffff;
+  --color-surface-alt: #fafafa;
+  --color-ink: #0a0a0a;
+  --color-ink-soft: #171717;
+  --color-mid-gray: #737373;
+  --color-hairline: #e5e5e5;
+  --color-ember: #e7000b;
+
+  /* Color de marca (D-09). Sin negocio = tinta: todo queda monocromático. */
+  --color-brand: var(--color-ink);
+  --color-brand-foreground: #fafafa;
+  --color-brand-strong: var(--color-ink);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --text-*: initial;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.33;
+  --text-caption--letter-spacing: 0.05em;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.43;
+  --text-body-lg: 1rem;
+  --text-body-lg--line-height: 1.5;
+  --text-subheading: 1.125rem;
+  --text-subheading--line-height: 1.56;
+  --text-heading-sm: 1.5rem;
+  --text-heading-sm--line-height: 1.33;
+  --text-heading-sm--letter-spacing: -0.025em;
+  --text-heading-sm--font-weight: 600;
+  --text-heading: 1.875rem;
+  --text-heading--line-height: 1.2;
+  --text-heading--letter-spacing: -0.025em;
+  --text-heading--font-weight: 600;
+  --text-heading-lg: 2.25rem;
+  --text-heading-lg--line-height: 1.11;
+  --text-heading-lg--letter-spacing: -0.025em;
+  --text-heading-lg--font-weight: 600;
+  --text-display: 3rem;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.05em;
+  --text-display--font-weight: 600;
+
+  /*
+    Espaciado: se mantiene la base de Tailwind (--spacing: 0.25rem = 4px, la unidad
+    base de DESIGN.md): p-1 = 4px, p-2 = 8px ... p-12 = 48px. No se declaran los
+    --spacing-4/8/... de DESIGN.md porque harían que p-4 valga 4px en vez de 16px.
+    "Section gap: 48-80px" de DESIGN.md no es CSS válido: se usa un clamp de 48px
+    (móvil) a 80px (escritorio).
+  */
+  --spacing-element: 0.5rem;
+  --spacing-card: 1.25rem;
+  --spacing-section: clamp(3rem, 2rem + 4vw, 5rem);
+
+  --container-page: 80rem;
+
+  --radius-*: initial;
+  --radius-small: 6px;
+  --radius-nested: 10px;
+  --radius-buttons: 18px;
+  --radius-inputs: 18px;
+  --radius-badges: 18px;
+  --radius-cards: 24px;
+
+  /* "subtle" de DESIGN.md con el oklab pasado a rgb equivalente; "subtle-2" se omite (no dibuja nada). */
+  --shadow-card: 0 0 0 1px rgb(10 10 10 / 0.05), 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    font-feature-settings: "ss01" on, "cv11" on;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-strong);
+    outline-offset: 2px;
+  }
+}

@@ -1,0 +1,40 @@
+name: beni
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-beni}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-beni_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-beni}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - beni_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  db-test:
+    image: postgres:16
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-beni}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-beni_dev_only}
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-beni_test}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - beni_pgdata_test:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  beni_pgdata:
+  beni_pgdata_test:

@@ -1,0 +1,40 @@
+# Re-test QA-DEF-01 2026-12-21T03:11:18-03:00 commit b048a29
+## diff 0002
+ALTER TABLE "promotion" DROP CONSTRAINT "promotion_percent_rule";--> statement-breakpoint
+ALTER TABLE "promotion" ADD CONSTRAINT "promotion_percent_rule" CHECK (("promotion"."kind" = 'percent_off' AND "promotion"."percent" IS NOT NULL AND "promotion"."percent" BETWEEN 1 AND 100) OR ("promotion"."kind" = 'free_months' AND "promotion"."percent" IS NULL));## test:db
+> beni@0.1.0 test:db
+> vitest run --project db
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi
+
+
+ Test Files  2 passed (2)
+      Tests  64 passed (64)
+   Start at  03:11:20
+   Duration  16.54s (tests 99%, import 1%)
+
+## npm test
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi
+
+
+ Test Files  2 passed (2)
+      Tests  47 passed (47)
+   Start at  03:11:37
+   Duration  304ms (import 75%, transform 10%, tests 8%, worker 6%)
+
+## migraciones aplicadas antes (base dev 5433, datos conservados)
+2
+2
+CHECK ((((kind = 'percent_off'::promotion_kind) AND ((percent >= 1) AND (percent <= 100))) OR ((kind = 'free_months'::promotion_kind) AND (percent IS NULL))))
+## db:migrate
+  routine: 'transformCreateStmt'
+}
+Migraciones aplicadas
+## despues
+3
+2
+CHECK ((((kind = 'percent_off'::promotion_kind) AND (percent IS NOT NULL) AND ((percent >= 1) AND (percent <= 100))) OR ((kind = 'free_months'::promotion_kind) AND (percent IS NULL))))
+## db:migrate de nuevo (idempotente)
+}
+Migraciones aplicadas

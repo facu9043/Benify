@@ -31,3 +31,16 @@ Estado "Propuesta" = se aplica cuando el Director apruebe la etapa 1.
 |---|---|---|---|---|---|
 | D-16 | 2026-12-21 | Toda acción del super-admin se registra en una tabla `admin_audit_log` de solo inserción (actor, acción, negocio, valores antes/después en JSON, fecha). La aplicación no expone actualización ni borrado de esa tabla. | Pedido del Director: trazabilidad de renovaciones y promos. | Logs de texto del hosting (se pierden a la hora en Hobby). | Vigente |
 | D-17 | 2026-12-21 | Promociones como registros `promotion` aplicados a una suscripción (tipo `free_months` o `percent_off`, vigencia, nota). Sin códigos de cupón públicos en v1. | Mínimo que no bloquea, sin cobro automático. | Motor de cupones (fuera de v1). | Vigente |
+
+## Etapa 2 (2026-12-21)
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-18 | 2026-12-21 | Tramos de `weekly_schedule` sin superposición con EXCLUDE gist sobre `(professional_id, weekday, tsrange(...))`; `end_time` máximo 23:59:59. | Garantía en la base, igual que los turnos. | Solo validación en servidor. | Vigente |
+| D-19 | 2026-12-21 | Slugs reservados = unión de la lista del contrato y de HU-NEG-02 (agrega `cancelar`, `super-admin`); el slug se normaliza (trim + minúsculas) antes de validar. | Coherencia spec/contrato. | — | Vigente |
+| D-20 | 2026-12-21 | `admin_audit_log` sin FK a `user` ni `business`; trigger rechaza UPDATE, DELETE y TRUNCATE. | El registro tiene que sobrevivir a borrados. | FK con cascada (alteraría el historial). | Vigente |
+| D-21 | 2026-12-21 | Tablas de Better Auth generadas con la CLI vigente `npx auth@latest generate` (el paquete `@better-auth/cli` está deprecado) y ajustadas a mano: `timestamptz` y `session.active_business_id uuid` con FK a `business` (ON DELETE SET NULL). Si se regeneran, reaplicar ajustes (README). | Contrato: fechas con zona y FK al negocio. | — | Vigente |
+| D-22 | 2026-12-21 | `subscription_payment`, `free_extension` y `promotion` no llevan `business_id`: solo se acceden desde rutas de super-admin a través de `subscription`. | Son datos de la plataforma, no del negocio; ninguna ruta de panel los modifica. | Agregar `business_id` (redundante). | Vigente |
+| D-23 | 2026-12-21 | `typecheck` = `next typegen && tsc --noEmit`; `@types/node` ^24. | Next 16 genera tipos globales; Vitest 5 y Better Auth piden Node ≥ 22. | — | Vigente |
+| D-24 | 2026-12-21 | Tokens en `@theme static` (sin `inline`), escalas por defecto de Tailwind vaciadas (colores, tamaños de texto, radios); espaciado con la base de 4px de Tailwind; `--spacing-section: clamp(3rem, 2rem + 4vw, 5rem)`. | Con `inline` las variables de marca no se pueden cambiar por negocio (probado). Vaciar escalas obliga a usar los tokens de DESIGN.md. | `@theme inline`; declarar `--spacing-4/8/...` (rompía la escala). | Vigente |
+| D-25 | 2026-12-21 | Geist servido localmente con el paquete `geist` (no Google Fonts). | El build no depende de la red; licencia OFL-1.1 en `docs/ASSETS.md`. | `next/font/google`. | Vigente |

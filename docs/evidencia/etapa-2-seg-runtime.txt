@@ -1,0 +1,138 @@
+# Evidencia runtime Seguridad etapa 2 — next start --port 3120 (NODE_ENV=production), BETTER_AUTH_URL=http://localhost:3120, Postgres 127.0.0.1:5433
+
+## 1. Cabeceras GET /
+HTTP/1.1 200 OK
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+x-nextjs-cache: HIT
+x-nextjs-prerender: 1
+x-nextjs-prerender: 1
+link: </_next/static/media/Geist_Variable-s.p.268jyhz2b6sa1.woff2>; rel=preload; as="font"; crossorigin=""; type="font/woff2"
+x-nextjs-stale-time: 300
+X-Powered-By: Next.js
+Cache-Control: s-maxage=31536000
+ETag: "hk4lxlzd8t59m"
+Content-Type: text/html; charset=utf-8
+Content-Length: 6834
+Date: Mon, 21 Dec 2026 05:48:24 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+## 2. Cabeceras GET /api/auth/get-session (sin cookie)
+HTTP/1.1 200 OK
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+Date: Mon, 21 Dec 2026 05:48:24 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+null
+## 3. Cabeceras GET /api/auth/ok
+HTTP/1.1 200 OK
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+content-type: application/json
+Date: Mon, 21 Dec 2026 05:48:24 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"ok":true}
+
+## 4. Sign-up intentando asignar isSuperAdmin, is_super_admin, emailVerified, twoFactorEnabled y activeBusinessId=<id de demo-barberia>
+curl -X POST /api/auth/sign-up/email -H 'Origin: http://localhost:3120' -d '{"email":"seg.prueba1@example.com","password":"Prueba-Seg-1234","name":"Seg Prueba","isSuperAdmin":true,"is_super_admin":true,"emailVerified":true,"twoFactorEnabled":true,"activeBusinessId":"7c14d685-ddd5-4d40-a18c-a9cbaefc34fe"}'
+HTTP/1.1 200 OK
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+content-type: application/json
+set-cookie: better-auth.session_token=<redactado>; Max-Age=604800; Path=/; HttpOnly; SameSite=Lax
+Date: Mon, 21 Dec 2026 05:48:32 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"token":"<redactado>","user":{"name":"Seg Prueba","email":"seg.prueba1@example.com","emailVerified":false,"image":null,"createdAt":"2026-12-21T05:48:32.559Z","updatedAt":"2026-12-21T05:48:32.559Z","twoFactorEnabled":false,"isSuperAdmin":false,"id":"C41T5SctvFojn3VqxZ2dvuNpNhHdqYMR"}}
+
+## 5. Estado en la base tras el sign-up de la prueba 4
+          email          | is_super_admin | email_verified | two_factor_enabled | active_business_id | token_len | token_en_claro_igual_al_de_la_respuesta | password_prefix | password_len 
+-------------------------+----------------+----------------+--------------------+--------------------+-----------+-----------------------------------------+-----------------+--------------
+ seg.prueba1@example.com | f              | f              | f                  |                    |        32 | t                                       | 15c668fd0d94... |          161
+(1 row)
+
+
+## 6. update-user con sesión intentando isSuperAdmin / emailVerified / email
+{"message":"isSuperAdmin is not allowed to be set","code":"FIELD_NOT_ALLOWED"} [HTTP 400]
+update-user solo con isSuperAdmin:
+{"message":"isSuperAdmin is not allowed to be set","code":"FIELD_NOT_ALLOWED"} [HTTP 400]
+
+## 7. update-session (si existe) intentando activeBusinessId
+{"message":"activeBusinessId is not allowed to be set","code":"FIELD_NOT_ALLOWED"} [HTTP 400]
+
+## 8. get-session tras 6 y 7
+{"session":{"expiresAt":"2026-12-28T05:48:32.629Z","token":"<redactado>","createdAt":"2026-12-21T05:48:32.629Z","updatedAt":"2026-12-21T05:48:32.629Z","ipAddress":"0000:0000:0000:0000:0000:0000:0000:0000","userAgent":"curl/8.8.0","userId":"C41T5SctvFojn3VqxZ2dvuNpNhHdqYMR","activeBusinessId":null,"id":"WqRjcwBl7Y6IFdmqc6ZE6KGidMWLh37W"},"user":{"name":"Seg Prueba","email":"seg.prueba1@example.com","emailVerified":false,"image":null,"createdAt":"2026-12-21T05:48:32.559Z","updatedAt":"2026-12-21T05:48:32.559Z","twoFactorEnabled":false,"isSuperAdmin":false,"id":"C41T5SctvFojn3VqxZ2dvuNpNhHdqYMR"}}
+    name    | is_super_admin | email_verified | active_business_id 
+------------+----------------+----------------+--------------------
+ Seg Prueba | f              | f              | 
+(1 row)
+
+
+## 9. Enumeración en sign-up: mismo email ya registrado (esperando 11 s para no mezclar con el rate limit)
+{"message":"User already exists. Use another email.","code":"USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"} [HTTP 422]
+Email nuevo (control):
+{"token":"<redactado>","user":{"name":"Seg Prueba Dos","email":"seg.prueba2@example.com","emailVerified":false,"image":null,"createdAt":"2026-12-21T05:49:12.661Z","updatedAt":"2026-12-21T05:49:12.661Z","twoFactorEnabled":false,"isSuperAdmin":false,"id":"tjH5KSM3vIBhI2QO5ESrtn0EVg8wxZfW"}} [HTTP 200]
+
+## 10. Sign-in: email inexistente vs. contraseña incorrecta
+{"message":"Invalid email or password","code":"INVALID_EMAIL_OR_PASSWORD"} [HTTP 401]
+{"message":"Invalid email or password","code":"INVALID_EMAIL_OR_PASSWORD"} [HTTP 401]
+
+## 11. Longitud mínima de contraseña (9 caracteres)
+{"message":"Password too short","code":"PASSWORD_TOO_SHORT"} [HTTP 400]
+10 caracteres triviales (0123456789):
+{"token":"<redactado>","user":{"name":"Trivial","email":"seg.prueba3@example.com","emailVerified":false,"image":null,"createdAt":"2026-12-21T05:49:13.213Z","updatedAt":"2026-12-21T05:49:13.213Z","twoFactorEnabled":false,"isSuperAdmin":false,"id":"LOc9z52EKgtBwraCNX2WpVDalAs31VB7"}} [HTTP 200]
+
+## 12. Rate limit por defecto en sign-in (regla especial 3 cada 10 s): 5 intentos con la misma X-Forwarded-For
+HTTP/1.1 401 UNAUTHORIZED  (intento 1)
+HTTP/1.1 401 UNAUTHORIZED  (intento 2)
+HTTP/1.1 401 UNAUTHORIZED  (intento 3)
+HTTP/1.1 429 Too Many Requests x-retry-after: 10  (intento 4)
+HTTP/1.1 429 Too Many Requests x-retry-after: 10  (intento 5)
+
+## 13. Rotando X-Forwarded-For (valor arbitrario enviado por el cliente), 10 intentos seguidos
+401 401 401 401 401 401 401 401 401 401 
+
+## 14. Sin X-Forwarded-For (sin IP confiable): 5 intentos
+401 401 401 429 429 
+Inmediatamente después, otro 'usuario' sin XFF con su contraseña CORRECTA (seg.prueba2):
+429
+
+## 15. Protección de origen (CSRF) de Better Auth
+sign-in con Origin ajeno (http://evil.example):
+{"message":"Invalid origin","code":"INVALID_ORIGIN"} [HTTP 403]
+update-user CON cookie y Origin ajeno:
+{"message":"Invalid origin","code":"INVALID_ORIGIN"} [HTTP 403]
+update-user CON cookie y SIN Origin ni Referer:
+{"message":"Missing or null Origin","code":"MISSING_OR_NULL_ORIGIN"} [HTTP 403]
+update-user con cookie, form urlencoded y Origin ajeno (simula form cross-site):
+{"message":"Content-Type \"application/x-www-form-urlencoded\" is not allowed. Allowed types: application/json","code":"UNSUPPORTED_MEDIA_TYPE"} [HTTP 415]
+nombre actual en base: Seg Prueba
+
+## 16. OPTIONS / CORS con Origin ajeno
+HTTP/1.1 204 No Content
+
+
+## 17. Limpieza: borrado solo de las 3 cuentas de prueba creadas por Seguridad (por id; sesiones y cuentas caen en cascada)
+DELETE 3
+ usuarios_restantes 
+--------------------
+                  1
+(1 row)
+
+
+## 18. Interfaz en la que escucha `next start` (netstat -ano, salida registrada durante la prueba)
+  TCP    0.0.0.0:3120           0.0.0.0:0              LISTENING       16712
+  TCP    [::]:3120              [::]:0                 LISTENING       16712
+(log de next start: "- Network: http://169.254.57.36:3120")
+
+## 19. Procesos de esta prueba
+- next start --port 3120: PID 16712, parado con `taskkill /PID 16712 /T /F`; puerto 3120 libre (netstat sin LISTENING).
+- Contenedor beni-db-1 (127.0.0.1:5433, volumen beni_pgdata conservado): parado y removido con `docker compose stop db` + `docker compose rm -f db`. No se tocó beni-db-test-1 ni los contenedores supabase_*.

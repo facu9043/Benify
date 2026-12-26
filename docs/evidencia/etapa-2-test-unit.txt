@@ -1,0 +1,13 @@
+
+> beni@0.1.0 test
+> vitest run --project unit
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi
+
+
+ Test Files  1 passed (1)
+      Tests  31 passed (31)
+   Start at  02:37:48
+   Duration  320ms (import 81%, transform 9%, tests 6%, worker 4%)
+

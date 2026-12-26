@@ -1,0 +1,22 @@
+# brandStyle (src/ui/brand.ts) frente a cargas de inyección CSS — npx tsx <script en scratchpad>
+"#1d4ed8;background:url(https://evil.example/x)" => {}
+"#1d4ed8\n" => {}
+"#1d4ed8\nx" => {}
+"red" => {}
+"#1d4ed8}</style><script>alert(1)</script>" => {}
+"#1D4ED8" => {"--color-brand":"#1d4ed8","--color-brand-foreground":"#ffffff","--color-brand-strong":"#ffffff"}
+" #1d4ed8" => {}
+"expression(alert(1))" => {}
+"#1d4ed8\u0000" => {}
+"var(--x)" => {}
+objeto no string => {}
+render React con brandStyle válido: <div style="--color-brand:#1d4ed8;--color-brand-foreground:#ffffff;--color-brand-strong:#1d4ed8"></div>
+render React si se pasara un valor malicioso SIN brandStyle (control): <div style="--color-brand:red;}&lt;/style&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></div>
+
+## Pruebas unitarias del proyecto
+
+ Test Files  2 passed (2)
+      Tests  47 passed (47)
+   Start at  02:51:20
+   Duration  309ms (import 75%, transform 11%, tests 8%, worker 6%)
+

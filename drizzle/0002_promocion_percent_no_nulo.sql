@@ -1,0 +1,2 @@
+ALTER TABLE "promotion" DROP CONSTRAINT "promotion_percent_rule";--> statement-breakpoint
+ALTER TABLE "promotion" ADD CONSTRAINT "promotion_percent_rule" CHECK (("promotion"."kind" = 'percent_off' AND "promotion"."percent" IS NOT NULL AND "promotion"."percent" BETWEEN 1 AND 100) OR ("promotion"."kind" = 'free_months' AND "promotion"."percent" IS NULL));

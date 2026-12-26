@@ -19,4 +19,8 @@ Las etapas 2 en adelante empiezan recién cuando el Director apruebe specs, stac
 Notas:
 - Backend y Frontend trabajan en paralelo solo con contrato de API ya escrito y en worktrees separados.
 - Mediciones (regla 17): la línea base de rendimiento se mide en la etapa 6, en la página pública real, con Playwright y Lighthouse en celular emulado; antes no hay código que medir.
+- Pendientes de Seguridad de la etapa 2 (`docs/security/etapa-2.md`), asignados:
+  - Etapa 3/4 (Frontend + Backend): SEG-E2-04 cabeceras de seguridad y `poweredByHeader: false`, verificado con E2E.
+  - Etapa 4 (Backend): SEG-E2-01 registro con respuesta genérica (`requireEmailVerification`), SEG-E2-02 rate limit en almacenamiento compartido + IP confiable + límite por cuenta, SEG-E2-05 seed, SEG-E2-06 contraseñas comunes (requiere aprobación del Director si usa un servicio externo), SEG-E2-12 normalizar color a minúsculas.
+  - Antes del primer despliegue (Backend + Líder): SEG-E2-03 rol de base de la app separado del dueño del esquema, sin UPDATE/DELETE en `admin_audit_log`; SEG-E2-07 cookie `Secure` verificada en preview; `next start` con `-H 127.0.0.1` en local (SEG-E2-11).
 - Mercado Pago, WhatsApp, cupones, Google Calendar y demás quedan fuera de v1 (spec §1.3).
