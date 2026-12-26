@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { linkIn, waitForMessage } from "./outbox";
-import type { Tracker } from "./db";
+import { openSql, type Tracker } from "./db";
+import { registerOwner } from "./owners";
 
 export const PASSWORD = "contrasena-de-prueba-91";
 const RUN = Date.now().toString(36);
@@ -94,10 +95,26 @@ export async function newActor(browser: Browser, label: string, baseURL: string)
   return actor;
 }
 
-/** Registro, verificación por el enlace de la bandeja local e inicio de sesión. */
+/**
+ * Cuenta de dueño habilitada, verificada y con sesión. El registro está cerrado (D-61): se crea
+ * directo en la base con `registerOwner`.
+ */
 export async function registerVerified(actor: Actor, tracker: Tracker, name = "Persona QA"): Promise<void> {
+  const sql = openSql();
+  try {
+    await registerOwner(sql, actor, tracker, name);
+  } finally {
+    await sql.end();
+  }
+}
+
+/**
+ * Registro real de un profesional invitado: sign-up con el token de su invitación, verificación por
+ * el enlace de la bandeja local e inicio de sesión (CA-13.1 y 13.3).
+ */
+export async function signUpInvited(actor: Actor, tracker: Tracker, invitationToken: string, name = "Persona QA"): Promise<void> {
   const up = await actor.api("POST", "/api/auth/sign-up/email", {
-    body: { name, email: actor.email, password: PASSWORD },
+    body: { name, email: actor.email, password: PASSWORD, invitationToken },
   });
   expect(up.status, JSON.stringify(up.json)).toBe(200);
   actor.userId = up.json.user.id;

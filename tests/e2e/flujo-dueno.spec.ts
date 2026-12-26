@@ -1,7 +1,7 @@
 import { wcagContrast } from "culori";
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { Actor, newActor, registerVerified } from "./support/actor";
+import { Actor, newActor, registerVerified, signUpInvited } from "./support/actor";
 import { openSql, Tracker, type Sql } from "./support/db";
 import { dimensions, fakeJpeg, jpegMagicOversized, jpegMagicThenGarbage, noisyPng, realJpeg, realPng, realWebp, svgFile } from "./support/images";
 import { linkIn, waitForMessage } from "./support/outbox";
@@ -46,15 +46,17 @@ test.describe("flujo completo del duenio por HTTP en el navegador (etapas 4 y 5)
     await sql.end();
   });
 
-  test("HU-NEG-01: registro, email en la bandeja, verificacion y login", async () => {
+  test("HU-NEG-01: cuenta de duenio habilitada, login y /me", async () => {
     await registerVerified(owner, tracker, "Dueña de Prueba");
     const me = await owner.get("/api/v1/panel/me");
     expect(me.status).toBe(200);
     expect(me.json).toEqual({
-      user: { id: owner.userId, name: "Dueña de Prueba", email: owner.email, emailVerified: true },
+      user: { id: owner.userId, name: "Dueña de Prueba", email: owner.email, emailVerified: true, isSuperAdmin: false, twoFactorEnabled: false },
       memberships: [],
       activeBusinessId: null,
       canCreateBusiness: true,
+      createBlockedReason: null,
+      ownerInvitationPrefill: null,
     });
     expect(me.headers["cache-control"]).toBe("no-store");
     expect((await owner.get("/api/v1/panel/business")).json.error.code).toBe("NO_ACTIVE_BUSINESS");
@@ -521,7 +523,7 @@ test.describe("flujo completo del duenio por HTTP en el navegador (etapas 4 y 5)
     expect(guardado).not.toContain(state.invitationToken);
     expect(guardado.length).toBeGreaterThanOrEqual(43);
 
-    await registerVerified(invitee, tracker, "Marcos Invitado");
+    await signUpInvited(invitee, tracker, state.invitationToken, "Marcos Invitado");
     const accept = `/api/v1/invitations/${state.invitationToken}/accept`;
     expect((await owner.post(accept)).status, "otro email").toBe(403);
     expect((await invitee.post(`/api/v1/invitations/${state.invitationToken.slice(0, -3)}abc/accept`)).status).toBe(404);
@@ -546,11 +548,11 @@ test.describe("flujo completo del duenio por HTTP en el navegador (etapas 4 y 5)
     expect(otro.status).toBe(201);
     const venc = await newActor(browser, "vencida", baseURL!);
     try {
-      await registerVerified(venc, tracker, "Persona Tardía");
       expect((await owner.post(`/api/v1/panel/professionals/${otro.json.id}/invite`, { email: venc.email })).status).toBe(201);
       const mail = await waitForMessage(venc.email, "Te invitaron");
       tracker.files.push(mail.file);
       const token = linkIn(mail).split("/").at(-1)!;
+      await signUpInvited(venc, tracker, token, "Persona Tardía");
       await sql`update invitation set expires_at = now() - interval '1 minute' where business_id = ${state.businessId} and email = ${venc.email}`;
       const vencida = await venc.post(`/api/v1/invitations/${token}/accept`);
       expect(vencida.status).toBe(410);
