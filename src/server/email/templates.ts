@@ -1,3 +1,4 @@
+import { formatArPhone } from "@/ui/format";
 import type { EmailMessage } from ".";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -87,7 +88,7 @@ export function bookingConfirmationEmail(to: string, data: BookingEmailData, rep
       `Fecha y hora: ${data.when} (hora de Argentina)`,
       data.priceCents !== null && `Precio: ${pesos(data.priceCents)}`,
       data.address && `Dirección: ${data.address}`,
-      data.phone && `Teléfono del negocio: ${data.phone}`,
+      data.phone && `Teléfono del negocio: ${formatArPhone(data.phone)}`,
       data.cancelLimitHours > 0
         ? `Para cancelar o cambiar el turno, comunicate con el negocio al menos ${data.cancelLimitHours} horas antes.`
         : "Para cancelar o cambiar el turno, comunicate con el negocio.",
@@ -107,7 +108,7 @@ export const newBookingEmail = (
     `Nueva reserva: ${data.serviceName}, ${data.when}`,
     lines([
       `Nueva reserva online en ${data.businessName}.`,
-      `Cliente: ${data.clientName} (${data.clientPhone})`,
+      `Cliente: ${data.clientName} (${formatArPhone(data.clientPhone)})`,
       `Servicio: ${data.serviceName} (${data.durationMin} min)`,
       `Profesional: ${data.professionalName}`,
       `Fecha y hora: ${data.when} (hora de Argentina)`,

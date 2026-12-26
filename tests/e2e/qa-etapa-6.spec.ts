@@ -4,6 +4,8 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { Actor, ipFor, registerVerified } from "./support/actor";
+import { normalizeArPhone } from "../../src/domain/phone";
+import { formatArPhone } from "../../src/ui/format";
 import { openSql, Tracker, type Sql } from "./support/db";
 import { messagesTo } from "./support/outbox";
 
@@ -396,12 +398,12 @@ test("'cualquiera' asigna al menos cargado; confirmación, .ics, emails y D-47",
 
   const [conf, ...resto] = await messagesTo(email);
   expect(resto).toHaveLength(0);
-  for (const parte of [`Estudio ${MARCA}`, "Corte QA", "Zulma QA", h.hora, "30 min", "12.500,50", "Calle Ficticia 123", "+541145551234"]) {
+  for (const parte of [`Estudio ${MARCA}`, "Corte QA", "Zulma QA", h.hora, "30 min", "12.500,50", "Calle Ficticia 123", "+54 11 4555-1234"]) {
     expect.soft(conf!.text, `confirmación: ${parte}`).toContain(parte);
   }
   const avisos = (await messagesTo(dueno.email)).filter((m) => m.text.includes(nombre));
   expect(avisos.length, "aviso al negocio (HU-EML-05)").toBe(1);
-  expect(avisos[0]!.text).toContain(telefono.replace(/\D/g, ""));
+  expect(avisos[0]!.text).toContain(formatArPhone(normalizeArPhone(telefono)));
   expect(avisos[0]!.html).not.toContain("<b>ok</b>");
 
   // D-47: mismo teléfono, otro nombre y email: el email usa los del turno y la ficha no cambia.

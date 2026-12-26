@@ -278,7 +278,7 @@ describe("POST /public/{slug}/appointments", () => {
     expect(toClient.text).toContain("10:00 (hora de Argentina)");
     expect(toClient.text).toContain("Corte");
     expect(toClient.text).not.toMatch(/gestion|cancelar\?/);
-    expect(mails.find((m) => m.to === "negocio@example.com")!.text).toContain("Cliente Ficticio (+5491149990002)");
+    expect(mails.find((m) => m.to === "negocio@example.com")!.text).toContain("Cliente Ficticio (+54 9 11 4999-0002)");
   });
 
   it("sin email de contacto avisa al dueño y al profesional con login; el cliente sin email no recibe nada", async () => {
