@@ -20,19 +20,23 @@
     "db:test:down": "docker compose --profile test stop db-test"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "better-auth": "^1.7.31",
+    "culori": "^4.0.2",
     "drizzle-orm": "^0.45.4",
     "geist": "1.10.0",
     "next": "16.5.3",
     "postgres": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/culori": "^4.0.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
