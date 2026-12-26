@@ -85,3 +85,17 @@ Interpretación del Líder (no del Director; informada al Director): sin forma d
 |---|---|---|---|---|---|
 | D-36 | 2026-12-26 | En producción la app no arranca sin `TRUSTED_IP_HEADER` (SEG-E45-01); en desarrollo, aviso. | Sin IP confiable un atacante bloquea login y registro de toda la plataforma. | Solo aviso en el log. | Vigente |
 | D-37 | 2026-12-26 | Logger de Better Auth que solo registra código de Postgres y restricción (SEG-E45-02); `verification.storeIdentifier: "hashed"` (SEG-E45-03); `name` de usuario 1–80 (SEG-E45-04); aviso por email al bloquearse una cuenta, con link a restablecer contraseña (SEG-E45-05); clave de `login_attempt` con HMAC (SEG-E45 informativo 09). | Hallazgos bajos de Seguridad, baratos de corregir ahora. | Diferir. | Vigente |
+
+## Correcciones de QA de las etapas 4–5 (2026-12-26)
+
+| ID | Fecha | Decisión | Motivo | Alternativas descartadas | Estado |
+|---|---|---|---|---|---|
+| D-38 | 2026-12-26 | Teléfonos argentinos según CA-TEL-01..11 del PO (consultado el 2026-12-26): `+54 9` → celular; `+54` sin 9 → fijo (sin agregar 9); nacional con 15 → celular; nacional sin 15 → celular; sin código de área → rechazo. Campo `whatsapp` del negocio: un fijo se rechaza ("WhatsApp necesita un número de celular. Escribilo así: 11 5555-0000 o +54 9 11 5555 0000"); campo `phone`: acepta fijos. | QA OBS-4: los fijos con +54 quedaban convertidos en celulares inexistentes. | Agregar siempre el 9. | Vigente |
+| D-39 | 2026-12-26 | Identidad del cliente: nueva columna `client.phone_key` (los 10 dígitos de área+número, sin 54 ni 9) con único `(business_id, phone_key)`; la búsqueda/unificación usa `phone_key`. Si el cliente ya existe como celular (`+549…`) se conserva el `+549…`. | Evita dos fichas para el mismo número escrito con y sin 9 (CA-TEL-07/08). | Unificar por `phone_e164`. | Vigente |
+| D-40 | 2026-12-26 | Las mutaciones JSON de `/api/v1` exigen `Content-Type: application/json` (si no, `415 UNSUPPORTED_MEDIA_TYPE`); las subidas exigen `multipart/form-data`. | QA OBS-3: defensa extra contra CSRF con formularios simples. | Aceptar cualquier tipo. | Vigente |
+| D-41 | 2026-12-26 | Matriz 2.1 de la spec (aprobada) rige sobre el contrato: el profesional con login puede leer y editar SU horario semanal (`GET/PUT /professionals/{suId}/schedule`); sobre otro profesional, 403 (mismo negocio) o 404. | QA OBS-1. | — | Vigente |
+| D-42 | 2026-12-26 | Campo `suspended: boolean` en `GET /panel/me` (por membresía) y en `BusinessDto`. | El panel tiene que avisar el modo solo lectura antes de que el usuario intente escribir. | — | Vigente |
+| D-43 | 2026-12-26 | Caracteres de control (incluido NUL `\u0000`) en cualquier texto de entrada → `400 VALIDATION_ERROR` en el borde (esquemas Zod comunes), nunca 500. | QA-E45-01. | — | Vigente |
+| D-44 | 2026-12-26 | `request-password-reset` sin `redirectTo` usa por defecto `/ingresar/restablecer`; un `redirectTo` ajeno al origen de la app se rechaza. | QA-E45-02. | Exigir el campo. | Vigente |
+
+Abiertas para el Director (no cambiar el comportamiento actual hasta que conteste): SEG-E45-12 (dueño suspendido creando otro negocio) y si un profesional puede borrar bloqueos de su agenda creados por el dueño. Pregunta nueva, no bloquea: ¿se aceptan teléfonos extranjeros de clientes? Hoy solo se aceptan argentinos. Diferido con pagos: QA OBS-2 (estado `cancelada`).
