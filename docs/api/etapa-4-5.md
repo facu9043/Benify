@@ -91,6 +91,7 @@ Números con 2 decimales; los del ejemplo son ilustrativos (los reales los fija 
 | Ruta | Rol | Body / respuesta |
 |---|---|---|
 | `GET /api/v1/panel/services` | dueño, profesional (lectura) | `[ServiceDto]` por `sortOrder`, nombre; incluye inactivos para el dueño |
+| `GET /api/v1/panel/services/{id}` | dueño; profesional (solo un servicio activo que hace) | `ServiceDto`. Profesional: activo que no hace → 403; inactivo → 404 (como en su lista). De otro negocio → 404 |
 | `POST /api/v1/panel/services` | dueño | `{ name, description?, durationMin, priceCents, active?, sortOrder?, professionalIds? }` → 201 |
 | `PATCH /api/v1/panel/services/{id}` | dueño | subconjunto |
 | `PUT /api/v1/panel/services/{id}/professionals` | dueño | `{ professionalIds: uuid[] }` reemplaza; ids de otro negocio → 404 |
@@ -105,6 +106,7 @@ Números con 2 decimales; los del ejemplo son ilustrativos (los reales los fija 
 |---|---|---|
 | `GET /api/v1/panel/professionals` | dueño (todos); profesional (solo el propio) | `[ProfessionalDto]` |
 | `POST /api/v1/panel/professionals` | dueño | `{ displayName, active?, sortOrder? }` → 201 |
+| `GET /api/v1/panel/professionals/{id}` | dueño; profesional (el propio) | `ProfessionalDto`. Otro del negocio → 403; de otro negocio → 404 |
 | `PATCH /api/v1/panel/professionals/{id}` | dueño | `{ displayName?, active?, sortOrder? }` |
 | `PUT/DELETE /api/v1/panel/professionals/{id}/photo` | dueño | como imágenes del negocio (≤ 512×512) |
 | `GET /api/v1/panel/professionals/{id}/schedule` | dueño; profesional (el propio) | `{ weekly: [{ weekday, start, end }] }` |
@@ -112,6 +114,10 @@ Números con 2 decimales; los del ejemplo son ilustrativos (los reales los fija 
 | `POST /api/v1/panel/professionals/{id}/invite` | dueño | `{ email }` crea invitación de un solo uso (vence en 7 días, token guardado como hash) y la envía por el adaptador de email. Aceptación: `POST /api/v1/invitations/{token}/accept` con sesión del invitado cuyo email verificado coincide; crea la membresía `profesional` con `professional_id`. Tabla nueva `invitation` (`id, business_id, professional_id, email, token_hash, expires_at, accepted_at, created_by, created_at`) |
 
 `ProfessionalDto`: `{ id, displayName, photoUrl, active, sortOrder, serviceIds, hasLogin }`.
+
+### Vista previa de la invitación: `GET /api/v1/invitations/{token}` (con o sin sesión)
+200 `{ "businessName": "Barbería Pulgar", "role": "profesional", "professionalName": "Lucía", "expiresAt": "ISO", "emailHint": "a***@example.com" }`.
+Token mal formado, desconocido o reemplazado → 404 `NOT_FOUND`; vencido o usado → 410 `TOKEN_EXPIRED` (mismos códigos y mensajes que `accept`). 30 pedidos cada 15 min por IP (429). El email completo nunca sale y el token no se registra.
 
 ### Bloqueos
 | Ruta | Rol | Body / respuesta |
