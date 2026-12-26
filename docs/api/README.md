@@ -45,6 +45,7 @@ Modelo de datos: `docs/api/modelo-de-datos.md`. Specs: `docs/specs/v1.md`.
 | `GET /api/v1/public/{slug}/availability?serviceId=&professionalId=\|any&from=YYYY-MM-DD&days=1..14` | `{ timeZone, days: [{ date, slots: [{ startsAt, professionalIds[] }] }] }` | DIS-01..07 |
 | `POST /api/v1/public/{slug}/appointments` | Body `{ serviceId, professionalId \| "any", startsAt, client: { name, phone, email? }, comment?, acceptPrivacy: true }` → 201 `{ appointmentId, startsAt, professional: { id, displayName }, service, manageUrl }` | RES-03..05, DIS-06 |
 | `GET /api/v1/manage/{token}` | Turno del link de gestión: negocio, servicio, profesional, inicio, estado, `canCancel`, `canReschedule`, contacto del negocio | GES-01 |
+| `GET /api/v1/invitations/{token}` | Vista previa de la invitación de un profesional (con o sin sesión): `{ businessName, role, professionalName, expiresAt, emailHint }`; 404, 410 `TOKEN_EXPIRED`, límite por IP. Detalle en `etapa-4-5.md` §4 | PRO |
 | `POST /api/v1/manage/{token}/cancel` | Cancela → 200 | GES-02 |
 | `POST /api/v1/manage/{token}/reschedule` | Body `{ startsAt, professionalId? }` → 200 con nuevo turno (misma identidad) | GES-03 |
 | `GET /api/v1/manage/{token}/availability?...` | Igual que availability, para el mismo servicio | GES-03 |
@@ -64,8 +65,8 @@ Roles: `dueno` todo; `profesional` solo lectura de su agenda y acciones sobre su
 | `/api/v1/panel/business/brand` | PUT `{ brandColor }` → `{ brand, brandForeground, brandStrong, contrast: { onBrand, brandOnWhite, strongOnWhite }, adjusted }` | COL-01; cálculo en servidor |
 | `/api/v1/panel/business/brand/preview` | POST `{ brandColor }` | Mismo cálculo sin guardar (COL-02) |
 | `/api/v1/panel/business/images/{logo\|cover}` | PUT (multipart, ≤ 2 MB, jpeg/png/webp), DELETE | |
-| `/api/v1/panel/services` | GET, POST; `/{id}` PATCH, DELETE (desactiva si tiene turnos) | SRV |
-| `/api/v1/panel/professionals` | GET, POST; `/{id}` PATCH; `/{id}/schedule` GET, PUT (reemplaza tramos); `/{id}/services` PUT | PRO |
+| `/api/v1/panel/services` | GET, POST; `/{id}` GET, PATCH, DELETE (desactiva si tiene turnos) | SRV. El profesional lee por id solo los servicios activos que hace |
+| `/api/v1/panel/professionals` | GET, POST; `/{id}` GET (dueño; profesional solo el propio), PATCH; `/{id}/schedule` GET, PUT (reemplaza tramos); `/{id}/services` PUT | PRO |
 | `/api/v1/panel/professionals/{id}/invite` | POST `{ email }` | Login del profesional (decisión 12) |
 | `/api/v1/panel/time-off` | GET `?from&to`, POST; `/{id}` DELETE | Bloqueos, vacaciones, feriados |
 | `/api/v1/panel/appointments` | GET `?from&to&professionalId`, POST (turno manual, `source=manual`) | PAN |

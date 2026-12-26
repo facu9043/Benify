@@ -11,7 +11,7 @@ services:
       BENI_OWNER_PASSWORD: ${BENI_OWNER_PASSWORD:-beni_owner_dev_only}
       BENI_APP_PASSWORD: ${BENI_APP_PASSWORD:-beni_app_dev_only}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - beni_pgdata:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
@@ -31,7 +31,7 @@ services:
       BENI_OWNER_PASSWORD: ${BENI_OWNER_PASSWORD:-beni_owner_dev_only}
       BENI_APP_PASSWORD: ${BENI_APP_PASSWORD:-beni_app_dev_only}
     ports:
-      - "127.0.0.1:5434:5432"
+      - "127.0.0.1:${DB_TEST_PORT:-5434}:5432"
     volumes:
       - beni_pgdata_test:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro

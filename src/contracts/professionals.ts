@@ -62,3 +62,13 @@ export interface ProfessionalDto {
   serviceIds: string[];
   hasLogin: boolean;
 }
+
+/** `GET /api/v1/invitations/{token}`. */
+export interface InvitationPreviewDto {
+  businessName: string;
+  role: "profesional";
+  professionalName: string;
+  expiresAt: string;
+  /** Email invitado enmascarado, p. ej. `a***@example.com`. */
+  emailHint: string;
+}
