@@ -20,6 +20,7 @@ const TIPOS: { type: AuditType; label: string }[] = [
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const REVISA_FECHAS = "Revisá las fechas.";
+const DATOS_BORRADOS = "Datos borrados por antigüedad";
 
 interface ParamsAuditoria {
   negocio: string;
@@ -213,6 +214,7 @@ function Movimiento({ item }: { item: AuditItemDto }) {
         <p className="movimiento__que">{textoAccion(item.action)}</p>
         <p className="text-small [overflow-wrap:anywhere]">{quien(item.actor)}</p>
         {sobre ? <p className="text-small t-muted [overflow-wrap:anywhere]">Sobre: {sobre}</p> : null}
+        {item.redacted ? <p className="text-small t-muted">{DATOS_BORRADOS}</p> : null}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         {cambio ? (

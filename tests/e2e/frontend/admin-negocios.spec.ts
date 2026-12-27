@@ -475,7 +475,7 @@ test("detalle, extender (con 409), suspender, reactivar y auditoría, con la pá
     await expect(dialogo.getByRole("listitem")).toHaveText([
       `La página de ${n.nombre} sigue visible, pero no toma reservas nuevas.`,
       "El dueño y su equipo pueden ver el panel, pero no hacer cambios.",
-      "Los turnos ya reservados siguen en pie (1 confirmados de hoy en adelante) y salen sus recordatorios.",
+      "Los turnos ya reservados siguen en pie (1 confirmado de hoy en adelante) y salen sus recordatorios.",
       "Los clientes pueden cancelar con su link, pero no cambiar el horario.",
       "El dueño no va a poder crear otro negocio.",
       "No le mandamos ningún aviso por email.",

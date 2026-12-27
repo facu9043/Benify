@@ -17,7 +17,7 @@ import { daysLeftText, displayDay, type SubscriptionState } from "@/domain/subsc
 import { api, ApiError } from "@/ui/api";
 import { Aviso, BotonEnvio, Campo, Cargando, Estado, Formulario, GrupoCampos, Icono, MensajeOk } from "@/ui/components";
 import { addDays, formatArPhone } from "@/ui/format";
-import { CATEGORY_LABELS } from "@/ui/labels";
+import { CATEGORY_LABELS, turnosEnPie } from "@/ui/labels";
 import { check } from "@/ui/validate";
 import { adminPost, Dialogo, Fecha, useAdminGet } from "../../_componentes/admin-ui";
 import { salirYReingresar } from "../../_componentes/admin-root";
@@ -542,7 +542,7 @@ function Suspender({ detalle, onCerrar, onTerminado }: DialogoProps) {
           <li>La página de {b.name} sigue visible, pero no toma reservas nuevas.</li>
           <li>El dueño y su equipo pueden ver el panel, pero no hacer cambios.</li>
           <li>
-            Los turnos ya reservados siguen en pie ({activity.upcomingConfirmed} confirmados de hoy en adelante) y salen sus recordatorios.
+            Los turnos ya reservados siguen en pie ({turnosEnPie(activity.upcomingConfirmed)}) y salen sus recordatorios.
           </li>
           <li>Los clientes pueden cancelar con su link, pero no cambiar el horario.</li>
           <li>El dueño no va a poder crear otro negocio.</li>
