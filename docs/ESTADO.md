@@ -1,10 +1,31 @@
 # BENi: estado
 
-Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
+Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
 
 ## Paso actual
-**Etapa 8 (agenda del dueño) + DIR-06..08**, rama `etapa-8/agenda` (desde main `b1f12ef`) en el worktree `BENi-wt-backend`. Flujo: PO → contrato → Backend → Frontend → Seguridad → QA.
-- main = `b1f12ef` (merge de `invitaciones/duenos`, aprobado por el Director).
+**Etapa 8 (agenda del dueño) + DIR-06..08: construida, auditada y probada; entregada al Director para su revisión.** Rama `etapa-8/agenda` (desde main `b1f12ef`) en el worktree `BENi-wt-backend`. Sin merge a main (lo autoriza el Director). Migraciones nuevas: 0011 y 0012.
+- Desde el 2026-12-27 rige D-71: Seguridad y QA auditan una sola vez al final (etapas 8 y 9). La etapa 9 NO empieza hasta que el Director lo indique.
+- main = `b1f12ef`.
+
+## Para la revisión final (D-71)
+**No se publica ni se cargan datos reales de clientes antes de esta revisión.**
+- Etapa 8 (ya auditada antes de D-71: Seguridad "Apto" tras re-auditoría; QA "Aprobado con reservas"; se re-verifica en la ronda final):
+  - QA8-06 (Baja, Frontend): en la vista Semana de escritorio la etiqueta "Cancelado por el negocio" (y "Confirmado" a 1024 px) se sale de la tarjeta. Evidencia `docs/evidencia/etapa-8-qa-retest-semana-badge.png`.
+  - Detalle del turno: "Ver ficha del cliente" pegado al nombre del cliente (Baja, Frontend).
+  - Cambio visible sin aprobar: badges partidos en dos renglones en la semana (`globals.css`, `.grilla--semana .turno__marcas .badge`).
+  - QA8-P2 (`gestion.spec.ts:239` intermitente en celular) y QA8-P3 (axe `target-size` en `.wordmark`): no se repitieron; no cerrados.
+  - SEG-E8-02 (D-68: el link viejo sigue vivo al mover; confirmar con el Director), SEG-E8-03 (anonimizar no alcanza emails ya enviados ni respaldos: va al texto de privacidad), SEG-E8-04 (403 en vez de READ_ONLY, aceptado), SEG-E8-05 (ventana fija del tope D-70: hasta 60+60 en el borde) y un tope diario de altas manuales junto con SEG-E6-04.
+  - Informativo previo: `POST /api/auth/sign-in/email` devuelve `token` sin `no-store` (extender la regla a `/api/auth/*`).
+  - Rendimiento (D-69): con CPU x4 y red lenta la carga completa del panel ronda 2,4-2,5 s (JS del panel y fuente; `/me` y `/agenda` en serie).
+  - No probado: celular real, Safari y Firefox reales, `admin:crear` en terminal real.
+- Reservas abiertas de etapas anteriores:
+  - SEG-E6-04 / SEG-E6-05 / SEG-E6-13 (emails a terceros, reservas falsas, bloqueo por teléfono): decisión anti-bots del Director.
+  - D-65: SEG-INV-01 residual (tope global de "Solicitar acceso").
+  - D-58: SEG-E7-03 (largo mínimo de `CRON_SECRET`) y SEG-E7-04 (remitente y "responder a"), antes de desplegar.
+  - D-49 (CSP completa), D-50 (proxy y CGNAT), I15 (cabeceras privadas en `/ingresar/restablecer`), cookie Secure, `btree_gist` en el hosting, caché con varias instancias, cron programado (D-53), dominio.
+  - D-59: `npm audit` con 4 moderadas de `drizzle-kit`/`esbuild` (herramientas de desarrollo).
+- Etapa 9: todo (todavía no construida).
+- Limpieza pendiente (la hace una persona; a Backend se lo frenó el control de permisos): contenedores detenidos `beni-be-hc1` a `beni-be-hc5` con sus volúmenes de prueba. Desde el worktree: `docker compose -p beni-be-hc1 down -v` (y 2 a 5).
 
 ## Puertos y bases
 | Agente | App | Postgres |
@@ -90,7 +111,7 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
   - invalidación de caché con varias instancias;
   - programador del cron de emails (D-53);
   - dominio.
-- Etapa 8: en la agenda, probar que el nombre del servicio no se corte en turnos de 15, 30, 45 y 60 minutos.
+- (Hecho en etapa 8: el nombre del servicio no se corta en turnos de 15, 30, 45 y 60 minutos.)
 - Frontend, D-64 (2026-12-26): SEG-INV-06 (quien no es super-admin ve el 404 general, sin títulos ni estructura de admin), 401 en los `POST` de `/admin` lleva a reingresar, y `/registro` con `no-referrer` y `no-store`. Evidencia: `docs/evidencia/invitaciones-frontend.txt`, último bloque. Falta re-auditoría de Seguridad y QA.
 - Procesos de Frontend, D-64 (2026-12-26): `next start` en 127.0.0.1:3112 (PID 9876, parado) y app de E2E en 3111 (la levanta y cierra Playwright). `beni-wt-db-1` (5433, base `beni`, migrada) parado y eliminado, volumen conservado; `beni-wt-db-test-1` no se usó. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
