@@ -353,6 +353,8 @@ test("listado: 27 negocios, filtros con cantidad, orden, páginas, búsqueda con
     await expect(page.getByRole("searchbox", { name: "Buscar por nombre o dirección de la página" })).toHaveValue(m);
     await (esMovil(info) ? page.locator(".tarjeta-negocio").first() : page.locator(".enlace-fila").first()).click();
     await expect(page.getByRole("heading", { name: elegido, level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/negocios\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("region", { name: "Suscripción" })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`pagina=2`));
     await expect(page.getByText("27 negocios · página 2 de 2")).toBeVisible();
@@ -619,6 +621,22 @@ test("detalle, extender (con 409), suspender, reactivar y auditoría, con la pá
       await expect(page.getByRole("link", { name: "Ver todos los negocios" })).toHaveAttribute("href", "/admin/negocios");
     }
     await revisar(page, "admin-negocio-inexistente");
+  });
+
+  if (esMovil(info)) await test.step("a 360 px: sin scroll horizontal en negocios, detalle y auditoría (spec 7.3)", async () => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    for (const ruta of [`/admin/negocios?q=${marca(info)}`, `/admin/negocios/${n.id}`, `/admin/auditoria?negocio=${n.id}`]) {
+      await page.goto(ruta);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.locator("[role=status] .esqueleto, [aria-busy=true]").filter({ visible: true })).toHaveCount(0);
+      await sinDesborde(page, `${ruta} a 360`);
+      await objetivos44(page, `${ruta} a 360`);
+    }
+    await page.goto(`/admin/negocios/${n.id}`);
+    await page.getByRole("button", { name: "Extender gratis" }).click();
+    await sinDesborde(page, "extender a 360");
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 375, height: 812 });
   });
 
   await test.step("permisos de pantalla: dueño y profesional ven el 404 general", async () => {
