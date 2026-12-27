@@ -90,7 +90,7 @@ Con tu cuenta de dueño (la del amigo que aceptó la invitación), entrá a **Ag
 4. En **Clientes** buscá por nombre o teléfono, abrí una ficha, escribí una nota, cancelá sus turnos futuros o borrá sus datos (pide confirmar con una casilla y no se puede deshacer).
 5. Si un email no salió, el turno lo marca como "Email no enviado" y en el detalle podés **Reenviar**.
 
-Si invitás a un profesional (en **Equipo**), al ingresar él ve solo su agenda.
+Si invitás a un profesional (en **Equipo**), primero crea su cuenta y confirma su email; al ingresar ve solo su agenda. El link de su invitación lo ves con `npm run ultimo-link -- email-del-profesional@example.com`.
 
 ## Apagar
 
