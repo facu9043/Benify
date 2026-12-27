@@ -91,3 +91,36 @@ Generating route types...
       Tests  597 passed (597)   Duration 405.92s
 -- npm run build: terminó bien (salida completa de rutas, sin errores)
 -- E2E no corridos: tests/e2e (QA) y /gestion todavía no mandan expectedStartsAt
+
+== No vino: can.attendance (spec 04.3), commit bcdd29c
+-- lint
+> beni@0.1.0 lint
+> eslint
+exit 0
+-- typecheck
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+✓ Types generated successfully
+exit 0
+-- npm test
+> beni@0.1.0 test
+> vitest run --project unit
+ Test Files  23 passed (23)
+      Tests  301 passed (301)
+exit 0
+-- test:db
+> beni@0.1.0 test:db
+> vitest run --project db
+ Test Files  21 passed (21)
+      Tests  599 passed (599)
+exit 0
+-- build
+✓ Compiled successfully in 2.0s
+  Running TypeScript ...
+  Finished TypeScript in 8.5s ...
+  Generating static pages using 11 workers (0/50) ...
+  Generating static pages using 11 workers (12/50) 
+  Generating static pages using 11 workers (24/50) 
+  Generating static pages using 11 workers (37/50) 
+✓ Generating static pages using 11 workers (50/50) in 886ms
+exit 0

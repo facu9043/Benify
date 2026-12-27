@@ -122,3 +122,8 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - Falta QA: `tests/e2e/qa-etapa-7.spec.ts` llama a `reschedule` sin `expectedStartsAt`. E2E no corridos.
 - La base de desarrollo necesita `npm run db:migrate` (0011 y 0012).
 - Procesos: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y eliminados con `docker compose --profile test down`, volúmenes conservados. No se levantó ningún servidor de app. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## Backend, etapa 8: "No vino" corregible (`etapa-8/agenda`)
+- `bcdd29c`: `can.attendance` vuelve a ser `true` en un `no_vino` empezado (regla `admitsAttendance`, separada de la ocupación). Lint, typecheck, `npm test` 301/301, `test:db` 599/599 y build bien (final de `docs/evidencia/etapa-8-backend.txt`). E2E no corridos.
+- Frontend: el `[hallazgo]` de `tests/e2e/frontend/agenda.spec.ts` pasa a informar `true`.
+- Procesos: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y eliminados con `docker compose --profile test down`, volúmenes conservados. No se levantó servidor de app. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
