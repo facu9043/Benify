@@ -6,6 +6,7 @@ import type { Actor } from "../support/actor";
 import { openSql, Tracker, type Sql } from "../support/db";
 import { linkIn, waitForMessage } from "../support/outbox";
 import { createAccount, E2E_PASSWORD, registerOwner, totpFromUri } from "../support/owners";
+import { formatDateTime } from "../../../src/ui/format";
 import { campos16, nuevaPersona, objetivos44, revisarAxe, RUN, sinDesborde } from "./ayuda";
 
 /**
@@ -153,11 +154,12 @@ async function persona(browser: Browser, baseURL: string, label: string, info: T
   return actor;
 }
 
-async function negocio(browser: Browser, baseURL: string, info: TestInfo): Promise<Negocio> {
-  const existente = negocios.get(info.project.name);
+async function negocio(browser: Browser, baseURL: string, info: TestInfo, aparte = ""): Promise<Negocio> {
+  const clave = `${info.project.name}${aparte}`;
+  const existente = negocios.get(clave);
   if (existente) return existente;
-  const d = await persona(browser, baseURL, "ag-dueno", info, `Dueña ${MARCA}`);
-  const slug = `fe-${RUN}-ag-${sufijo(info)}`;
+  const d = await persona(browser, baseURL, `ag-dueno${aparte}`, info, `Dueña ${MARCA}`);
+  const slug = `fe-${RUN}-ag${aparte}-${sufijo(info)}`;
   const b = await d.post("/api/v1/panel/business", { name: `Uñas ${MARCA}`, slug, category: "unas", phone: "11 4444-0000" });
   expect(b.status, JSON.stringify(b.json)).toBe(201);
   tracker.businessIds.push(b.json.id);
@@ -179,7 +181,7 @@ async function negocio(browser: Browser, baseURL: string, info: TestInfo): Promi
     servicios.push(r.json.id);
   }
   const n = { id: b.json.id as string, slug, dueno: d, pros, servicios };
-  negocios.set(info.project.name, n);
+  negocios.set(clave, n);
   return n;
 }
 
@@ -395,6 +397,8 @@ test("detalle: mover, cancelar con motivo y reenviar un email no enviado", async
   await test.step("email no enviado y reenviar", async () => {
     const fallido = hoja.locator(".email-fallido");
     await expect(fallido).toContainText("No enviado:");
+    const at = ((await n.dueno.get(`/api/v1/panel/appointments/${t.id}`)).json.notifications as { kind: string; at: string }[]).find((x) => x.kind === "confirmacion")!.at;
+    await expect(fallido, "06.5: tipo, fecha y estado").toContainText(formatDateTime(new Date(at)));
     await expect(fallido).toContainText("Avisale al cliente por teléfono o WhatsApp.");
     await revisar(page, "agenda-detalle", info);
     await fallido.getByRole("button", { name: "Reenviar" }).click();
@@ -570,6 +574,7 @@ test("negocio suspendido: se ve todo, sin botones para cambiar", async ({ browse
     const hoja = await abrirDetalle(page, t.id);
     await expect(hoja.getByRole("heading", { name: "Acciones" })).toHaveCount(0);
     await hoja.getByRole("button", { name: "Cerrar" }).click();
+    await expect(page).not.toHaveURL(/turno=/);
     await page.goto(`/panel/clientes/${t.clientId}`);
     await expect(page.getByRole("heading", { name: `Ana Suspendida ${MARCA}`, level: 1 })).toBeVisible();
     for (const nombre of ["Editar datos", "Cancelar turnos futuros", "Borrar datos del cliente", "Guardar nota"]) {
@@ -583,9 +588,57 @@ test("negocio suspendido: se ve todo, sin botones para cambiar", async ({ browse
   }
 });
 
+test("bordes: feriado en un día sin turnos, profesional inactivo y turno que cruza la medianoche en la semana", async ({ browser, baseURL }, info) => {
+  test.setTimeout(180_000);
+  const n = await negocio(browser, baseURL!, info, "-bordes");
+  const page = n.dueno.page;
+  const lista = page.locator("[data-agenda-lista]");
+
+  await test.step("01.5: el feriado se ve aunque el día no tenga turnos", async () => {
+    const libre = diaAR(12);
+    const r = await n.dueno.post("/api/v1/panel/time-off", { professionalId: null, startsAt: iso(libre, "00:00"), endsAt: iso(diaAR(13), "00:00"), kind: "feriado", reason: null });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    await aAgenda(page, `dia=${libre}`);
+    await expect(lista.getByRole("list", { name: "Bloqueos del día" }).filter({ visible: true }).getByText("Feriado", { exact: true })).toBeVisible();
+    await expect(lista.getByText("No hay turnos para este día").filter({ visible: true })).toBeVisible();
+    await revisar(page, "agenda-feriado-sin-turnos", info);
+  });
+
+  await test.step("E8-02: el profesional desactivado con turnos se rotula Inactivo", async () => {
+    const dia = diaAR(11);
+    const t = await cargar(n, { servicio: 1, pro: 4, dia, hora: "10:00", nombre: `Lía Inactiva ${MARCA}` });
+    expect((await n.dueno.patch(`/api/v1/panel/professionals/${n.pros[4]!.id}`, { active: false })).status).toBe(200);
+    await aAgenda(page, `dia=${dia}`);
+    await expect(tarjeta(page, t.id)).toBeVisible();
+    await expect(lista.getByText("Inactivo").filter({ visible: true }).first()).toBeVisible();
+    if (esMovil(info)) await expect(page.getByRole("button", { name: `${EQUIPO[3]} Inactivo` })).toBeVisible();
+    await revisar(page, "agenda-inactivo", info);
+  });
+
+  await test.step("§0: el turno que cruza la medianoche aparece en los dos días de la semana", async () => {
+    const offset = [2, 3, 4, 5, 6, 7, 8].find((o) => new Date(`${diaAR(o)}T12:00:00Z`).getUTCDay() !== 0)!;
+    const dia = diaAR(offset);
+    const siguiente = diaAR(offset + 1);
+    const t = await cargar(n, { servicio: 3, pro: 0, dia, hora: "23:30", nombre: `Noa Trasnoche ${MARCA}` });
+    await aAgenda(page, `dia=${dia}&vista=semana&pro=${n.pros[0]!.id}`);
+    if (esMovil(info)) {
+      const diaSiguiente = page.locator("section.solo-movil ol > li").filter({ has: page.locator(`a[href*="dia=${siguiente}"]`) });
+      await expect(diaSiguiente).toContainText(`00:00 Noa Trasnoche ${MARCA}`);
+      await expect(diaSiguiente).toContainText(/0 turnos|Cerrado/);
+    } else {
+      const piezas = lista.locator(`[data-turno="${t.id}"]`).filter({ visible: true });
+      await expect(piezas).toHaveCount(2);
+      await expect(piezas.nth(0)).toContainText("23:30");
+      await expect(piezas.nth(1)).toContainText("Viene de ayer, hasta 00:30");
+      await sinCortes(page, "agenda-semana-medianoche", []);
+    }
+    await revisar(page, "agenda-semana-medianoche", info);
+  });
+});
+
 test("50 turnos en un día: carga de la agenda en el navegador", async ({ browser, baseURL }, info) => {
   test.setTimeout(300_000);
-  const n = await negocio(browser, baseURL!, info);
+  const n = await negocio(browser, baseURL!, info, "-50");
   const dia = diaAR(10);
   for (let p = 0; p < 5; p++)
     for (let i = 0; i < 10; i++) await cargar(n, { servicio: 5, pro: p, dia, hora: aHora(9 * 60 + i * 30), nombre: `Clienta ${p}-${i} ${MARCA}` });
