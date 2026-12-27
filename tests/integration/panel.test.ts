@@ -612,7 +612,17 @@ describe("Vino / No vino (HU-PAN-04) y D-66", () => {
       turn = res.json.appointment;
     }
     const cancelled = await seeded(w, new Date(Date.now() - 5 * HOUR), { status: "cancelado_por_cliente" });
+    expect((await detail(w, cancelled.id)).json.can.attendance).toBe(false);
     expect((await attendance(w, cancelled, "asistio")).status).toBe(409);
+  });
+
+  it.each(["asistio", null])('un "No vino" con el hueco libre se puede corregir a %s', async (value) => {
+    const w = await world();
+    const seed = await seeded(w, new Date(Date.now() - 2 * HOUR), { status: "no_vino" });
+    const absent = (await detail(w, seed.id)).json;
+    expect(absent.can.attendance).toBe(true);
+    const res = await attendance(w, absent, value);
+    expect([res.status, res.json.appointment.status]).toEqual([200, value ?? "confirmado"]);
   });
 
   async function runningTurn() {
@@ -655,6 +665,7 @@ describe("Vino / No vino (HU-PAN-04) y D-66", () => {
     expect(absent.status).toBe("no_vino");
     expect(await free()).toContain("12:00");
     expect((await bookOnline(w, "12:00", { day: TODAY })).status).toBe(201);
+    expect((await detail(w, turn.id)).json.can.attendance).toBe(true);
     for (const value of ["asistio", null]) {
       const res = await attendance(w, absent, value);
       expect([res.status, res.json.error.code]).toEqual([409, "SLOT_TAKEN"]);

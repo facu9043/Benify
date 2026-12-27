@@ -27,6 +27,7 @@ Comunes: `401`, `403 FORBIDDEN` (rol, o turno de otro profesional), `403 READ_ON
 ## Cambios tras la revisión (BE-1 y BE-2)
 
 - **"No vino" libera el horario** (D-66 ajustada, migración 0012). Ocupan solo `confirmado` y `asistio`. En la agenda un turno `no_vino` sigue viniendo en `appointments` y puede quedar **superpuesto** con otro cargado después en ese hueco: la pantalla tiene que mostrar los dos.
+- `can.attendance` es `true` en turnos `confirmado`, `asistio` o `no_vino` ya empezados (dueño: todos; profesional: propios; negocio suspendido: nunca). Sigue en `true` en un `no_vino` con el hueco tomado: el choque lo informa el `POST`.
 - `POST …/attendance`: si el turno está en `no_vino` y el horario ya tiene otro turno, pasar a `asistio` o a `null` responde `409 SLOT_TAKEN` (`conflict: null`) y no cambia nada:
   ```json
   {"conflict":null,"error":{"code":"SLOT_TAKEN","message":"Ese horario ya tiene otro turno: no se puede cambiar la marca de este."}}

@@ -1,4 +1,4 @@
-import { isOccupying, type AppointmentStatus } from "./appointment-status";
+import { admitsAttendance, type AppointmentStatus } from "./appointment-status";
 
 /** Tabla de permisos de la spec de la etapa 8 §3. Las pantallas usan los `can` que salen de acá. */
 export interface PanelViewer {
@@ -21,7 +21,7 @@ export function appointmentCan(
   return {
     cancel: write && turn.status === "confirmado" && turn.endsAt > now,
     move: write && viewer.role === "dueno" && turn.status === "confirmado" && turn.startsAt > now,
-    attendance: write && isOccupying(turn.status) && turn.startsAt <= now,
+    attendance: write && admitsAttendance(turn.status) && turn.startsAt <= now,
     resend: write,
   };
 }

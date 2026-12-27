@@ -11,8 +11,9 @@ export type AppointmentStatus =
   | "cancelado_por_cliente"
   | "cancelado_por_negocio";
 
-export const isOccupying = (status: AppointmentStatus): boolean =>
-  (OCCUPYING_STATUSES as readonly string[]).includes(status);
+/** HU-PAN-04: estados en los que se marca, corrige o quita Vino / No vino. No depende de la ocupación. */
+export const admitsAttendance = (status: AppointmentStatus): boolean =>
+  status === "confirmado" || status === "asistio" || status === "no_vino";
 
 /**
  * Marca de lo que la persona estaba mirando (E8-05): cambia si el turno cambia de estado, de horario

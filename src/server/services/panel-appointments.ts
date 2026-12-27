@@ -5,7 +5,7 @@ import type {
   CreatePanelAppointmentInput,
   MoveAppointmentInput,
 } from "@/contracts/agenda";
-import { appointmentVersion, OCCUPYING_STATUSES } from "@/domain/appointment-status";
+import { admitsAttendance, appointmentVersion, OCCUPYING_STATUSES } from "@/domain/appointment-status";
 import { canSeeAppointment, type PanelViewer } from "@/domain/panel-permissions";
 import { overlapping, withinWorkingHours } from "@/domain/panel-slot";
 import { canDeleteTimeOff } from "@/domain/time-off";
@@ -446,7 +446,7 @@ export async function setAttendance(
       if (!canSeeAppointment(viewer, turn)) throw forbidden();
       if (turn.status === target) return false;
       if (input.version !== appointmentVersion(turn)) throw appointmentChanged();
-      if (turn.status.startsWith("cancelado_")) throw actionNotAllowed("cancelled");
+      if (!admitsAttendance(turn.status)) throw actionNotAllowed("cancelled");
       if (turn.startsAt > now) throw actionNotAllowed("not_started");
       await tx.update(appointment).set({ status: target, updatedAt: now }).where(eq(appointment.id, turn.id));
       return true;
