@@ -109,6 +109,8 @@ export interface BusinessDto {
 }
 
 export interface MeDto {
+  /** DIR-08: destino de los textos "Escribinos". */
+  supportEmail: string;
   user: {
     id: string;
     name: string;
