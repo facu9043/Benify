@@ -137,7 +137,9 @@ describe("grilla que crece (PP-1) y carriles", () => {
     expect(g.piezas.get("novino")).toMatchObject({ carril: 0, ancho: 1 });
     expect(g.piezas.get("nuevo")).toMatchObject({ carril: 1, ancho: 1 });
     expect(g.piezas.get("despues")).toMatchObject({ carril: 0, ancho: 2 });
-    expect(columnasCss(["p1"], g.carriles, 160)).toBe("56px minmax(80px, 0.5fr) minmax(80px, 0.5fr)");
+    expect(columnasCss(["p1"], g.carriles, 160)).toBe("56px minmax(160px, 0.5fr) minmax(160px, 0.5fr)");
+    expect(columnasCss(["p1"], g.carriles, 400)).toBe("56px minmax(200px, 0.5fr) minmax(200px, 0.5fr)");
+    expect(columnasCss(["p1"], new Map(), 110)).toBe("56px minmax(110px, 1fr)");
     expect(inicioDeColumnas(["p1", "p2"], new Map([["p1", 2]]))).toEqual(new Map([["p1", 2], ["p2", 4]]));
   });
 

@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AppointmentDetailDto, ChangedAppointmentDto } from "@/contracts/agenda";
 import { isArMobile } from "@/domain/phone";
 import { toZonedIso, zonedTime } from "@/domain/time";
@@ -92,7 +92,9 @@ export function DetalleTurno({ id, onCerrar, onCambio }: { id: string; onCerrar:
     }
   }, [id]);
 
-  useEffect(() => {
+  // Con cacheComponents la ruta que se deja queda oculta (Activity): el modal se cierra al ocultarse,
+  // sin avisar a la agenda, y se vuelve a abrir si se regresa a la misma URL.
+  useLayoutEffect(() => {
     const d = dialogo.current;
     if (!d) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -103,11 +105,15 @@ export function DetalleTurno({ id, onCerrar, onCambio }: { id: string; onCerrar:
       cerrarRef.current();
     };
     d.addEventListener("close", alCerrar);
-    void pedir();
     return () => {
       d.removeEventListener("close", alCerrar);
+      if (d.open) d.close();
     };
-  }, [id, pedir]);
+  }, [id]);
+
+  useEffect(() => {
+    void pedir();
+  }, [pedir]);
 
   const volverAVer = () => {
     setModo("ver");

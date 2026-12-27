@@ -125,6 +125,15 @@ export function NuevoTurno() {
         ...acumulado,
       });
       const destino = hrefAgenda({ dia: diaDe(r.appointment.startsAt), turno: r.appointment.id });
+      // La página queda oculta (Activity) al navegar: se deja limpia para el próximo turno.
+      setCliente({ modo: "buscar" });
+      setNombre("");
+      setTelefono("");
+      setEmail("");
+      setComentario("");
+      setCampos({});
+      setConfirmados({});
+      setEnviando(false);
       router.push(`${destino}&cargado=1${r.emailSent === null ? "&sinEmail=1" : ""}`);
     } catch (error) {
       const p = problemaDe(error, proElegido?.displayName ?? "");

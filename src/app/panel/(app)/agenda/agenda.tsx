@@ -551,15 +551,11 @@ function VistaDia({
             replace
             scroll={false}
             aria-current={d === dia ? "date" : undefined}
-            aria-label={`${capital(diaLargo(d))}${d === hoy ? ", hoy" : ""}`}
+            title={capital(diaLargo(d))}
             className={d === hoy ? "hoy" : undefined}
           >
-            <span className="sem" aria-hidden="true">
-              {diaSemanaCorto(d)}
-            </span>
-            <span className="num-dia" aria-hidden="true">
-              {Number(d.slice(8))}
-            </span>
+            <span className="sem">{diaSemanaCorto(d)}</span> <span className="num-dia">{Number(d.slice(8))}</span>
+            {d === hoy ? <span className="sr-only">, hoy</span> : null}
           </Link>
         ))}
       </nav>
@@ -608,11 +604,11 @@ function VistaDia({
         {varios ? (
           <div className="chips-filtro" role="group" aria-label="Profesional">
             <button type="button" className="chip-filtro" aria-pressed={filtro === null} onClick={() => ir({ pro: null }, true)}>
-              Todos <span className="cuenta">{delDia.length}</span>
+              Todos <span className="chip-cuenta">{delDia.length}</span>
             </button>
             {pros.map((p) => (
               <button key={p.id} type="button" className="chip-filtro" aria-pressed={filtro === p.id} onClick={() => ir({ pro: p.id }, true)}>
-                {p.displayName} <span className="cuenta">{delDia.filter((t) => t.professionalId === p.id).length}</span>
+                {p.displayName} <span className="chip-cuenta">{delDia.filter((t) => t.professionalId === p.id).length}</span>
               </button>
             ))}
           </div>
@@ -741,7 +737,7 @@ function VistaSemana({
         <div className="chips-filtro mb-3" role="group" aria-label="Profesional">
           {pros.map((p) => (
             <button key={p.id} type="button" className="chip-filtro" aria-pressed={p.id === pro.id} onClick={() => ir({ pro: p.id }, true)}>
-              {p.displayName} <span className="cuenta">{cuenta(p.id)}</span>
+              {p.displayName} <span className="chip-cuenta">{cuenta(p.id)}</span>
             </button>
           ))}
         </div>

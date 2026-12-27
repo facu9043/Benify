@@ -611,14 +611,14 @@
     text-decoration: none; font-weight: 500; color: var(--color-mid-gray);
   }
   .segmentado a[aria-current="page"] { background: var(--color-ink); color: #fafafa; }
-  .chip-filtro .cuenta { font-variant-numeric: tabular-nums; color: var(--color-mid-gray); font-weight: 400; }
-  .chip-filtro[aria-pressed="true"] .cuenta { color: #d4d4d4; }
+  .chip-filtro .chip-cuenta { font-variant-numeric: tabular-nums; color: var(--color-mid-gray); font-weight: 400; }
+  .chip-filtro[aria-pressed="true"] .chip-cuenta { color: #d4d4d4; }
   .resumen-dia { margin: 0 0 1rem; color: var(--color-mid-gray); font-variant-numeric: tabular-nums; }
 
   /* Días deslizables (celular) */
   .tira-dias { display: flex; gap: 0.5rem; overflow-x: auto; padding: 2px 2px 8px; margin: 0 0 0.75rem; scroll-snap-type: x proximity; }
   .tira-dias a {
-    flex: none; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; flex: none; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;
     width: 52px; min-height: 60px; border-radius: 16px; background: var(--color-paper); border: 1px solid var(--color-hairline);
     text-decoration: none; font-variant-numeric: tabular-nums;
   }

@@ -245,11 +245,15 @@ export function armarGrilla(
 }
 
 /** Columnas CSS: la de las horas y, por cada columna, sus carriles repartiendo el mismo ancho. */
+/** Ancho mínimo de cada turno encimado: lo justo para la hora, el estado y una palabra larga sin recortes (PP-1). */
+export const CARRIL_MINIMO = 160;
+
 export function columnasCss(columnas: string[], carriles: Map<string, number>, minimo: number): string {
   const partes = ["56px"];
   for (const columna of columnas) {
     const n = carriles.get(columna) ?? 1;
-    for (let i = 0; i < n; i += 1) partes.push(`minmax(${Math.floor(minimo / n)}px, ${1 / n}fr)`);
+    const carril = n === 1 ? minimo : Math.max(Math.floor(minimo / n), CARRIL_MINIMO);
+    for (let i = 0; i < n; i += 1) partes.push(`minmax(${carril}px, ${1 / n}fr)`);
   }
   return partes.join(" ");
 }
