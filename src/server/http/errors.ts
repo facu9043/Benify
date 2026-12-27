@@ -85,6 +85,11 @@ export const phoneTaken = (clientId: string) =>
 export const hasFutureAppointments = () =>
   new ApiError(409, "HAS_FUTURE_APPOINTMENTS", "Primero cancelá sus turnos futuros.");
 
+/* Super-admin (etapa 9). */
+export const businessNotFound = () => new ApiError(404, "NOT_FOUND", "No encontramos ese negocio.");
+export const datesChanged = () =>
+  new ApiError(409, "DATES_CHANGED", "Las fechas cambiaron. Revisá y confirmá de nuevo.");
+
 export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
 export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.", status = 400) =>
   new ApiError(status, "VALIDATION_ERROR", message, fields);
