@@ -8,7 +8,7 @@ Si algún paso da error, podés pedirle al agente: "seguí docs/PROBAR-EN-TU-PC.
 
 1. Abrí **Docker Desktop** y esperá a que diga que está corriendo.
 2. Abrí una terminal (PowerShell) en la carpeta `C:\Users\facundo\Desktop\tiendas web\BENi`.
-3. Revisá que estés en la rama correcta. Este comando tiene que mostrar `etapa-9/super-admin`. Si muestra otra, pedile al Líder que la prepare:
+3. Revisá que estés en la rama correcta. Este comando tiene que mostrar `revision/v1`. Si muestra otra, pedile al Líder que la prepare:
    ```
    git branch --show-current
    ```
@@ -132,6 +132,18 @@ Para estas pruebas te conviene tener el negocio del amigo que aceptó la invitac
 1. En la ficha del negocio tocá **Ver en auditoría**: aparece todo lo que hiciste con ese negocio, lo más nuevo primero.
 2. Probá los filtros **Tipo**, **Desde** y **Hasta**. Con **Borrar filtros** volvés a ver todo.
 3. En **Tipo** elegí **Intentos denegados**: aparecen las veces que alguien sin permiso intentó entrar a la administración.
+
+## La campanita de avisos (revisión v1)
+
+Arriba del panel de tu amigo (en el celular, al lado del nombre del negocio; en la computadora, arriba a la derecha) hay una **campana**. El número sobre la campana dice cuántos avisos no leyó; desde 10 dice "9+".
+
+1. Entrá con la cuenta de tu amigo y hacé una reserva desde su página pública en otra ventana. En menos de un minuto, sin recargar, la campana muestra un aviso nuevo.
+2. Tocá la campana: se abre la lista, ordenada por día ("Hoy", "Ayer"…). Cada tipo de aviso tiene su color, su dibujito y su nombre escrito (por ejemplo, "Reserva nueva" en verde). Los que hablan de algo que salió mal (una cancelación del cliente, un email que no salió, el negocio suspendido) van en rojo.
+3. Tocá el aviso de la reserva: se marca como leído y te lleva a ese turno en la agenda.
+4. Si suspendés y reactivás el negocio desde la administración (secciones de arriba), tu amigo también recibe un aviso por cada cosa. Con el negocio suspendido igual puede leerlos y marcarlos.
+5. **Marcar todo como leído** deja la campana sin número.
+
+Los textos de los avisos todavía son una propuesta para que los revises.
 
 ## Apagar
 
