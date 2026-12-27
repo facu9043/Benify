@@ -93,13 +93,16 @@ export function DetalleTurno({ id, onCerrar, onCambio }: { id: string; onCerrar:
   }, [id]);
 
   // Con cacheComponents la ruta que se deja queda oculta (Activity): el modal se cierra al ocultarse,
-  // sin avisar a la agenda, y se vuelve a abrir si se regresa a la misma URL.
+  // sin avisar a la agenda, y se vuelve a abrir si se regresa a la misma URL. El evento `close` llega
+  // en diferido: si el efecto se vuelve a montar antes (StrictMode en desarrollo, Activity), el `close`
+  // que dejó la limpieza encuentra el diálogo otra vez abierto y se ignora (QA8-01).
   useLayoutEffect(() => {
     const d = dialogo.current;
     if (!d) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!d.open) d.showModal();
     const alCerrar = () => {
+      if (d.open) return;
       const tarjeta = document.querySelector<HTMLElement>(`[data-turno="${id}"]`);
       (opener && document.contains(opener) ? opener : tarjeta)?.focus();
       cerrarRef.current();
@@ -430,6 +433,7 @@ function VerTurno({
                   <Icono icon={CircleX} />
                   <div className="min-w-0">
                     <p className="font-semibold">No enviado: {TIPO_EMAIL[n.kind]}.</p>
+                    <p className="t-muted num">{formatDateTime(new Date(n.at))}</p>
                     <p>Avisale al cliente por teléfono o WhatsApp.</p>
                     {n.canResend ? (
                       <button
