@@ -31,12 +31,23 @@ export const ANONYMIZED_NAME = "Cliente eliminado";
 export const CANCEL_FUTURE_LIMIT = { max: 10, windowSeconds: 60 * 60 };
 
 const likeText = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+/**
+ * Clave de búsqueda por nombre: sin mayúsculas, tildes ni diéresis, y con la ñ como n (05.1). La misma
+ * tabla se aplica a lo escrito y a la columna. Solo para buscar: el orden alfabético es `foldedSql`.
+ * Sin `unaccent`: no es IMMUTABLE y pide una extensión; estas funciones son IMMUTABLE (indexables).
+ */
+const ACCENTED = "áàäâãåéèëêíìïîóòöôõúùüûýÿñç";
+const PLAIN = "aaaaaaeeeeiiiiooooouuuuyync";
 const fold = (value: string) =>
-  value.toLocaleLowerCase("es-AR").normalize("NFD").replace(/[̀́̂̈]/g, "").normalize("NFC");
+  value
+    .normalize("NFC")
+    .toLocaleLowerCase("es-AR")
+    .replace(/./gu, (char) => PLAIN[ACCENTED.indexOf(char)] ?? char);
+const searchKey = (column: unknown) => sql<string>`translate(lower(normalize(${column}, NFC)), ${ACCENTED}, ${PLAIN})`;
 
 /** Parte del nombre, o del teléfono si el texto es un número. */
 function matches(q: string, name: unknown) {
-  const byName = sql`${foldedSql(name)} like ${`%${likeText(fold(q))}%`}`;
+  const byName = sql`${searchKey(name)} like ${`%${likeText(fold(q))}%`}`;
   if (!/^\+?[\d\s().-]+$/.test(q)) return byName;
   const digits = q.replace(/\D/g, "").replace(/^0+/, "");
   if (digits.length < 2) return byName;

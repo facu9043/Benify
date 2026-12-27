@@ -787,6 +787,26 @@ describe("clientes (HU-PAN-05)", () => {
   const names = async (w: World, q: string) =>
     (await list(w, new URLSearchParams({ q }).toString())).clients.map((c: { name: string }) => c.name);
 
+  it("05.1: la búsqueda no distingue ñ, tildes, diéresis ni mayúsculas, en los dos sentidos", async () => {
+    const w = await world();
+    const zuniga = "Zúñiga Peña";
+    const ibanez = "MARÍA IBÁÑEZ";
+    const guemes = "Martín Güemes";
+    const decomposed = "Begoña Solís".normalize("NFD");
+    for (const name of [zuniga, ibanez, guemes, decomposed]) {
+      await sql`insert into client (business_id, name, phone_e164) values (${w.businessId}, ${name}, ${e164(newPhone())})`;
+    }
+    for (const q of ["zuniga", "ZUÑIGA", "zúñiga", "Zúñiga".normalize("NFD"), "pena"]) {
+      expect(await names(w, q), q).toEqual([zuniga]);
+    }
+    expect(await names(w, "ibanez")).toEqual([ibanez]);
+    expect(await names(w, "maria ibañez")).toEqual([ibanez]);
+    expect(await names(w, "guemes")).toEqual([guemes]);
+    expect(await names(w, "begona solis")).toEqual([decomposed]);
+    expect(await names(w, "Begoña")).toEqual([decomposed]);
+    expect(await names(w, "zuniga_")).toEqual([]);
+  });
+
   it("orden alfabético, búsqueda sin tildes o por teléfono, de a 50", async () => {
     const w = await world();
     for (const [name, phone] of [["Ángela Núñez", "+5491150001111"], ["andrés Díaz", "+5491160002222"], ["Zoe", "+542214440000"]] as const) {

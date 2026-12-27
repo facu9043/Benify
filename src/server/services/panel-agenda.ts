@@ -335,5 +335,5 @@ export async function getAppointmentDetail(
   };
 }
 
-/** Orden alfabético y búsqueda sin mayúsculas ni tildes (05.1). La ñ sigue siendo otra letra. */
+/** Orden alfabético sin mayúsculas ni tildes (05.1); la ñ sigue siendo otra letra. La búsqueda tiene su clave en panel-clients. */
 export const foldedSql = (column: unknown) => sql<string>`translate(lower(${column}), 'áàäâãéèëêíìïîóòöôõúùüû', 'aaaaaeeeeiiiiooooouuuu')`;
