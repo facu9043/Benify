@@ -52,3 +52,32 @@ Creación en la misma transacción (forzar falla del aviso → la acción no se 
 
 ## C. Plural en la ventana Suspender
 "Los turnos ya reservados siguen en pie (1 confirmado de hoy en adelante)…" / "(N confirmados …)" / con 0: "(no hay turnos confirmados de hoy en adelante)". Test.
+
+## A bis. Ampliación de la campanita (DIR-16, D-79) — reemplaza la lista cerrada de A.1 N-3
+
+### Tipos (texto **[A CONFIRMAR]**, Frontend arma el texto desde `kind` + datos resueltos)
+| `kind` | Hecho que lo origina (código existente) | `source_key` (dedupe) | Destino al tocar |
+|---|---|---|---|
+| `turno_reservado` | Reserva online confirmada (página pública) | `appt:{id}:creado` | Agenda en el día del turno con el detalle abierto |
+| `turno_cancelado_cliente` | Cancelación desde el link de gestión | `appt:{id}:cancelado` | Detalle del turno |
+| `turno_reprogramado_cliente` | Cambio de horario desde el link de gestión | `appt:{id}:reprog:{version nueva}` | Detalle del turno (nuevo horario) |
+| `email_no_enviado` | Un email al cliente queda fallido definitivo (tras los reintentos) | `notif:{notification.id}:fallido` | Detalle del turno (sección emails, para reenviar) |
+| `profesional_se_unio` | Un profesional invitado aceptó y creó su cuenta | `prof:{membership o invitación id}:alta` | Sección Equipo |
+| `negocio_suspendido` / `negocio_reactivado` / `prueba_extendida` | Acciones del super-admin (ya hechos) | `audit:{id}` | Sin destino (solo se marca leído) |
+
+- **No** generan aviso: turnos manuales, mover, cancelar o marcar desde el panel (lo hace el dueño o su equipo), reenvíos, ni nada de pagos o días restantes. Si Backend ve otro hecho existente que claramente corresponda, lo propone (no lo construye sin avisar).
+- `prueba_extendida`: si la suscripción tiene `current_period_end`, el texto dice "Extendimos el vencimiento de tu negocio hasta el {fecha}." (sin pagos hoy nunca pasa).
+
+### Datos
+- Columnas nuevas (migración 0015, o ajustar la 0013 si no se mergeó y la base del Director no la tiene: la 0013 **no** está en main, se puede editar; decidir y documentar): `appointment_id uuid null` FK `appointment` (on delete cascade), `professional_id uuid null` FK `professional` (on delete set null). `data` sigue en lista blanca y **sin datos personales** del cliente (nada de nombre, teléfono ni email).
+- Al leer, `items[]` agrega lo resuelto: `appointment: { id, startsAt, clientName, serviceName, professionalName, status } | null` (el `clientName` sale del turno; si fue anonimizado, "Cliente eliminado"), `professional: { id, name } | null`. Si el turno ya no existe, `appointment: null` y el aviso sigue (texto genérico).
+- Creación: en la **misma transacción** del hecho, dentro de un `SAVEPOINT`; `ON CONFLICT DO NOTHING`. Si el insert del aviso falla, se hace `ROLLBACK TO SAVEPOINT`, se registra en el log (sin datos personales) y el hecho se guarda igual. Debe medirse que no agrega más de unos ms a la reserva.
+- Volumen: un día con muchos turnos genera muchos avisos; la API sigue paginando de a 20 y agrega `unreadByKind` (conteo de no leídos por tipo) para que Frontend pueda mostrar resumen. Retención 6 meses igual.
+- Aislamiento por negocio y solo dueño (igual que A). Propuesta para el Director (no se construye): campanita del profesional con sus propios turnos.
+
+### Pantalla (Frontend)
+- Color e ícono propio por tipo, más texto; el color nunca es la única señal; contraste AA. Documentar la paleta como excepción en `docs/design/direccion-de-arte.md`, limitada a la campanita y su lista. Rojo solo para negativo/urgente (`email_no_enviado`, `negocio_suspendido`; `turno_cancelado_cliente` a criterio, marcado A CONFIRMAR).
+- Agrupado por día ("Hoy", "Ayer", fecha) y paginado de a 20 con "Ver más"; resumen opcional "12 reservas nuevas" con `unreadByKind`.
+- Tocar un aviso lo marca leído y lleva al destino de la tabla. "Marcar todo como leído".
+- Se actualiza sin recargar reutilizando el refresco de 60 s.
+- Capturas de la lista con todos los tipos, 375 y 1280.
