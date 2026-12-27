@@ -1,0 +1,81 @@
+# Revisión v1, fase 1: Frontend. Evidencia (2026-12-27T17:23:58-03:00), rama revision/v1 @ 064f692
+
+$ npm run lint
+
+> beni@0.1.0 lint
+> eslint
+
+exit=0
+
+$ npm run typecheck
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+
+$ npm test
+ Test Files  25 passed (25)
+      Tests  356 passed (356)
+
+(lint: sin errores ni advertencias; typecheck: sin errores de tsc)
+
+## Unitarios nuevos: src/ui/avisos.test.ts = 19 de los 356 (contador, textos, destinos, días, resumen, lista, paleta AA con culori, CSS = TONOS, plural §C)
+
+## E2E de Frontend completo: npx playwright test -c playwright.frontend.config.ts (npm run build + next start en 127.0.0.1:3111, base beni en 5433)
+El build de producción corrió dentro de esta suite (webServer: npm run build) y terminó bien: sin él no arranca el servidor.
+  10 skipped
+  120 passed (8.6m)
+exit=0
+Saltadas: pruebas que ya existían y se saltan por proyecto (p. ej. QA8-06 solo en escritorio), más las 2 de capturas con demo (necesitan DEMO_EMAIL).
+Una corrida anterior falló 1 vez en campanita.spec.ts:348 por carrera de la prueba (recargaba antes de que volviera el POST de marcar leído); se corrigió la prueba (commit 'la campanita espera la respuesta…').
+
+## campanita.spec.ts con CAPTURAS=1 y el negocio de npm run demo:avisos, contra next dev en 3110: 14 passed (42.8s)
+
+## npm run test:e2e completo, en el rango de Frontend
+Config temporal = playwright.config.ts con PORT 3114 y base beni (5433); E2E_DATABASE_URL=postgres://beni_app:…@localhost:5433/beni. El config se borró al terminar.
+Primera corrida inválida: sin E2E_DATABASE_URL los helpers escribían en beni_qa (sin migrar) y casi todo falló por 'can_own_business'. No cuenta.
+  196 skipped
+  18 did not run
+  423 passed (23.0m)
+  8 failed (exit=1)
+Fallas (8):
+    [escritorio] › tests\e2e\frontend\admin-negocios.spec.ts:201:1 › listado: 27 negocios, filtros con cantidad, orden, páginas, búsqueda con tildes, estados vacíos y error 
+    [escritorio] › tests\e2e\frontend\campanita.spec.ts:350:1 › el super-admin suspende: el dueño ve el contador y el aviso, lo marca leído en solo lectura; reactivar avisa 
+    [escritorio] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio 
+    [escritorio] › tests\e2e\qa-etapa-6.spec.ts:765:1 › panel: estados de error de los formularios sin violaciones de axe 
+    [movil-pixel] › tests\e2e\frontend\campanita.spec.ts:350:1 › el super-admin suspende: el dueño ve el contador y el aviso, lo marca leído en solo lectura; reactivar avisa 
+    [movil-pixel] › tests\e2e\qa-etapa-6.spec.ts:664:1 › panel en celular: campos de 16px, objetivos de 44px, barra inferior, sin desborde y axe 
+    [movil-iphone] › tests\e2e\frontend\campanita.spec.ts:350:1 › el super-admin suspende: el dueño ve el contador y el aviso, lo marca leído en solo lectura; reactivar avisa 
+    [movil-iphone] › tests\e2e\qa-etapa-6.spec.ts:664:1 › panel en celular: campos de 16px, objetivos de 44px, barra inferior, sin desborde y axe 
+
+Motivos:
+  [1]     Error: expect(page).toHaveTitle(expected) failed
+  [1]     Expected: "Negocios · BENi"
+  [1]     Received: "BENi"
+  [2]     Error: expect(locator).toHaveAttribute(expected) failed
+  [2]     Expected: "mailto:soporte-fe@example.com"
+  [2]     Received: "mailto:soporte-qa@example.com"
+  [3]     Error: expect(locator).toBeVisible() failed
+  [3]     Expected: visible
+  [3]     Error: element(s) not found
+  [4]     Error: /panel/servicios/nuevo con errores: axe
+  [4]     +   "label-content-name-mismatch: .campana",
+  [5]     Error: expect(locator).toHaveAttribute(expected) failed
+  [5]     Expected: "mailto:soporte-fe@example.com"
+  [5]     Received: "mailto:soporte-qa@example.com"
+  [6]     Error: /panel: axe
+  [6]     +   "label-content-name-mismatch: .campana",
+  [7]     Error: expect(locator).toHaveAttribute(expected) failed
+  [7]     Expected: "mailto:soporte-fe@example.com"
+  [7]     Received: "mailto:soporte-qa@example.com"
+  [8]     Error: /panel: axe
+  [8]     +   "label-content-name-mismatch: .campana",
+
+Lectura:
+- campanita.spec.ts:350 (x3): la prueba fija SUPPORT_EMAIL de Frontend (soporte-fe@); el config de QA usa soporte-qa@. Fragilidad de mi prueba, no de la app. Pendiente: leer el email del entorno.
+- qa-etapa-6.spec.ts:664 y :765 (x3): REGRESIÓN REAL de la campanita: axe 'label-content-name-mismatch' en .campana (el contador visible '9+'/'N' no coincide con el aria-label 'Avisos, N sin leer'). Es una regla que la prueba de QA cuenta y la mía no (yo filtro serias/críticas). Pendiente de corregir.
+- admin-negocios.spec.ts:201 (título 'BENi' en vez de 'Negocios · BENi') e invitaciones.spec.ts:103 (elemento no encontrado): solo en escritorio; en movil-pixel y movil-iphone pasaron y en la suite de Frontend (3111) pasaron en los dos proyectos. Sin analizar a fondo por la pausa; parecen intermitentes, no confirmado.
+
+## Recorrido de la guía (navegador real, Chromium de Playwright, Pixel 7, contra next dev en 3110, negocio demo)
+- ingreso por /ingresar, reserva por la UI de la página pública, el aviso aparece SIN recargar a los 55 s ('Avisos, 1 sin leer'), tocarlo abre /panel/agenda?dia=2026-12-28&turno=… con el detalle; 'Marcar todo como leído' deja 'Avisos' sin contador (primera corrida).
