@@ -281,3 +281,78 @@ Preexistente (no cambia el veredicto): SEG-E8-P1 (Informativa) y las 4 vulnerabi
 3. **Líder:** llevar SEG-E8-03 al texto de privacidad antes de publicar.
 4. **Opcional, Backend:** SEG-E8-04 y SEG-E8-P1.
 5. **QA:** ya puede probar la etapa.
+
+## Re-auditoría (2026-12-27): D-70
+
+Alcance: SEG-E8-01 y SEG-E8-P1, corregidos en `05972aa` y `c4c2031` (HEAD `4f9c855`). Entorno local: `next build` y `next start` en 127.0.0.1:3120 con `TRUSTED_IP_HEADER=x-real-ip`, base propia `beni_seg_r8` en 5433 (borrada al terminar), cuentas `seg-r8-*@example.com`. No se instaló nada. Evidencia: `docs/evidencia/etapa-8-seg-reaudit.txt` (§1 a §5, con los scripts).
+
+### Veredicto (solo sobre el alcance pedido): **Apto**
+
+| ID | Antes | Ahora |
+|---|---|---|
+| SEG-E8-01 | Baja, abierto | **Cerrado** (verificado en ejecución) |
+| SEG-E8-P1 | Informativa, preexistente | **Cerrado** (verificado en ejecución) |
+| SEG-E8-05 | — | Nuevo, Informativa (no bloquea) |
+
+Siguen como estaban, sin cambiar el veredicto: SEG-E8-02 (decide el Director), SEG-E8-03 (texto de privacidad) y SEG-E8-04 (aceptado en D-70).
+
+### SEG-E8-01: cerrado
+Verificado en ejecución (evidencia §1):
+- **Tope:** la alta número 61 de la hora da `429 RATE_LIMITED`. Trae `Retry-After` (3590 s), `Cache-Control: no-store` y el texto de D-70.
+- **Rechazos sin email:** con el tope alcanzado se probaron 8 altas rechazadas. Después de ellas no hubo emails nuevos en el outbox, ni turnos nuevos, ni notificaciones nuevas. El contador quedó en 60 y `window_start` no cambió, porque la transacción deshace la cuenta.
+- **Qué no suma al contador:** los rechazos 409, 403, 404 y 400 y el reintento del mismo pedido. Tampoco mandan email.
+- **El cupo no se puede saltear.** Es uno solo por negocio y lo comparten:
+  - el dueño, sea cual sea el profesional en el que cargue;
+  - los profesionales, cada uno en su agenda;
+  - otra IP, una sesión nueva o una cuenta nueva del mismo negocio;
+  - un profesional al que se le cambió el rol a dueño;
+  - altas sin email, con `client.id` existente o con otro servicio.
+  
+  Otro negocio tiene su propio contador (control).
+- **Carrera:** se mandaron 6 altas en paralelo con el contador en 58. Resultado: exactamente 2 × `201` y 4 × `429`.
+- **Borde entre ventanas (con el reloj real):**
+  - a 5 s y a 2 s del final de la ventana, la respuesta es `429` con `Retry-After` de 5 y de 2;
+  - pasado el final, responde `201` y arranca una ventana nueva con el contador en 1;
+  - con `window_start` exactamente 3600 s atrás, la ventana ya está vencida.
+- **Revisión de código:** los otros caminos que mandan emails al cliente no permiten elegir una dirección nueva:
+  - reenviar: va a `turn.clientEmail`, con tope de 3 por turno cada 24 h;
+  - mover y cancelar en lote: van a las direcciones que ya tienen los turnos;
+  - `PATCH /clients/{id}`: cambia la ficha, no el email de los turnos ya creados.
+
+### SEG-E8-P1: cerrado
+Verificado en ejecución (evidencia §2):
+- Todas las respuestas de `/api/auth/two-factor/*` llevan una sola cabecera `Cache-Control: no-store`. Se probaron `enable`, `get-totp-uri`, `verify-totp`, `generate-backup-codes`, `verify-backup-code`, `disable`, un método no permitido y una ruta inexistente.
+- Lo mismo vale con éxito (200, con `totpURI` y los 10 códigos de respaldo) y con error (400, 401 y 404).
+- Fuera de `two-factor` no cambió nada.
+
+### SEG-E8-05: el tope usa una ventana fija y en el borde admite hasta 120 altas seguidas
+- **Severidad:** Informativa. La cantidad de emails sigue teniendo techo: como mucho 120 en unos minutos y 60 por hora en promedio. D-54 sigue rigiendo por destinatario.
+- **Estado:** Confirmado. La ventana vuelve a 1 al pasar el borde (evidencia §1, sección 7). Las 120 altas seguidas no se cargaron: salen de cómo funciona la ventana fija.
+- **Ubicación:** `enforceRateLimit` (`src/server/security/rate-limit.ts`), que también usan los demás topes.
+- **Qué pasa:** se pueden cargar 60 altas al final de una ventana y otras 60 al principio de la siguiente.
+- **Recomendación:** ninguna obligatoria; es el comportamiento esperado de una ventana fija. Si el Líder quiere un techo estricto de 60 en cualquier hora, Backend puede pasar a una ventana deslizante.
+- **Referencia:** OWASP API4:2023, CWE-770.
+
+### Regresión rápida (evidencia §3)
+- `npm test` pasó: 301/301.
+- `npm run test:db -- tests/integration/panel.test.ts` pasó: 42/42.
+- E2E en Chromium contra el build en 3120, `agenda.spec.ts` e `invitaciones.spec.ts`:
+  - **Corrida completa:** 31 pasaron, 2 fallaron y 5 no corrieron.
+  - **Las dos fallidas, repetidas tres veces:**
+    - `agenda.spec.ts:586` (50 turnos) pasó en las repeticiones.
+    - `agenda.spec.ts:555` (negocio suspendido) falló de forma intermitente en los dos perfiles. Dio `net::ERR_ABORTED` en un `page.goto` en una vuelta y "element(s) not found" en otra. En la tercera vuelta pasaron las 4.
+  - **Por qué no lo atribuyo a D-70:** esa prueba carga un solo turno por negocio y no usa `two-factor`. Además, el diff desde la auditoría solo toca `next.config.ts` (+2) y `panel-appointments.ts` (+24).
+  - Lo reporto como prueba inestable para QA y Frontend.
+  - Las 5 que no corrieron no se identificaron en la salida resumida y quedan sin verificar.
+- En `invitaciones.spec.ts`, que incluye 2FA en el navegador, no falló ninguna.
+
+### Fuera de alcance / preexistente
+- **Informativa, Backend:** `POST /api/auth/sign-in/email` devuelve `token` en el cuerpo sin `no-store` (evidencia §2).
+  - Por ser un POST sin indicaciones de frescura, ni el navegador ni un proxy lo guardan.
+  - Para cerrarlo, se puede extender la regla de `next.config.ts` a `/api/auth/:path*`, como se recomendaba en SEG-E8-P1.
+
+### Qué no se revisó
+- El texto del 429 en la pantalla de Nuevo turno (eso es de QA).
+- El proveedor real de email.
+- Las 5 E2E que no corrieron en la corrida completa.
+- `npm run test:db` completo (lo corrió Backend: 600/600).

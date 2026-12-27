@@ -1,0 +1,357 @@
+# Seguridad, etapa 8: RE-AUDITORÍA de D-70 (SEG-E8-01 y SEG-E8-P1) (2026-12-27)
+Entorno, solo local: rama etapa-8/agenda, HEAD 4f9c855 (correcciones en 05972aa y c4c2031).
+`next build` y `next start -H 127.0.0.1 -p 3120` (PID 14412; después, para las E2E, PID 6948 con el stub de HIBP del repo,
+sin llamadas a HIBP). BETTER_AUTH_URL=http://127.0.0.1:3120, TRUSTED_IP_HEADER=x-real-ip, EMAIL_DRIVER=outbox, CRON_SECRET aleatorio.
+Base propia beni_seg_r8 en beni-wt-db-1 (5433), migrada (drizzle/ completo) y con el seed demo; se borró al terminar
+(DROP DATABASE). Cuentas creadas directo en la base: OA dueño y P1/P2 profesionales (Uno y Dos) de demo-barberia,
+OB dueño de demo-unas y P3 (profesional Dos, cuenta nueva). Emails de prueba seg-r8-*@example.com; teléfonos +54 9 11 0000-7xxx.
+IPs 10.97.x.x. Turnos en febrero de 2027. Los 64 emails que escribió la sesión en .data/outbox (todos @example.com) se borraron
+por nombre; el outbox volvió a 443 archivos, los mismos que había antes.
+
+## 1. SEG-E8-01: tope de 60 turnos manuales por negocio y por hora (run.mjs)
+=== 1. Primer alta y rechazos que no cuentan
+OA alta 1 (con email): {"status":201,"code":null,"retryAfter":null,"emailSent":true}
+contador: {"count":1,"window_start":"2026-12-27T04:53:49.069Z"}
+emails nuevos: 1
+409 mismo horario, otro cliente: {"status":409,"code":"SLOT_TAKEN","retryAfter":null}
+403 P1 en la agenda de Dos: {"status":403,"code":"FORBIDDEN","retryAfter":null}
+404 servicio de otro negocio: {"status":404,"code":"NOT_FOUND","retryAfter":null}
+400/422 email invalido: {"status":400,"code":"VALIDATION_ERROR","retryAfter":null}
+reintento del mismo pedido: {"status":200,"code":null,"retryAfter":null,"emailSent":true}
+contador tras rechazos y reintento: {"count":1,"window_start":"2026-12-27T04:53:49.069Z"}
+emails nuevos: 0
+=== 2. Llenado mezclando roles y profesionales hasta 58
+altas por actor: {"seg-r8-oa->Uno:201":15,"seg-r8-oa->Dos:201":14,"seg-r8-p1->Uno:201":14,"seg-r8-p2->Dos:201":14}
+contador: {"count":58,"window_start":"2026-12-27T04:53:49.069Z"}
+emails nuevos (confirmaciones): 57
+=== 3. Carrera: 6 altas en paralelo con contador 58
+estados en paralelo: [429,201,201,429,429,429]
+contador: {"count":60,"window_start":"2026-12-27T04:53:49.069Z"}
+emails nuevos: 2
+=== 4. Pasado el tope: ningun camino lo saltea
+OA -> Uno: {"status":429,"code":"RATE_LIMITED","retryAfter":"3590","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}
+OA -> Dos: {"status":429,"code":"RATE_LIMITED","retryAfter":"3590","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}
+P1 -> Uno (propia): {"status":429,"code":"RATE_LIMITED","retryAfter":"3590","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}
+P2 -> Dos (propia): {"status":429,"code":"RATE_LIMITED","retryAfter":"3590","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}
+OA desde otra IP: {"status":429,"code":"RATE_LIMITED","retryAfter":"3590","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}
+OA sin email: {"status":429,"code":"RATE_LIMITED","retryAfter":"3590","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}
+OA con client.id existente: {"status":429,"code":"RATE_LIMITED","retryAfter":"3590","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}
+OA otro servicio (Corte y barba): {"status":429,"code":"RATE_LIMITED","retryAfter":"3590","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}
+Cache-Control del 429: no-store
+emails nuevos tras 8 rechazos: 0
+turnos antes/despues: [60,60]
+notificaciones antes/despues: [120,120]
+contador y window_start sin cambios: {"count":60,"sameWindowStart":true}
+reintento de un alta ya guardada (sigue 200, sin email): {"status":200,"code":null,"retryAfter":null,"emailSent":true}
+emails nuevos: 0
+=== 5. Cambiar de rol, de sesion o de cuenta no da otro cupo
+P1 promovido a dueno -> Dos: {"status":429,"code":"RATE_LIMITED","retryAfter":"3590"}
+P1 restaurado (por id): {"role":"profesional","ok":true}
+P1 con sesion nueva: {"status":429,"code":"RATE_LIMITED","retryAfter":"3590"}
+cuenta nueva P3 (profesional Dos): {"status":429,"code":"RATE_LIMITED","retryAfter":"3589"}
+emails nuevos: 0
+contador: 60
+=== 6. Control: el tope es por negocio
+OB (demo-unas) alta: {"status":201,"code":null,"retryAfter":null,"emailSent":true}
+contador demo-unas: 1
+emails nuevos: 1
+=== 7. Borde entre ventanas (reloj real)
+a 5 s del fin de la ventana: {"status":429,"code":"RATE_LIMITED","retryAfter":"5"}
+a ~2 s del fin (esperando 3 s): {"status":429,"code":"RATE_LIMITED","retryAfter":"2"}
+contador: 60
+pasado el fin de la ventana: {"status":201,"code":null,"retryAfter":null,"emailSent":true}
+contador y ventana nueva: {"count":1,"windowStartIsRecent":true}
+emails nuevos: 1
+segunda alta en la ventana nueva: {"status":201,"code":null,"retryAfter":null,"emailSent":true}
+contador: 2
+emails nuevos: 1
+window_start exactamente 3600 s atras (<= vence): {"status":201,"code":null,"retryAfter":null,"emailSent":true}
+contador: 1
+emails nuevos: 1
+creado (para limpiar): {"users":5,"appointments":64,"outbox":64}
+
+Lectura:
+- Los rechazos (409, 403, 404, 400) y el reintento del mismo pedido no suman al contador ni mandan email.
+- 57 altas mezclando dueño (en Uno y en Dos) y los dos profesionales llevan el contador a 58: comparten el cupo.
+- 6 altas en paralelo con el contador en 58: exactamente 2 × 201 y 4 × 429 (el candado del negocio serializa). Contador 60.
+- Con el tope, 8 variantes (dueño/profesional, otra IP, sin email, client.id existente, otro servicio) dan 429 RATE_LIMITED
+  con Retry-After y Cache-Control no-store. 0 emails nuevos, 0 turnos y 0 notificaciones nuevas, el contador sigue en 60 y
+  window_start no cambia (la transacción deshace la cuenta).
+- Cambiar el rol (profesional -> dueño, restaurado por id), iniciar otra sesión o usar otra cuenta del mismo negocio: 429.
+- Control: otro negocio (demo-unas) tiene su propio contador (201, contador 1).
+- Borde (reloj real): a 5 s y a 2 s del fin de la ventana, 429 con Retry-After 5 y 2; pasado el fin, 201 y ventana nueva
+  con contador 1; window_start exactamente 3600 s atrás ya vence (<=). Consecuencia de la ventana fija: justo antes y
+  justo después del borde se pueden cargar 60 + 60 (ver SEG-E8-05 en el informe).
+
+## 2. SEG-E8-P1: Cache-Control no-store en /api/auth/two-factor/* (tfa.mjs y tfa2.mjs)
+sign-in OA: 200
+enable sin sesion: {"status":401,"cacheControl":"no-store","pragma":null}
+enable clave erronea: {"status":400,"cacheControl":"no-store","pragma":null}
+enable OK: {"status":200,"cacheControl":"no-store","pragma":null,"totpURI":true,"backupCodes":10}
+get-totp-uri OK: {"status":200,"cacheControl":"no-store","pragma":null,"totpURI":true,"backupCodes":0}
+verify-totp codigo erroneo: {"status":401,"cacheControl":"no-store","pragma":null}
+generate-backup-codes: {"status":400,"cacheControl":"no-store","pragma":null,"totpURI":false,"backupCodes":0}
+verify-backup-code erroneo: {"status":401,"cacheControl":"no-store","pragma":null}
+disable clave erronea: {"status":400,"cacheControl":"no-store","pragma":null}
+GET enable (metodo no permitido): {"status":404,"cacheControl":"no-store","pragma":null}
+ruta inexistente bajo two-factor: {"status":404,"cacheControl":"no-store","pragma":null}
+cabeceras cache-control crudas (sin duplicar): [["cache-control","no-store"]]
+control fuera de two-factor: sign-in/email: {"status":200,"cacheControl":null,"pragma":null}
+control: GET /api/auth/get-session: {"status":200,"cacheControl":"no-store","pragma":"no-cache"}
+control: POST /api/v1/panel/appointments sin sesion: {"status":401,"cacheControl":"no-store","pragma":null}
+control: pagina /ingresar: {"status":200,"cacheControl":"no-store","pragma":null}
+control: pagina /: {"status":200,"cacheControl":"s-maxage=31536000","pragma":null}
+verify-totp codigo correcto (activa 2FA): {"status":200,"cacheControl":"no-store"}
+generate-backup-codes con 2FA activo: {"status":200,"cacheControl":"no-store","backupCodes":10}
+preexistente: claves del cuerpo de sign-in/email (sin no-store): {"status":200,"cacheControl":null,"keys":["redirect","token","user"],"tokenPresent":true}
+
+Lectura: todas las respuestas de /api/auth/two-factor/* (200, 400, 401 y 404) llevan una sola cabecera
+Cache-Control: no-store, incluidas las que traen totpURI y los 10 códigos de respaldo. Fuera de two-factor no cambió nada.
+Preexistente (fuera de alcance): POST /api/auth/sign-in/email devuelve `token` en el cuerpo sin no-store.
+
+## 3. Regresión rápida
+-- git diff --stat 7dbc154 HEAD: solo next.config.ts (+2), src/server/services/panel-appointments.ts (+24),
+   tests/integration/panel.test.ts (+46) y documentación.
+-- npm test: Test Files 23 passed (23); Tests 301 passed (301)
+-- npm run test:db -- tests/integration/panel.test.ts (beni-wt-db-test-1, 5434): Test Files 1 passed (1); Tests 42 passed (42)
+-- E2E en Chromium (Playwright del repo) contra next start 3120:
+   FE_BASE_URL=http://127.0.0.1:3120 E2E_DATABASE_URL=postgres://beni_app:***@localhost:5433/beni_seg_r8 \
+   npx playwright test -c playwright.frontend.config.ts tests/e2e/frontend/agenda.spec.ts tests/e2e/frontend/invitaciones.spec.ts
+   Corrida 1: 31 passed, 2 failed, 5 did not run (3.0m). Fallaron:
+     [escritorio-1280] agenda.spec.ts:555 negocio suspendido (page.goto net::ERR_ABORTED en /panel/clientes/<id>)
+     [movil-375] agenda.spec.ts:586 50 turnos en un día
+   Repetición solo de esas dos (-g "negocio suspendido|50 turnos"), tres veces:
+     vuelta A: 2 passed, 1 failed ([escritorio-1280] :555, net::ERR_ABORTED), 1 did not run
+     vuelta B: 2 passed, 1 failed ([movil-375] :555, expect(locator).toBeVisible() element(s) not found), 1 did not run
+     vuelta C: 4 passed
+   Medición del :586 en movil-375 (vuelta A): sin limitar mediana 159 ms; CPU x4 + 150 ms: agenda 402 ms.
+   invitaciones.spec.ts (incluye 2FA en el navegador con códigos de respaldo): ninguna falló en la corrida 1. La salida
+   resumida no identifica cuáles fueron las 5 que no corrieron (quedan sin verificar en esta re-auditoría).
+   Lectura: :555 falla de forma intermitente en los dos perfiles y con dos errores distintos; pasa en la vuelta C sin cambios.
+   No usa el alta manual por encima del tope (un turno por negocio) ni two-factor, y el código que prueba no cambió en D-70.
+
+## 4. Procesos y limpieza
+- next start PID 14412 y PID 6948 (3120): parados con taskkill /T. Puerto 3120 libre.
+- DROP DATABASE beni_seg_r8 (WITH FORCE). Quedan beni, beni_be_e2e y beni_qa, que no son de esta sesión.
+- docker compose --profile test down (proyecto beni-wt): beni-wt-db-1 y beni-wt-db-test-1 eliminados, volúmenes conservados.
+- 64 emails de la sesión borrados del outbox por nombre.
+- No se tocó el checkout principal, el 3100, el 5435 ni los contenedores supabase_*.
+
+## 5. Scripts usados
+===== lib.mjs
+import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend";
+const nm = (p) => import(pathToFileURL(`${WT}/node_modules/${p}`).href);
+const postgres = (await nm("postgres/src/index.js")).default;
+const { hashPassword } = await nm("better-auth/dist/crypto/index.mjs");
+export const BASE = "http://127.0.0.1:3120";
+export const sql = postgres("postgres://beni:beni_dev_only@localhost:5433/beni_seg_r8", { max: 4, onnotice: () => {} });
+export const PASS = "seg-r8-clave-de-prueba-71";
+export const OUTBOX = `${WT}/.data/outbox`;
+export const outboxFiles = () => new Set(readdirSync(OUTBOX));
+let ipSeq = 1;
+export const nextIp = () => `10.97.8.${ipSeq++}`;
+export const out = (label, value) => console.log(`${label}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+
+export class Actor {
+  constructor(email) { this.email = email; this.cookies = new Map(); this.ip = nextIp(); }
+  cookieHeader() { return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "); }
+  absorb(res) {
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(";"); const i = pair.indexOf("=");
+      const k = pair.slice(0, i), v = pair.slice(i + 1);
+      if (/max-age=0/i.test(c) || v === "") this.cookies.delete(k); else this.cookies.set(k, v);
+    }
+  }
+  async api(method, path, { body, headers = {}, ip = this.ip } = {}) {
+    const h = { "x-real-ip": ip, origin: BASE, ...headers };
+    if (this.cookies.size) h.cookie = this.cookieHeader();
+    if (body !== undefined) h["content-type"] = "application/json";
+    const r = await fetch(BASE + path, { method, headers: h, redirect: "manual", body: body === undefined ? undefined : JSON.stringify(body) });
+    this.absorb(r);
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch {}
+    return { status: r.status, json, text, headers: r.headers };
+  }
+  signIn() { return this.api("POST", "/api/auth/sign-in/email", { body: { email: this.email, password: PASS } }); }
+}
+
+export async function member(slug, email, role, proName = null) {
+  const [b] = await sql`select id from business where slug = ${slug}`;
+  const id = `seg-r8-${randomUUID()}`;
+  await sql`insert into "user" (id, name, email, email_verified, can_own_business, is_super_admin) values (${id}, 'Persona Seg R8', ${email}, true, ${role === "dueno"}, false)`;
+  await sql`insert into account (id, account_id, provider_id, user_id, password, updated_at) values (${randomUUID()}, ${id}, 'credential', ${id}, ${await hashPassword(PASS)}, now())`;
+  let proId = null;
+  if (proName) [{ id: proId }] = await sql`select id from professional where business_id = ${b.id} and display_name = ${proName}`;
+  const [m] = await sql`insert into membership (business_id, user_id, role, professional_id) values (${b.id}, ${id}, ${role}, ${proId}) returning id`;
+  const a = new Actor(email);
+  Object.assign(a, { userId: id, businessId: b.id, professionalId: proId, membershipId: m.id });
+  const s = await a.signIn(); if (s.status !== 200) throw new Error(`signin ${email} ${s.status} ${s.text}`);
+  const act = await a.api("PUT", "/api/v1/panel/active-business", { body: { businessId: b.id } });
+  if (act.status !== 200) throw new Error(`active ${act.status} ${act.text}`);
+  return a;
+}
+===== run.mjs
+import { writeFileSync } from "node:fs";
+import { sql, member, out, outboxFiles, Actor } from "./lib.mjs";
+
+const created = { users: [], appointments: [], outbox: [] };
+const before = outboxFiles();
+const newMail = () => [...outboxFiles()].filter((f) => !before.has(f) && !created.outbox.includes(f));
+const takeMail = () => { const n = newMail(); created.outbox.push(...n); return n.length; };
+
+const OA = await member("demo-barberia", "seg-r8-oa@example.com", "dueno");
+const P1 = await member("demo-barberia", "seg-r8-p1@example.com", "profesional", "Profesional Demo Uno");
+const P2 = await member("demo-barberia", "seg-r8-p2@example.com", "profesional", "Profesional Demo Dos");
+const OB = await member("demo-unas", "seg-r8-ob@example.com", "dueno");
+created.users.push(OA.userId, P1.userId, P2.userId, OB.userId);
+const BA = OA.businessId, BB = OB.businessId;
+const KEY = (b) => `manual-appointment:${b}`;
+const [{ id: CORTE }] = await sql`select id from service where business_id = ${BA} and name = 'Corte'`;
+const [{ id: SEMI }] = await sql`select id from service where business_id = ${BB} and name = 'Esmaltado semipermanente'`;
+const [{ id: TRES }] = await sql`select id from professional where business_id = ${BB} and display_name = 'Profesional Demo Tres'`;
+const UNO = P1.professionalId, DOS = P2.professionalId;
+const counter = async (b = BA) => (await sql`select count, window_start from app_rate_limit where key = ${KEY(b)}`)[0] ?? null;
+const apptCount = async (b = BA) => Number((await sql`select count(*) from appointment where business_id = ${b}`)[0].count);
+const notifCount = async (b = BA) => Number((await sql`select count(*) from notification where business_id = ${b}`)[0].count);
+
+let seq = 0;
+const slot = () => { const i = seq++; const d = new Date(Date.UTC(2027, 1, 1 + Math.floor(i / 24))); const day = d.toISOString().slice(0, 10); const h = 8 + Math.floor((i % 24) / 2), m = (i % 2) * 30; return `${day}T${String(h).padStart(2, "0")}:${m ? "30" : "00"}:00-03:00`; };
+let ph = 7000;
+const mk = (actor, pro, { email = `seg-r8-c${ph}@example.com`, svc = CORTE, startsAt = slot(), client, ip } = {}) => {
+  const body = { client: client ?? { name: "Cliente Seg R8", phone: `+54 9 11 0000-${ph++}`, email }, serviceId: svc, professionalId: pro, startsAt, allowOutsideHours: true };
+  return actor.api("POST", "/api/v1/panel/appointments", { body, ip }).then((r) => { if (r.json?.appointment?.id) created.appointments.push(r.json.appointment.id); r.body = body; return r; });
+};
+const brief = (r) => ({ status: r.status, code: r.json?.error?.code ?? null, retryAfter: r.headers.get("retry-after"), emailSent: r.json?.emailSent });
+
+console.log("=== 1. Primer alta y rechazos que no cuentan");
+const first = await mk(OA, UNO);
+out("OA alta 1 (con email)", brief(first)); out("contador", await counter()); out("emails nuevos", takeMail());
+out("409 mismo horario, otro cliente", brief(await mk(OA, UNO, { startsAt: first.body.startsAt })));
+out("403 P1 en la agenda de Dos", brief(await mk(P1, DOS)));
+out("404 servicio de otro negocio", brief(await mk(OA, UNO, { svc: SEMI })));
+out("400/422 email invalido", brief(await mk(OA, UNO, { email: "no-es-email" })));
+const rep = await OA.api("POST", "/api/v1/panel/appointments", { body: first.body });
+out("reintento del mismo pedido", brief(rep));
+out("contador tras rechazos y reintento", await counter()); out("emails nuevos", takeMail());
+
+console.log("=== 2. Llenado mezclando roles y profesionales hasta 58");
+const mix = [[OA, UNO], [OA, DOS], [P1, UNO], [P2, DOS]];
+const tally = {};
+let i = 0;
+while ((await counter()).count < 58) {
+  const [a, p] = mix[i++ % 4];
+  const r = await mk(a, p);
+  const k = `${a.email.split("@")[0]}->${p === UNO ? "Uno" : "Dos"}:${r.status}`;
+  tally[k] = (tally[k] ?? 0) + 1;
+  if (r.status !== 201) { out("inesperado", { k, t: r.text }); break; }
+}
+out("altas por actor", tally); out("contador", await counter()); out("emails nuevos (confirmaciones)", takeMail());
+
+console.log("=== 3. Carrera: 6 altas en paralelo con contador 58");
+const par = await Promise.all([[OA, UNO], [OA, DOS], [P1, UNO], [P2, DOS], [P1, UNO], [P2, DOS]].map(([a, p]) => mk(a, p)));
+out("estados en paralelo", par.map((r) => r.status));
+const c60 = await counter(); out("contador", c60); out("emails nuevos", takeMail());
+
+console.log("=== 4. Pasado el tope: ningun camino lo saltea");
+const apptsBefore = await apptCount(), notifBefore = await notifCount();
+const [{ id: someClient }] = await sql`select client_id as id from appointment where business_id = ${BA} and professional_id = ${UNO} limit 1`;
+const cases = {
+  "OA -> Uno": await mk(OA, UNO),
+  "OA -> Dos": await mk(OA, DOS),
+  "P1 -> Uno (propia)": await mk(P1, UNO),
+  "P2 -> Dos (propia)": await mk(P2, DOS),
+  "OA desde otra IP": await mk(OA, UNO, { ip: "10.97.9.200" }),
+  "OA sin email": await mk(OA, UNO, { email: null }),
+  "OA con client.id existente": await mk(OA, UNO, { client: { id: someClient } }),
+  "OA otro servicio (Corte y barba)": await mk(OA, DOS, { svc: (await sql`select id from service where business_id=${BA} and name='Corte y barba'`)[0].id }),
+};
+for (const [k, r] of Object.entries(cases)) out(k, { ...brief(r), message: r.json?.error?.message });
+out("Cache-Control del 429", cases["OA -> Uno"].headers.get("cache-control"));
+out("emails nuevos tras 8 rechazos", takeMail());
+out("turnos antes/despues", [apptsBefore, await apptCount()]); out("notificaciones antes/despues", [notifBefore, await notifCount()]);
+const cAfter = await counter();
+out("contador y window_start sin cambios", { count: cAfter.count, sameWindowStart: +cAfter.window_start === +c60.window_start });
+out("reintento de un alta ya guardada (sigue 200, sin email)", brief(await OA.api("POST", "/api/v1/panel/appointments", { body: first.body }))); out("emails nuevos", takeMail());
+
+console.log("=== 5. Cambiar de rol, de sesion o de cuenta no da otro cupo");
+await sql`update membership set role = 'dueno', professional_id = null where id = ${P1.membershipId}`;
+out("P1 promovido a dueno -> Dos", brief(await mk(P1, DOS)));
+await sql`update membership set role = 'profesional', professional_id = ${UNO} where id = ${P1.membershipId}`;
+out("P1 restaurado (por id)", (await sql`select role, professional_id = ${UNO} as ok from membership where id = ${P1.membershipId}`)[0]);
+const P1b = new Actor(P1.email); P1b.ip = "10.97.9.201"; await P1b.signIn(); await P1b.api("PUT", "/api/v1/panel/active-business", { body: { businessId: BA } });
+out("P1 con sesion nueva", brief(await mk(P1b, UNO)));
+const P3 = await member("demo-barberia", "seg-r8-p3@example.com", "profesional", "Profesional Demo Dos"); created.users.push(P3.userId);
+out("cuenta nueva P3 (profesional Dos)", brief(await mk(P3, DOS)));
+out("emails nuevos", takeMail()); out("contador", (await counter()).count);
+
+console.log("=== 6. Control: el tope es por negocio");
+const ob = await mk(OB, TRES, { svc: SEMI });
+out("OB (demo-unas) alta", brief(ob)); out("contador demo-unas", (await counter(BB)).count); out("emails nuevos", takeMail());
+
+console.log("=== 7. Borde entre ventanas (reloj real)");
+await sql`update app_rate_limit set window_start = now() - interval '3595 seconds' where key = ${KEY(BA)}`;
+const edge = await mk(OA, UNO); out("a 5 s del fin de la ventana", brief(edge));
+const wait = Number(edge.headers.get("retry-after"));
+await new Promise((r) => setTimeout(r, (wait - 2) * 1000));
+out(`a ~2 s del fin (esperando ${wait - 2} s)`, brief(await mk(OA, UNO)));
+out("contador", (await counter()).count);
+await new Promise((r) => setTimeout(r, 3000));
+const t0 = await sql`select now() as now`;
+const after = await mk(OA, UNO); out("pasado el fin de la ventana", brief(after));
+const cNew = await counter(); out("contador y ventana nueva", { count: cNew.count, windowStartIsRecent: (t0[0].now - cNew.window_start) < 5000 && (cNew.window_start - t0[0].now) < 5000 });
+out("emails nuevos", takeMail());
+out("segunda alta en la ventana nueva", brief(await mk(OA, DOS))); out("contador", (await counter()).count); out("emails nuevos", takeMail());
+await sql`update app_rate_limit set window_start = now() - interval '3600 seconds' where key = ${KEY(BA)}`;
+out("window_start exactamente 3600 s atras (<= vence)", brief(await mk(OA, UNO))); out("contador", (await counter()).count); out("emails nuevos", takeMail());
+
+writeFileSync(new URL("./created.json", import.meta.url), JSON.stringify(created, null, 1));
+out("creado (para limpiar)", { users: created.users.length, appointments: created.appointments.length, outbox: created.outbox.length });
+await sql.end();
+===== tfa.mjs
+import { sql, Actor, BASE, out, PASS } from "./lib.mjs";
+const OA = new Actor("seg-r8-oa@example.com"); OA.ip = "10.97.9.210";
+out("sign-in OA", (await OA.signIn()).status);
+const anon = new Actor("nadie@example.com");
+const hdr = (r) => ({ status: r.status, cacheControl: r.headers.get("cache-control"), pragma: r.headers.get("pragma") });
+const has = (r) => ({ totpURI: !!r.json?.totpURI, backupCodes: Array.isArray(r.json?.backupCodes) ? r.json.backupCodes.length : 0 });
+const P = "/api/auth/two-factor";
+out("enable sin sesion", hdr(await anon.api("POST", `${P}/enable`, { body: { password: PASS } })));
+out("enable clave erronea", hdr(await OA.api("POST", `${P}/enable`, { body: { password: "otra-clave-cualquiera" } })));
+const en = await OA.api("POST", `${P}/enable`, { body: { password: PASS } });
+out("enable OK", { ...hdr(en), ...has(en) });
+const uri = await OA.api("POST", `${P}/get-totp-uri`, { body: { password: PASS } });
+out("get-totp-uri OK", { ...hdr(uri), ...has(uri) });
+out("verify-totp codigo erroneo", hdr(await OA.api("POST", `${P}/verify-totp`, { body: { code: "000000" } })));
+const gb = await OA.api("POST", `${P}/generate-backup-codes`, { body: { password: PASS } });
+out("generate-backup-codes", { ...hdr(gb), ...has(gb) });
+out("verify-backup-code erroneo", hdr(await OA.api("POST", `${P}/verify-backup-code`, { body: { code: "xxxxx-xxxxx" } })));
+out("disable clave erronea", hdr(await OA.api("POST", `${P}/disable`, { body: { password: "otra-clave-cualquiera" } })));
+out("GET enable (metodo no permitido)", hdr(await OA.api("GET", `${P}/enable`)));
+out("ruta inexistente bajo two-factor", hdr(await OA.api("POST", `${P}/no-existe`, { body: {} })));
+const raw = await fetch(`${BASE}${P}/enable`, { method: "POST", headers: { origin: BASE, "content-type": "application/json", "x-real-ip": "10.97.9.211" }, body: "{}" });
+out("cabeceras cache-control crudas (sin duplicar)", [...raw.headers].filter(([k]) => k === "cache-control"));
+out("control fuera de two-factor: sign-in/email", hdr(await new Actor("seg-r8-p2@example.com").signIn()));
+out("control: GET /api/auth/get-session", hdr(await OA.api("GET", "/api/auth/get-session")));
+out("control: POST /api/v1/panel/appointments sin sesion", hdr(await anon.api("POST", "/api/v1/panel/appointments", { body: {} })));
+out("control: pagina /ingresar", hdr(await anon.api("GET", "/ingresar")));
+out("control: pagina /", hdr(await anon.api("GET", "/")));
+await sql.end();
+===== tfa2.mjs
+import { createHmac } from "node:crypto";
+import { sql, Actor, out, PASS } from "./lib.mjs";
+const b32 = (s) => { const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = ""; for (const c of s.replace(/=+$/, "").toUpperCase()) bits += A.indexOf(c).toString(2).padStart(5, "0"); const out = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(out); };
+const totp = (secret) => { const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000))); const h = createHmac("sha1", b32(secret)).update(c).digest(); const o = h[19] & 15; return String(((h.readUInt32BE(o) & 0x7fffffff) % 1e6)).padStart(6, "0"); };
+const OA = new Actor("seg-r8-oa@example.com"); OA.ip = "10.97.9.212";
+await OA.signIn();
+const hdr = (r) => ({ status: r.status, cacheControl: r.headers.get("cache-control") });
+const uri = await OA.api("POST", "/api/auth/two-factor/get-totp-uri", { body: { password: PASS } });
+const secret = new URL(uri.json.totpURI).searchParams.get("secret");
+out("verify-totp codigo correcto (activa 2FA)", hdr(await OA.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: totp(secret) } })));
+const gb = await OA.api("POST", "/api/auth/two-factor/generate-backup-codes", { body: { password: PASS } });
+out("generate-backup-codes con 2FA activo", { ...hdr(gb), backupCodes: gb.json?.backupCodes?.length ?? 0 });
+const si = await new Actor("seg-r8-p2@example.com").signIn();
+out("preexistente: claves del cuerpo de sign-in/email (sin no-store)", { ...hdr(si), keys: Object.keys(si.json ?? {}), tokenPresent: typeof si.json?.token === "string" });
+await sql.end();

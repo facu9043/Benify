@@ -28,6 +28,7 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - QA, etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 8044, parado). `beni-wt-db-1` (5433, base `beni_qa`) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 - Frontend, QA-E7-01 (2026-12-26): `beni-wt-db-1` (5433, base propia `beni_fe_e7q`, borrada al terminar) parado y eliminado, volumen conservado. Apps de prueba en 3111 (E2E de Frontend) y 3130 (`npm run test:e2e`), levantadas y cerradas por Playwright. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 - Frontend, etapa 8 agenda (2026-12-26/27): `next dev` en 127.0.0.1:3110 (PID 15712) y `next start` (build de producción) en 127.0.0.1:3112 (PID 11908, 18836, 15964, 21812, 21592 y 7888, uno por build), todos parados; app de las E2E en 3111 (la levanta y cierra Playwright). `beni-wt-db-1` (5433, base `beni`) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. Los negocios y cuentas de prueba se borran por id (Tracker, verificado en el afterAll). No quedó nada levantado. No se tocó el 3100 ni el 5435.
+- Seguridad, re-auditoría D-70 (2026-12-27): `next start` (build de producción) en 127.0.0.1:3120 (PID 14412 y, con el stub de HIBP para las E2E, PID 6948), parados. `beni-wt-db-1` (5433, base propia `beni_seg_r8`, borrada) y `beni-wt-db-test-1` (5434, `test:db` de panel) eliminados con `docker compose --profile test down`, volúmenes conservados. Se borraron por nombre los 64 emails del outbox de la sesión. No quedó nada levantado. No se tocó el checkout principal, el 3100, el 5435 ni los supabase_*.
 - QA, re-test etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 3284, parado). `beni-wt-db-1` (5433, base propia `beni_qa_r7`, borrada al terminar) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
 ## Backend en `invitaciones/duenos` (alta de dueños por invitación)
@@ -70,6 +71,9 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - QA-E7-01 corregido por Frontend: la E2E de QA pasa en los tres perfiles sin modificarla. Evidencia: `docs/evidencia/etapa-7-frontend-qa.txt`. QA lo cerró en el re-test.
 - **Re-test de QA: etapa 7 APROBADA y DIR-01..04 APROBADAS** (`docs/qa/etapa-7.md`, "Re-test 2026-12-26"; `docs/evidencia/etapa-7-qa-retest.txt`).
 - Para la etapa 8: mostrar al dueño los emails `fallido` en el detalle del turno (HU-EML-06).
+
+## Seguridad, re-auditoría D-70 (etapa 8)
+- **Apto** por alcance (`docs/security/etapa-8.md`, "Re-auditoría"; `docs/evidencia/etapa-8-seg-reaudit.txt`). SEG-E8-01 y SEG-E8-P1 cerrados en ejecución. Nuevo SEG-E8-05 (Informativa: ventana fija, hasta 60+60 en el borde). Prueba inestable para QA/Frontend: `agenda.spec.ts:555` (negocio suspendido).
 
 ## Pendiente bloqueado por el Director
 - (DIR-05 desbloqueada el 2026-12-26: alta de dueños por invitación en construcción, rama `invitaciones/duenos`.)
