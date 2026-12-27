@@ -45,6 +45,7 @@ export default defineConfig({
           CRON_SECRET: "fe-cron-secret-solo-para-pruebas-locales",
           EMAIL_DRIVER: "outbox",
           STORAGE_DRIVER: "local",
+          SUPPORT_EMAIL: "soporte-fe@example.com",
           NODE_OPTIONS: `--import ${HIBP_STUB}`,
         },
       },
