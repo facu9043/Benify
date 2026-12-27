@@ -78,12 +78,13 @@ describe("anti-solapamiento: rango semiabierto con buffer", () => {
     expect(await failureCode(insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("11:00") }))).toBe("23P01");
   });
 
-  it("turnos asistio y no_vino siguen ocupando su horario (D-66)", async () => {
-    for (const status of ["asistio", "no_vino"]) {
-      const f = await fixture();
-      await insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("10:30"), status });
-      expect(await failureCode(insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("10:30") }))).toBe("23P01");
-    }
+  it("un turno asistio sigue ocupando su horario y uno no_vino lo libera (D-66)", async () => {
+    const attended = await fixture();
+    await insertAppointment(sql, { ...attended, startsAt: T("10:00"), endsAt: T("10:30"), status: "asistio" });
+    expect(await failureCode(insertAppointment(sql, { ...attended, startsAt: T("10:00"), endsAt: T("10:30") }))).toBe("23P01");
+    const absent = await fixture();
+    await insertAppointment(sql, { ...absent, startsAt: T("10:00"), endsAt: T("10:30"), status: "no_vino" });
+    await expect(insertAppointment(sql, { ...absent, startsAt: T("10:00"), endsAt: T("10:30") })).resolves.toBeUndefined();
   });
 
   it("el mismo horario en otro negocio (otro profesional) esta permitido", async () => {

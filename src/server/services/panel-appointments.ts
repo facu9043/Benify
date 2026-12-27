@@ -440,6 +440,8 @@ export async function setAttendance(
   const target = input.value ?? "confirmado";
   const changed = await db
     .transaction(async (tx) => {
+      // Quitar un "No vino" vuelve a ocupar el horario: va en fila con las reservas.
+      await lockBookings(tx, businessId);
       const turn = await lockTurn(tx, businessId, id);
       if (!canSeeAppointment(viewer, turn)) throw forbidden();
       if (turn.status === target) return false;
@@ -449,6 +451,9 @@ export async function setAttendance(
       await tx.update(appointment).set({ status: target, updatedAt: now }).where(eq(appointment.id, turn.id));
       return true;
     })
-    .catch(asSlotTaken);
+    .catch((error: unknown) => {
+      if (pgError(error)?.code !== "23P01") throw error;
+      throw panelSlotTaken(null, "Ese horario ya tiene otro turno: no se puede cambiar la marca de este.");
+    });
   return { appointment: await getAppointmentDetail(context, id, now), changed, emailSent: null };
 }

@@ -17,11 +17,15 @@ export const manageCancelSchema = z.strictObject({
   reason: nullableText(200, { multiline: true }).optional(),
 });
 
+const instantSchema = z.iso
+  .datetime({ offset: true, message: "Usá fecha y hora ISO 8601 con offset" })
+  .transform((value) => new Date(value))
+  .refine((date) => date.getUTCFullYear() >= 2000 && date.getUTCFullYear() <= 2100, "Fecha fuera de rango");
+
 export const manageRescheduleSchema = z.strictObject({
-  startsAt: z.iso
-    .datetime({ offset: true, message: "Usá fecha y hora ISO 8601 con offset" })
-    .transform((value) => new Date(value))
-    .refine((date) => date.getUTCFullYear() >= 2000 && date.getUTCFullYear() <= 2100, "Fecha fuera de rango"),
+  startsAt: instantSchema,
+  /** Horario del turno que la persona está viendo (BE-2). */
+  expectedStartsAt: instantSchema,
   professionalId: z.union([professionalChoiceSchema, uuidSchema], "Elegí un profesional"),
 });
 

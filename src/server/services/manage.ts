@@ -12,7 +12,7 @@ import { isArMobile } from "@/domain/phone";
 import { dayInZone, toZonedIso } from "@/domain/time";
 import { db } from "../db/client";
 import { appointment, appointmentChange, business, client, manageToken, professional, service, subscription } from "../db/schema";
-import { actionNotAllowed, invalidLink, pgError, slotTaken, tooManyFutureAppointments, validationError } from "../http/errors";
+import { actionNotAllowed, appointmentChanged, invalidLink, pgError, slotTaken, tooManyFutureAppointments, validationError } from "../http/errors";
 import {
   businessRecipients,
   cancelPendingNotifications,
@@ -191,7 +191,11 @@ async function move(link: ManageLink, input: ManageRescheduleInput, now: Date) {
     const { actions, reason } = evaluate(loaded, now);
     if (!actions.reschedule) throw actionNotAllowed(reason!);
 
-    const { professionalId: choice, startsAt } = input;
+    const { professionalId: choice, startsAt, expectedStartsAt } = input;
+    // BE-2: no se pisa un cambio hecho después de abrir el link. Si el turno ya está en el horario
+    // pedido es un reintento (B9), aunque `expectedStartsAt` sea el de antes.
+    const current = turn.startsAt.getTime();
+    if (current !== startsAt.getTime() && current !== expectedStartsAt.getTime()) throw appointmentChanged();
     if (choice === "any" ? !turn.professionalAuto : choice !== turn.professionalId) {
       throw validationError({ professionalId: "No se puede cambiar de profesional desde el link" }, undefined, 422);
     }

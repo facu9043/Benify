@@ -526,7 +526,7 @@ describe("cancelar (HU-PAN-03)", () => {
     const booked = await bookOnline(w, "10:00", { email: newEmail() });
     const id = booked.json.appointmentId as string;
     const seen = (await detail(w, id)).json;
-    expect((await link(manageRescheduleRoute.POST, tokenOf(booked), { startsAt: at("12:00"), professionalId: w.ana })).status).toBe(200);
+    expect((await link(manageRescheduleRoute.POST, tokenOf(booked), { startsAt: at("12:00"), expectedStartsAt: at("10:00"), professionalId: w.ana })).status).toBe(200);
     setEmailSender(new MemoryEmailSender());
     for (const res of [await cancel(w, seen), await move(w, w, seen, "15:00")]) {
       expect([res.status, res.json.error.code]).toEqual([409, "APPOINTMENT_CHANGED"]);
@@ -615,7 +615,7 @@ describe("Vino / No vino (HU-PAN-04) y D-66", () => {
     expect((await attendance(w, cancelled, "asistio")).status).toBe(409);
   });
 
-  it("con un turno marcado en curso, ni la reserva online, ni el panel, ni el link ocupan su horario", async () => {
+  async function runningTurn() {
     vi.useFakeTimers({ toFake: ["Date"], now: date("12:00", TODAY) });
     const w = await world();
     const running = await seeded(w, date("11:30", TODAY));
@@ -628,18 +628,39 @@ describe("Vino / No vino (HU-PAN-04) y D-66", () => {
       });
       return res.json.days[0].slots.map((s: { startsAt: string }) => s.startsAt.slice(11, 16)) as string[];
     };
-    let turn = (await detail(w, running.id)).json;
-    for (const value of ["asistio", "no_vino"]) {
-      turn = (await attendance(w, turn, value)).json.appointment;
-      expect(turn.status).toBe(value);
-      expect(await free()).not.toContain("12:00");
-      expect((await bookOnline(w, "12:00", { day: TODAY })).json.error.code).toBe("SLOT_TAKEN");
-      expect((await create(w, w, { day: TODAY, time: "12:00" })).json.error.code).toBe("SLOT_TAKEN");
+    const turn = (await detail(w, running.id)).json;
+    return { w, turn, free };
+  }
+
+  it('con un turno "Vino" en curso, ni la reserva online, ni el panel, ni el link ocupan su horario', async () => {
+    const { w, turn, free } = await runningTurn();
+    expect((await attendance(w, turn, "asistio")).status).toBe(200);
+    expect(await free()).not.toContain("12:00");
+    expect((await bookOnline(w, "12:00", { day: TODAY })).json.error.code).toBe("SLOT_TAKEN");
+    expect((await create(w, w, { day: TODAY, time: "12:00" })).json.error.code).toBe("SLOT_TAKEN");
+    // De mañana, para estar dentro del plazo de cambio del link.
+    const tomorrow = addDays(TODAY, 1);
+    const booked = await bookOnline(w, "14:00", { day: tomorrow });
+    const moved = await link(manageRescheduleRoute.POST, tokenOf(booked), {
+      startsAt: at("12:00", TODAY),
+      expectedStartsAt: at("14:00", tomorrow),
+      professionalId: w.ana,
+    });
+    expect([moved.status, moved.json.error.code]).toEqual([409, "SLOT_TAKEN"]);
+  });
+
+  it('un turno "No vino" libera su horario; con el hueco ya tomado no se puede cambiar la marca', async () => {
+    const { w, turn, free } = await runningTurn();
+    const absent = (await attendance(w, turn, "no_vino")).json.appointment;
+    expect(absent.status).toBe("no_vino");
+    expect(await free()).toContain("12:00");
+    expect((await bookOnline(w, "12:00", { day: TODAY })).status).toBe(201);
+    for (const value of ["asistio", null]) {
+      const res = await attendance(w, absent, value);
+      expect([res.status, res.json.error.code]).toEqual([409, "SLOT_TAKEN"]);
+      expect(res.json.error.message).toContain("no se puede cambiar la marca");
     }
-    const booked = await bookOnline(w, "14:00", { day: TODAY });
-    const moved = await link(manageRescheduleRoute.POST, tokenOf(booked), { startsAt: at("12:00", TODAY), professionalId: w.ana });
-    expect(moved.status).toBe(409);
-    expect((await bookOnline(w, "12:30", { day: TODAY })).status).toBe(201);
+    expect((await row(turn.id)).status).toBe("no_vino");
   });
 });
 
@@ -932,17 +953,19 @@ describe("carreras", () => {
     expect(outbox().filter((m) => m.to === email)).toHaveLength(1);
   });
 
-  it("mover desde el panel contra reprogramar por link: nunca quedan los dos aplicados sin historial", async () => {
+  it("mover desde el panel contra reprogramar por link: se aplica uno solo", async () => {
     const w = await world();
     const booked = await bookOnline(w, "10:00", { email: newEmail() });
     const turn = (await detail(w, booked.json.appointmentId)).json;
     const [panel, client] = await Promise.all([
       move(w, w, turn, "14:00"),
-      link(manageRescheduleRoute.POST, tokenOf(booked), { startsAt: at("16:00"), professionalId: w.ana }),
+      link(manageRescheduleRoute.POST, tokenOf(booked), { startsAt: at("16:00"), expectedStartsAt: at("10:00"), professionalId: w.ana }),
     ]);
-    expect(client.status).toBe(200);
+    // Gana el primero; el otro estaba mirando el horario viejo.
+    expect([panel.status, client.status].sort()).toEqual([200, 409]);
+    expect((panel.status === 409 ? panel : client).json.error.code).toBe("APPOINTMENT_CHANGED");
     const final = (await detail(w, turn.id)).json;
-    expect(final.changes).toHaveLength(panel.status === 200 ? 2 : 1);
+    expect(final.changes).toHaveLength(1);
     expect(final.changes.at(-1).newStartsAt).toBe(final.startsAt);
   });
 });
