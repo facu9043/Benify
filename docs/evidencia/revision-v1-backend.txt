@@ -1,0 +1,80 @@
+Revisión v1, fase 1 — Backend. 2026-12-27. Rama revision/v1. Código: 64f841a
+
+== typecheck (exit 0)
+
+Generating route types...
+✓ Types generated successfully
+
+== lint: npx eslint (exit 0, sin salida)
+
+== npm test (exit 0)
+ Test Files  24 passed (24)
+      Tests  337 passed (337)
+
+== npm run test:db (exit 0; base beni_test en 5434)
+ Test Files  25 passed (25)
+      Tests  680 passed (680)
+
+== npm run build (exit 0), rutas nuevas
+├ ƒ /api/v1/panel/notifications
+├ ƒ /api/v1/panel/notifications/[id]/resend
+├ ƒ /api/v1/panel/notifications/read
+├ ƒ /api/v1/panel/notifications/unread-count
+
+== npm run test:e2e completo (config temporal: puerto 3105, base beni_be_rv1 migrada y sembrada; exit 0)
+  196 skipped
+  428 passed (24.1m)
+Una primera corrida sobre la base sin db:seed falló (87) por 'No hay un plan activo cargado'; no se cuenta.
+Avisos en el log del servidor: fallos 'EEXIST ... mkdir .data/outbox' al mandar emails (ya estaban en
+docs/evidencia/etapa-7-qa-retest.txt; src/server/email no se tocó): 30 líneas.
+
+== Migraciones sobre la base de desarrollo beni (5433), que ya tenía auditoría
+antes:   filas|de access_request|md5 = 700|145|7ec50877add6938ef444746fbfb43dfa
+después: filas|de access_request|md5 = 700|145|7ec50877add6938ef444746fbfb43dfa
+owner_notification y redact_access_request_audit(uuid) presentes.
+También: tests/db/migracion-auditoria.test.ts.
+
+== Recorrido por HTTP real (next start 127.0.0.1:3101, base beni_be_rv1)
+
+### GET /api/v1/panel/notifications (suspendido)
+200 | Cache-Control: private, no-store
+{"items":[{"id":"8dd6bdfd-463e-489f-a00c-bb31b5c48c79","kind":"negocio_suspendido","data":{},"createdAt":"2026-12-27T16:03:06.918-03:00","readAt":null},{"id":"96d88c7b-1b83-4683-9328-8e90ccfdab80","kind":"prueba_extendida","data":{"newEnd":"2027-02-02"},"createdAt":"2026-12-27T16:03:06.868-03:00","readAt":null}],"unread":2,"hasMore":false}
+
+### GET /api/v1/panel/notifications/unread-count
+200 | Cache-Control: private, no-store
+{"unread":2}
+
+### POST .../read {ids} (suspendido)
+200 | Cache-Control: private, no-store
+{"unread":1}
+
+### GET ...?before={id}
+200 | Cache-Control: private, no-store
+{"items":[{"id":"96d88c7b-1b83-4683-9328-8e90ccfdab80","kind":"prueba_extendida","data":{"newEnd":"2027-02-02"},"createdAt":"2026-12-27T16:03:06.868-03:00","readAt":null}],"unread":1,"hasMore":false}
+
+### GET ...?before=ajeno
+404 | Cache-Control: private, no-store
+{"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}}
+
+### POST .../read {all}
+200 | Cache-Control: private, no-store
+{"unread":0}
+
+### POST .../read cuerpo inválido
+400 | Cache-Control: private, no-store
+{"error":{"code":"VALIDATION_ERROR","message":"Revisá los datos ingresados.","fields":{"body":"Entrada inválida"}}}
+
+### otra escritura suspendido
+403 | Cache-Control: no-store
+{"error":{"code":"READ_ONLY","message":"El negocio está suspendido: por ahora el panel es solo de lectura."}}
+
+### sin sesión
+401 | Cache-Control: private, no-store
+{"error":{"code":"UNAUTHENTICATED","message":"Iniciá sesión para continuar."}}
+
+### cron de mantenimiento
+200
+
+### GET /api/v1/admin/audit (item redactado)
+{"redacted":true,"id":140,"action":"access_request.discard","at":"2026-12-27T16:03:07.142-03:00","actor":{"name":"Persona de Prueba","email":"humo-xxxx@example.com"},"before":{"status":"nuevo"},"after":{"status":"descartado"},"reason":null,"business":null,"target":null}
+email presente en la auditoría: false
