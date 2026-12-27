@@ -91,7 +91,7 @@ export async function createStaff(sql: Sql, owner: { cookie: string }, professio
 
 /** Foto de todo lo del negocio, para comprobar que un pedido ajeno no cambió nada. */
 export async function snapshot(sql: Sql, businessId: string) {
-  const tables = ["professional", "service", "service_professional", "weekly_schedule", "time_off", "membership", "invitation", "client", "appointment", "notification"];
+  const tables = ["professional", "service", "service_professional", "weekly_schedule", "time_off", "membership", "invitation", "client", "appointment", "notification", "owner_notification"];
   const rows: Record<string, unknown> = {
     business: await sql`select * from business where id = ${businessId}`,
   };

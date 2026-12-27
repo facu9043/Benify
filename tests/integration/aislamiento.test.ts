@@ -31,6 +31,9 @@ import * as clientFile from "@/app/api/v1/panel/clients/[id]/route";
 import * as cancelFuture from "@/app/api/v1/panel/clients/[id]/cancel-future/route";
 import * as anonymize from "@/app/api/v1/panel/clients/[id]/anonymize/route";
 import * as resend from "@/app/api/v1/panel/notifications/[id]/resend/route";
+import * as notices from "@/app/api/v1/panel/notifications/route";
+import * as noticesRead from "@/app/api/v1/panel/notifications/read/route";
+import * as noticesCount from "@/app/api/v1/panel/notifications/unread-count/route";
 import * as accept from "@/app/api/v1/invitations/[token]/accept/route";
 import * as acceptOwner from "@/app/api/v1/owner-invitations/[token]/accept/route";
 import { openSql, type Sql } from "../db/helpers";
@@ -158,6 +161,10 @@ const ROUTES: Route[] = [
     ...id(t.notificationId),
     body: { version: "x" },
   }), ownerById),
+  // Campanita (revisión v1). Sus casos propios están en avisos.test.ts.
+  define("GET notifications", notices.GET, undefined, owner),
+  define("GET notifications/unread-count", noticesCount.GET, undefined, owner),
+  define("POST notifications/read", noticesRead.POST, () => ({ body: { all: true } }), owner),
   define("GET client-lookup", lookup.GET, () => ({ path: "/api/v1/panel/client-lookup?q=Ajeno" })),
   define("GET clients", clients.GET, undefined, owner),
   define("GET clients/[id]", clientFile.GET, (t) => id(t.clientId), ownerById),
@@ -379,7 +386,9 @@ describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
   let sStaff: { cookie: string };
   let staffProfessionalId: string;
   let ownBlockId: string;
-  const writes = ROUTES.filter((r) => r.method !== "GET" && r.id !== "POST business/brand/preview");
+  // Calcular la vista previa no guarda nada; marcar avisos es la única escritura permitida (N-7).
+  const allowed = ["POST business/brand/preview", "POST notifications/read"];
+  const writes = ROUTES.filter((r) => r.method !== "GET" && !allowed.includes(r.id));
   const block = (cookie: string) =>
     call(timeOff.POST, {
       method: "POST",
@@ -407,7 +416,7 @@ describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
     expect(await snapshot(sql, s.businessId)).toEqual(before);
   });
 
-  it.each(ROUTES.filter((r) => r.method === "GET" || r.id === "POST business/brand/preview"))(
+  it.each(ROUTES.filter((r) => r.method === "GET" || allowed.includes(r.id)))(
     "$id: sigue respondiendo 200",
     async (route) => {
       expect((await run(route, s.cookie, s)).status).toBe(200);

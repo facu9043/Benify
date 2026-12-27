@@ -53,11 +53,25 @@ describe("rol beni_app (SEG-E2-03)", () => {
   it("tiene CRUD en las tablas de la app", async () => {
     const faltantes = await admin<{ relname: string }[]>`
       select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'admin_audit_log'
+      where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('admin_audit_log', 'owner_notification')
         and not (has_table_privilege('beni_app', c.oid, 'SELECT')
           and has_table_privilege('beni_app', c.oid, 'INSERT')
           and has_table_privilege('beni_app', c.oid, 'UPDATE')
           and has_table_privilege('beni_app', c.oid, 'DELETE'))`;
     expect(faltantes).toEqual([]);
+  });
+
+  // D-77: de un aviso solo se puede marcar la lectura.
+  it("en owner_notification solo puede actualizar read_at", async () => {
+    const [grants] = await admin`
+      select has_table_privilege('beni_app', 'owner_notification', 'SELECT') as "select",
+        has_table_privilege('beni_app', 'owner_notification', 'INSERT') as "insert",
+        has_table_privilege('beni_app', 'owner_notification', 'DELETE') as "delete",
+        has_table_privilege('beni_app', 'owner_notification', 'UPDATE') as "update",
+        has_column_privilege('beni_app', 'owner_notification', 'read_at', 'UPDATE') as read_at`;
+    expect(grants).toEqual({ select: true, insert: true, delete: true, update: false, read_at: true });
+    for (const column of ["business_id = gen_random_uuid()", "kind = 'negocio_reactivado'", "data = '{}'", "source_key = 'x'"]) {
+      expect(await failureCode(app.unsafe(`update owner_notification set ${column}`))).toBe(INSUFFICIENT_PRIVILEGE);
+    }
   });
 });
