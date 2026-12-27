@@ -8,7 +8,7 @@ Si algún paso da error, podés pedirle al agente: "seguí docs/PROBAR-EN-TU-PC.
 
 1. Abrí **Docker Desktop** y esperá a que diga que está corriendo.
 2. Abrí una terminal (PowerShell) en la carpeta `C:\Users\facundo\Desktop\tiendas web\BENi`.
-3. Revisá que estés en la rama correcta. Este comando tiene que mostrar `invitaciones/duenos`. Si muestra otra, pedile al Líder que la prepare:
+3. Revisá que estés en la rama correcta. Este comando tiene que mostrar `etapa-8/agenda`. Si muestra otra, pedile al Líder que la prepare:
    ```
    git branch --show-current
    ```
@@ -82,7 +82,15 @@ El mismo comando sirve para cualquier email de la app (confirmación de turno, r
 5. Cargá servicios, horarios, bloqueos, el equipo y el color de tu página (en "Mi página y color").
 6. Abrí tu página pública en `http://127.0.0.1:3100/<la-direccion-que-elegiste>` y hacé una reserva.
 
-La agenda del panel todavía dice "Próximamente". Es parte de la etapa 8.
+### La agenda del negocio (etapa 8)
+Con tu cuenta de dueño (la del amigo que aceptó la invitación), entrá a **Agenda** en el panel:
+1. Mirá el día y la semana; con el celular (F12 → ícono de celular) los días se deslizan.
+2. Tocá **Nuevo turno** para cargar el de alguien que llamó por teléfono: buscás o creás el cliente, elegís servicio, profesional y hora.
+3. Tocá un turno para ver el detalle: cancelarlo (con motivo), moverlo a otro horario o marcar **Vino** / **No vino** cuando ya empezó.
+4. En **Clientes** buscá por nombre o teléfono, abrí una ficha, escribí una nota, cancelá sus turnos futuros o borrá sus datos (pide confirmar con una casilla y no se puede deshacer).
+5. Si un email no salió, el turno lo marca como "Email no enviado" y en el detalle podés **Reenviar**.
+
+Si invitás a un profesional (en **Equipo**), al ingresar él ve solo su agenda.
 
 ## Apagar
 
@@ -94,7 +102,6 @@ La agenda del panel todavía dice "Próximamente". Es parte de la etapa 8.
    Los datos quedan guardados para la próxima vez.
 
 ## Qué todavía no está
-- La agenda del dueño (etapa 8).
 - El resto del panel de super-admin: negocios, extensiones y auditoría (etapa 9).
 - Emails de verdad: se conectan antes de publicar.
 - Todo lo relacionado con pagos, que quedó postergado por decisión tuya.
