@@ -3,6 +3,7 @@ import { appointmentVersion } from "@/domain/appointment-status";
 import { db } from "../db/client";
 import { appointment, business, manageToken } from "../db/schema";
 import { actionNotAllowed, appointmentChanged, invalidLink, notFound } from "../http/errors";
+import { noticeKey, notifyOwner } from "../repos/owner-notifications";
 import { businessRecipients, cancelPendingNotifications, queueNotifications, type NewNotification } from "../repos/notifications";
 import { deliverNow } from "./notification-queue";
 
@@ -90,7 +91,18 @@ export async function cancelAppointment(
         })),
       );
     }
-    return queueNotifications(rows, tx);
+    const queuedRows = await queueNotifications(rows, tx);
+    // Lo que cancela el negocio desde el panel no le avisa a sí mismo (D-79).
+    if (by === "cliente") {
+      await notifyOwner(tx, {
+        businessId,
+        kind: "turno_cancelado_cliente",
+        data: {},
+        sourceKey: noticeKey.cancelled(turn.id),
+        appointmentId: turn.id,
+      });
+    }
+    return queuedRows;
   });
 
   if (queued === null) return { changed: false, emailSent: null };

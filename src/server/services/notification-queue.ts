@@ -15,6 +15,7 @@ import {
 import { appOrigin } from "../env";
 import { describeError, redact } from "../log";
 import type { NotificationKind } from "../repos/notifications";
+import { noticeKey, notifyOwner } from "../repos/owner-notifications";
 import { issueManageToken, managePath, revokeManageToken } from "../security/manage-token";
 
 /**
@@ -255,13 +256,32 @@ async function update(id: string, set: Partial<typeof notification.$inferInsert>
     .where(and(eq(notification.id, id), onlyPending ? eq(notification.status, "pendiente") : undefined));
 }
 
+/** Ya no se reintenta. Si era un email al cliente, el dueño se entera para reenviarlo (D-79). */
+async function giveUp(row: Row, lastError: string) {
+  await db.transaction(async (tx) => {
+    const failed = await tx
+      .update(notification)
+      .set({ status: "fallido", lastError, nextAttemptAt: null })
+      .where(and(eq(notification.id, row.id), eq(notification.status, "pendiente")))
+      .returning({ id: notification.id });
+    if (failed.length === 0 || !row.appointmentId || !CLIENT_KINDS.includes(row.kind)) return;
+    await notifyOwner(tx, {
+      businessId: row.businessId,
+      kind: "email_no_enviado",
+      data: {},
+      sourceKey: noticeKey.emailFailed(row.id),
+      appointmentId: row.appointmentId,
+    });
+  });
+}
+
 const skip = (row: Row, cancelReason: string) =>
   update(row.id, { status: "cancelado", cancelReason, nextAttemptAt: null });
 
 async function processRow(row: Row, now: Date, slots: NoticeSlots): Promise<DeliveryOutcome> {
   // Quien la tenía arrendada se cayó después del último intento.
   if (row.attempts > MAX_ATTEMPTS) {
-    await update(row.id, { status: "fallido", lastError: "reintentos agotados", nextAttemptAt: null });
+    await giveUp(row, "reintentos agotados");
     return "failed";
   }
   const context = row.appointmentId ? await loadContext(row) : null;
@@ -290,12 +310,8 @@ async function processRow(row: Row, now: Date, slots: NoticeSlots): Promise<Deli
     // Sin respuesta no se sabe si salió: el link queda vivo para no mandar uno muerto.
     if (issued && !(error instanceof SendTimeout)) await revokeManageToken(issued.id);
     const delay = RETRY_DELAYS_MIN[row.attempts - 1];
-    await update(
-      row.id,
-      delay === undefined
-        ? { status: "fallido", lastError, nextAttemptAt: null }
-        : { lastError, nextAttemptAt: new Date(now.getTime() + delay * 60_000) },
-    );
+    if (delay === undefined) await giveUp(row, lastError);
+    else await update(row.id, { lastError, nextAttemptAt: new Date(now.getTime() + delay * 60_000) });
     return "failed";
   }
   await update(row.id, { status: "enviado", sentAt: now, lastError: null, nextAttemptAt: null }, false);

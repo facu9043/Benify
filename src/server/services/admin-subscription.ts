@@ -14,7 +14,7 @@ import { db } from "../db/client";
 import { freeExtension, subscription } from "../db/schema";
 import { businessNotFound, datesChanged, validationError } from "../http/errors";
 import { writeAudit } from "../repos/audit";
-import { createOwnerNotification } from "../repos/owner-notifications";
+import { createOwnerNotification, noticeKey } from "../repos/owner-notifications";
 
 /**
  * Acciones del super-admin sobre una suscripción. Cada una bloquea la fila, cambia y audita en la
@@ -53,6 +53,8 @@ async function recordChange(
     before: SubscriptionSnapshot;
     after: SubscriptionSnapshot;
     reason: string;
+    /** Solo al extender: false si lo que se corre es un período pago. */
+    trial?: boolean;
   },
 ) {
   const { before, after, reason } = entry;
@@ -72,8 +74,10 @@ async function recordChange(
   // Al dueño no le llega el motivo ni quién lo hizo (N-4).
   const kind = NOTICE_KINDS[entry.action];
   const content: OwnerNotificationContent =
-    kind === "prueba_extendida" ? { kind, data: { newEnd: after.currentEnd! } } : { kind, data: {} };
-  await createOwnerNotification(tx, { businessId: entry.businessId, auditId, ...content });
+    kind === "prueba_extendida"
+      ? { kind, data: { newEnd: after.currentEnd!, trial: entry.trial! } }
+      : { kind, data: {} };
+  await createOwnerNotification(tx, { businessId: entry.businessId, sourceKey: noticeKey.audit(auditId), ...content });
 }
 
 /** ¿Este mismo admin acaba de dejar esa fecha? Entonces es un doble toque o un reintento (06.10). */
@@ -128,6 +132,7 @@ export async function extendSubscription(
     await recordChange(tx, {
       admin,
       action: "business.extend",
+      trial: !row.currentPeriodEnd,
       businessId,
       subscriptionId: row.id,
       before,

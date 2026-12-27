@@ -4,6 +4,7 @@ import type { InvitationPreviewDto } from "@/contracts/professionals";
 import { db } from "../db/client";
 import { business, invitation, membership, professional, session } from "../db/schema";
 import { ApiError, forbidden, notFound, validationError } from "../http/errors";
+import { noticeKey, notifyOwner } from "./owner-notifications";
 
 export const INVITATION_DAYS = 7;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -110,7 +111,10 @@ export async function acceptInvitation(
     }
     if (members.some((m) => m.professionalId === professionalId)) throw alreadyLinked();
 
-    await tx.insert(membership).values({ businessId, userId: invitee.userId, role: "profesional", professionalId });
+    const [joined] = await tx
+      .insert(membership)
+      .values({ businessId, userId: invitee.userId, role: "profesional", professionalId })
+      .returning({ id: membership.id });
     await tx
       .update(invitation)
       .set({ acceptedAt: new Date() })
@@ -119,6 +123,13 @@ export async function acceptInvitation(
       .update(session)
       .set({ activeBusinessId: businessId })
       .where(and(eq(session.id, invitee.sessionId), isNull(session.activeBusinessId)));
+    await notifyOwner(tx, {
+      businessId,
+      kind: "profesional_se_unio",
+      data: {},
+      sourceKey: noticeKey.joined(joined!.id),
+      professionalId,
+    });
     return { businessId, role: "profesional" as const, professionalId };
   });
 }

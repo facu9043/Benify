@@ -20,6 +20,7 @@ import {
   wasClientEmailSent,
   type NewNotification,
 } from "../repos/notifications";
+import { noticeKey, notifyOwner } from "../repos/owner-notifications";
 import { loadCatalog, type Catalog, type Executor } from "../repos/public";
 import { hashToken, issueManageToken, managePath, tokenExpiry } from "../security/manage-token";
 import { buildAvailability, loadWindow } from "./availability";
@@ -313,6 +314,14 @@ async function move(link: ManageLink, input: ManageRescheduleInput, now: Date) {
     const queued = await queueNotifications(rows, tx);
     const reminder = reminderRow(shop, { ...turn, startsAt }, changeId, now);
     if (reminder) await queueNotifications([reminder], tx);
+
+    await notifyOwner(tx, {
+      businessId: shop.id,
+      kind: "turno_reprogramado_cliente",
+      data: {},
+      sourceKey: noticeKey.rescheduled(turn.id, changeId),
+      appointmentId: turn.id,
+    });
 
     return { token: issued.token, queued };
   });

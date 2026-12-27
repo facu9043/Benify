@@ -7,6 +7,7 @@ import { db } from "../db/client";
 import { appointment, professional } from "../db/schema";
 import { pgError, slotTaken, tooManyFutureAppointments } from "../http/errors";
 import { findOrCreateClientByPhone } from "../repos/clients";
+import { noticeKey, notifyOwner } from "../repos/owner-notifications";
 import { businessRecipients, queueNotifications, wasClientEmailSent, type NewNotification } from "../repos/notifications";
 import { loadCatalog, type BusinessRow, type Catalog } from "../repos/public";
 import { issueManageToken, managePath, newToken } from "../security/manage-token";
@@ -212,6 +213,13 @@ async function reserve(
       const reminder = reminderRow(business, row, null, now);
       if (reminder) await queueNotifications([reminder], tx);
       const { token } = await issueManageToken(row, tx);
+      await notifyOwner(tx, {
+        businessId: business.id,
+        kind: "turno_reservado",
+        data: {},
+        sourceKey: noticeKey.booked(row.id),
+        appointmentId: row.id,
+      });
       return { kind: "created", row, pro: { id: professionalId, displayName }, token, queued };
     }
     throw new NoRoom();
