@@ -4,7 +4,7 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
 
 ## Paso actual
 **Revisión v1** (DIR-15), rama `revision/v1` desde main `d3b1b30`, worktree `BENi-wt-backend`.
-- Fase 1 (construir): campanita del dueño, redacción de auditoría (DIR-14) y plural en Suspender. Contrato `docs/api/revision-v1-fase-1.md`. Servidor hecho por Backend (`docs/api/revision-v1-implementacion.md`); falta Frontend.
+- Fase 1 (construir): campanita del dueño, redacción de auditoría (DIR-14) y plural en Suspender. Contrato `docs/api/revision-v1-fase-1.md`. Servidor hecho por Backend (`docs/api/revision-v1-implementacion.md`). EN CURSO (Líder pausado por corte de turno): Backend (agente af32bff11efda3d0a) amplía la campanita a todos los tipos, sección "A bis" (DIR-16, D-79). Después: Frontend (campanita con colores e íconos por tipo, "Datos borrados por antigüedad" en auditoría, plural §C, capturas de todos los tipos) y luego fase 2.
 - Fase 2 (pendiente): Seguridad audita toda la v1 + lista de abajo; QA regresión completa (incluye Firefox y WebKit de Playwright) y la guía entera; una ronda general de correcciones; `docs/ANTES-DE-PUBLICAR.md`.
 - La PC del Director corre la etapa 9 en 3100/5435: no tocar.
 
