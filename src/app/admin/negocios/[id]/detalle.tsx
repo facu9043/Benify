@@ -257,7 +257,9 @@ export function DetalleNegocio() {
             </div>
             <div>
               <dt>Email</dt>
-              <dd>{owner.email}</dd>
+              <dd>
+                <SinCargar valor={owner.email} />
+              </dd>
             </div>
           </dl>
         </section>

@@ -214,6 +214,17 @@ export function Negocios() {
   );
 }
 
+/** Los negocios de demo no tienen dueño: el servidor manda nombre y email vacíos. */
+function Dueno({ owner }: { owner: AdminBusinessItemDto["owner"] }) {
+  if (!owner.email) return <span className="sin-cargar">Sin dueño</span>;
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="[overflow-wrap:anywhere]">{owner.name || <span className="sin-cargar">Sin nombre</span>}</span>
+      <span className="dato-chico">{owner.email}</span>
+    </span>
+  );
+}
+
 function TarjetaNegocio({ negocio: n }: { negocio: AdminBusinessItemDto }) {
   return (
     <Link className="tarjeta-negocio" href={`/admin/negocios/${n.id}`}>
@@ -227,8 +238,7 @@ function TarjetaNegocio({ negocio: n }: { negocio: AdminBusinessItemDto }) {
       <span className="tarjeta-negocio__vence">{venceTexto(n.currentEnd, n.daysLeft)}</span>
       {esVencida(n.state) ? <span className="dato-chico">{NO_BLOQUEA}</span> : null}
       <span className="flex min-w-0 flex-col">
-        <span className="[overflow-wrap:anywhere]">{n.owner.name || <span className="sin-cargar">Sin nombre</span>}</span>
-        <span className="dato-chico">{n.owner.email}</span>
+        <Dueno owner={n.owner} />
       </span>
       <span className="dato-chico">
         {turnos30(n.appointmentsLast30Days)} · Alta {diaDe(n.createdAt)} · {n.plan}
@@ -271,8 +281,7 @@ function TablaNegocios({ items, orden }: { items: AdminBusinessItemDto[]; orden:
               </p>
             </td>
             <td>
-              <p className="[overflow-wrap:anywhere]">{n.owner.name || <span className="sin-cargar">Sin nombre</span>}</p>
-              <p className="dato-chico">{n.owner.email}</p>
+              <Dueno owner={n.owner} />
             </td>
             <td>
               <EstadoSuscripcion state={n.state} />
