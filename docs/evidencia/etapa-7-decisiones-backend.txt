@@ -1,0 +1,93 @@
+Etapa 7, decisiones DIR-01..03 (Backend). Rama etapa-7/decisiones.
+
+== DIR-03 antes del cambio (normalizeArPhone de main) ==
+Los cuatro ya se rechazaban (400 VALIDATION_ERROR con el mensaje de codigo de area):
++1 212 555 0000 -> null
++34 600 000 000 -> null
+0034 600000000 -> null
++598 99 123 456 -> null
+
+== HTTP real contra next start en 127.0.0.1:3101, base de desarrollo del worktree (5433) ==
+200 sign-up
+200 sign-in
+alta con +1 212 555 0000: 422 {"error":{"code":"VALIDATION_ERROR","message":"Revisá los datos ingresados.","fields":{"phone":"Por ahora solo aceptamos teléfonos de Argentina."}}}
+alta con +34 600 000 000: 422 {"error":{"code":"VALIDATION_ERROR","message":"Revisá los datos ingresados.","fields":{"phone":"Por ahora solo aceptamos teléfonos de Argentina."}}}
+alta con 0034 600000000: 422 {"error":{"code":"VALIDATION_ERROR","message":"Revisá los datos ingresados.","fields":{"phone":"Por ahora solo aceptamos teléfonos de Argentina."}}}
+alta con +598 99 123 456: 422 {"error":{"code":"VALIDATION_ERROR","message":"Revisá los datos ingresados.","fields":{"phone":"Por ahora solo aceptamos teléfonos de Argentina."}}}
+201 alta argentina
+POST time-off: 201 {"canDelete":true}
+me antes: 200 {"user":{"id":"...","name":"Smoke","email":"smoke@example.com","emailVerified":true},"memberships":[{"businessId":"0b6f4444-ca98-49aa-9969-6fa1495f01a0","businessName":"Smoke","slug":"smoke-my4hsy4z","role":"dueno","suspended":false}],"activeBusinessId":"0b6f4444-ca98-49aa-9969-6fa1495f01a0","canCreateBusiness":true}
+  canCreateBusiness: true
+  canCreateBusiness suspendido: false
+alta suspendido: 403 {"error":{"code":"OWNER_SUSPENDED","message":"Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro."}}
+reserva extranjera: 422 {"error":{"code":"VALIDATION_ERROR","message":"Revisá los datos ingresados.","fields":{"client.phone":"Por ahora solo aceptamos teléfonos de Argentina."}}}
+
+== npm run lint ==
+
+> beni@0.1.0 lint
+> eslint
+
+exit 0
+
+== npm run typecheck ==
+
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+exit 0
+
+== npm test ==
+
+> beni@0.1.0 test
+> vitest run --project unit
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+
+ Test Files  17 passed (17)
+      Tests  259 passed (259)
+   Start at  11:06:44
+   Duration  1.14s (import 62%, tests 20%, transform 12%, worker 6%)
+
+exit 0
+
+== npm run test:db ==
+
+> beni@0.1.0 test:db
+> vitest run --project db
+
+
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+
+ Test Files  17 passed (17)
+      Tests  405 passed (405)
+   Start at  11:06:47
+   Duration  145.75s (tests 84%, import 16%, transform 1%)
+
+exit 0
+
+== npm run build ==
+├ ○ /panel/servicios
+├   /panel/servicios/[id]
+│ └ ◐ /panel/servicios/[id]
+├ ○ /panel/servicios/nuevo
+├ ○ /registro
+└ ○ /registro/revisa-tu-email
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+exit 0
+
+== E2E existentes que dependen de este cambio (por lectura del codigo; no se ejecutaron) ==
+- tests/e2e/flujo-dueno.spec.ts:53  toEqual del cuerpo completo de GET /panel/me: falta canCreateBusiness.
+- tests/e2e/solo-lectura.spec.ts:106-135  espera 201 al crear otro negocio con el suyo suspendido; ahora 403 OWNER_SUSPENDED (DIR-01),
+  y los pasos siguientes usan ese segundo negocio.

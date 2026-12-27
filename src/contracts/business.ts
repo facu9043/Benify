@@ -109,9 +109,23 @@ export interface BusinessDto {
 }
 
 export interface MeDto {
-  user: { id: string; name: string; email: string; emailVerified: boolean };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    /** Tras ingresar, quien lo es va a `/admin`. */
+    isSuperAdmin: boolean;
+    twoFactorEnabled: boolean;
+  };
   memberships: { businessId: string; businessName: string; slug: string; role: MembershipRole; suspended: boolean }[];
   activeBusinessId: string | null;
+  /** false si el alta de negocio respondería 403 (ver `createBlockedReason`). */
+  canCreateBusiness: boolean;
+  /** `suspended` → 403 `OWNER_SUSPENDED` (DIR-01); `invitation_required` → 403 `OWNER_INVITATION_REQUIRED`. */
+  createBlockedReason: "suspended" | "invitation_required" | null;
+  /** Nombre y rubro del pedido de acceso para precargar el alta; null si no hay o si ya tiene negocio. */
+  ownerInvitationPrefill: { businessName: string | null; category: (typeof businessCategories)[number] | null } | null;
 }
 
 export interface SlugCheckDto {

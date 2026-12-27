@@ -59,6 +59,8 @@ export interface PublicAppointmentDto {
   professional: { id: string; displayName: string };
   business: { name: string; address: string | null; phone: string | null; whatsapp: string | null };
   emailSent: boolean;
+  /** `/gestion/{token}`. null en el reintento idempotente (D-52). */
+  manageUrl: string | null;
 }
 
 /** 409 `SLOT_TAKEN`: trae la disponibilidad del día pedido para no perder los datos cargados. */

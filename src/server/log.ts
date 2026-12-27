@@ -2,7 +2,10 @@ import { pgError } from "./http/errors";
 
 const EMAIL = /[^\s"'(),<>=]+@[^\s"'(),<>=]+/g;
 
-export const redact = (text: string) => text.replace(EMAIL, "[email]");
+// Lo que sigue a estas rutas es un token: no va a ningún log (contrato etapa 7 §2).
+const TOKEN_PATH = /(\/(?:gestion|api\/v1\/manage|invitacion|invitacion-negocio|api\/v1\/invitations|api\/v1\/owner-invitations)\/)[^\s"'<>/?#]+/g;
+
+export const redact = (text: string) => text.replace(EMAIL, "[email]").replace(TOKEN_PATH, "$1[token]");
 
 /**
  * Descripción de un error apta para el log. Los errores de base traen la consulta con sus

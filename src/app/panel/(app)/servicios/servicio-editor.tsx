@@ -7,7 +7,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type { ProfessionalDto } from "@/contracts/professionals";
 import { createServiceSchema, updateServiceSchema, type ServiceDto } from "@/contracts/services";
 import { api, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Icono, MensajeError } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Formulario, GrupoCampos, Icono } from "@/ui/components";
 import { formatPrice, parsePriceInput, priceInputValue } from "@/ui/format";
 import { useResource } from "@/ui/use-resource";
 import { check, serverFields, type Fields } from "@/ui/validate";
@@ -47,10 +47,10 @@ export function ServicioEditor({ editar = false }: { editar?: boolean }) {
       </>
     );
   }
-  return <Formulario key={service?.id ?? "nuevo"} service={service} professionals={pros.data!} volver={volver} />;
+  return <EditorServicio key={service?.id ?? "nuevo"} service={service} professionals={pros.data!} volver={volver} />;
 }
 
-function Formulario({ service, professionals, volver }: { service?: ServiceDto; professionals: ProfessionalDto[]; volver: ReactNode }) {
+function EditorServicio({ service, professionals, volver }: { service?: ServiceDto; professionals: ProfessionalDto[]; volver: ReactNode }) {
   const router = useRouter();
   const { readOnly } = usePanel();
   const [name, setName] = useState(service?.name ?? "");
@@ -120,7 +120,7 @@ function Formulario({ service, professionals, volver }: { service?: ServiceDto; 
     <>
       {volver}
       <h1 className="text-heading-sm mt-1 mb-6">{service ? service.name : "Nuevo servicio"}</h1>
-      <form className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start" onSubmit={onSubmit} noValidate>
+      <Formulario className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start" onSubmit={onSubmit}>
         <fieldset disabled={readOnly || pending} className="tarjeta flex min-w-0 flex-col gap-5">
           <legend className="sr-only">Datos del servicio</legend>
           {general ? (
@@ -179,8 +179,13 @@ function Formulario({ service, professionals, volver }: { service?: ServiceDto; 
         </fieldset>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <fieldset disabled={readOnly || pending} className="tarjeta grupo-campos" aria-describedby={fields.professionalIds ? "pros-error" : undefined}>
-            <legend className="float-left mb-1 w-full text-body-lg font-semibold">¿Quiénes lo hacen?</legend>
+          <GrupoCampos
+            disabled={readOnly || pending}
+            className="tarjeta"
+            legend="¿Quiénes lo hacen?"
+            legendClassName="float-left mb-1 w-full text-body-lg font-semibold"
+            error={fields.professionalIds}
+          >
             {professionals.length === 0 ? (
               <p className="t-muted clear-both">
                 Todavía no hay profesionales.{" "}
@@ -208,21 +213,20 @@ function Formulario({ service, professionals, volver }: { service?: ServiceDto; 
                 ))}
               </ul>
             )}
-            {fields.professionalIds ? <MensajeError id="pros-error">{fields.professionalIds}</MensajeError> : null}
             {sinProfesional ? (
               <p className="text-small mt-2 flex gap-1.5">
                 <Icono icon={TriangleAlert} small className="mt-0.5" />
                 Sin nadie que lo haga, no se puede reservar.
               </p>
             ) : null}
-          </fieldset>
+          </GrupoCampos>
           {readOnly ? null : (
             <BotonEnvio pendiente={pending} className="btn btn--tinta btn--grande">
               {service ? "Guardar cambios" : "Crear servicio"}
             </BotonEnvio>
           )}
         </div>
-      </form>
+      </Formulario>
 
       {service && !readOnly ? (
         <section aria-labelledby="borrar" className="tarjeta mt-8 max-w-xl">

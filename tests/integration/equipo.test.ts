@@ -302,20 +302,24 @@ describe("invitaciones y rol profesional", () => {
     const vacation = await post({ kind: "vacaciones" });
     expect(vacation.status).toBe(201);
     expect((await remove(vacation.json.id)).status).toBe(204);
-    // Un bloqueo de su agenda creado por el dueño también es suyo.
-    expect((await remove(await ownerBlock(mine))).status).toBe(204);
 
     for (const body of [{ professionalId: null }, { professionalId: null, kind: "feriado" }, { professionalId: a.professionalId }]) {
       expect((await post(body)).status, JSON.stringify(body)).toBe(403);
     }
     expect((await post({ professionalId: stranger.professionalId })).status).toBe(404);
 
-    const foreign = [await ownerBlock(null, "feriado"), await ownerBlock(null), await ownerBlock(a.professionalId)];
+    const foreign = [
+      await ownerBlock(null, "feriado"),
+      await ownerBlock(null),
+      await ownerBlock(a.professionalId),
+      // DIR-02: de su agenda, pero cargado por el dueño.
+      await ownerBlock(mine),
+    ];
     for (const id of foreign) expect((await remove(id)).status).toBe(403);
     expect((await remove(stranger.timeOffId)).status).toBe(404);
     const [{ n }] = await sql<{ n: number }[]>`
       select count(*)::int as n from time_off where id in ${sql([...foreign, stranger.timeOffId])}`;
-    expect(n).toBe(4);
+    expect(n).toBe(5);
   });
 
   it("el profesional ve lo propio y lo del negocio, y nada de otros", async () => {

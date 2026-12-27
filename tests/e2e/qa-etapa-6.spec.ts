@@ -103,6 +103,8 @@ test.afterAll(async () => {
   if (demoTurnos.length > 0) {
     const clientes = await sql<{ client_id: string }[]>`select distinct client_id from appointment where id in ${sql(demoTurnos)}`;
     await sql`delete from notification where appointment_id in ${sql(demoTurnos)}`;
+    await sql`delete from manage_token where appointment_id in ${sql(demoTurnos)}`;
+    await sql`delete from appointment_change where appointment_id in ${sql(demoTurnos)}`;
     await sql`delete from appointment where id in ${sql(demoTurnos)}`;
     for (const { client_id } of clientes) {
       await sql`delete from client where id = ${client_id} and not exists (select 1 from appointment a where a.client_id = client.id)`;

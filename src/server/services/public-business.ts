@@ -15,9 +15,16 @@ export async function resolvePublicBusiness(slug: string) {
   const found = await findBusinessBySlug(slug);
   if (!found) throw notFound();
   const { business, status } = found;
-  const closedReason: BookingClosedReason | null =
-    !business.publishedAt || status === "suspendida" ? "unavailable" : business.onlineBookingEnabled ? null : "paused";
-  return { business, closedReason };
+  return { business, closedReason: closedReasonOf(business, status) };
+}
+
+/** Por qué el negocio no toma reservas online, o null si las toma (también lo usa la gestión). */
+export function closedReasonOf(
+  business: Pick<BusinessRow, "publishedAt" | "onlineBookingEnabled">,
+  status: string | null,
+): BookingClosedReason | null {
+  if (!business.publishedAt || status === "suspendida") return "unavailable";
+  return business.onlineBookingEnabled ? null : "paused";
 }
 
 export async function requireBookableBusiness(slug: string): Promise<BusinessRow> {

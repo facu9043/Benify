@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isArMobile, normalizeArPhone, PHONE_MESSAGE, WHATSAPP_MESSAGE } from "../domain/phone";
+import { isArMobile, isForeignPhone, normalizeArPhone, phoneErrorMessage, WHATSAPP_MESSAGE } from "../domain/phone";
 import { CONTROL_CHARS_MESSAGE, hasControlChars } from "../domain/text";
 
 export const uuidSchema = z.uuid();
@@ -23,17 +23,28 @@ export function nullableText(max: number, options: { multiline?: boolean } = {})
     .transform((value) => (value === "" ? null : value));
 }
 
+/**
+ * El problema de un teléfono como issue de Zod, o null si sirve. `params.foreignPhone` hace que el
+ * servidor responda 422 (DIR-03).
+ */
+export function phoneIssue(raw: string) {
+  const message = phoneErrorMessage(raw);
+  return message === null
+    ? null
+    : { code: "custom" as const, message, params: { foreignPhone: isForeignPhone(raw) } };
+}
+
 export const nullablePhone = inputText()
   .max(40)
   .nullable()
   .transform((raw, ctx) => {
     if (raw === null || raw.trim() === "") return null;
-    const phone = normalizeArPhone(raw);
-    if (!phone) {
-      ctx.addIssue({ code: "custom", message: PHONE_MESSAGE });
+    const issue = phoneIssue(raw);
+    if (issue) {
+      ctx.addIssue(issue);
       return z.NEVER;
     }
-    return phone;
+    return normalizeArPhone(raw)!;
   });
 
 /** WhatsApp solo funciona en celulares (D-38, CA-TEL-09/11). `phone` sí acepta fijos. */

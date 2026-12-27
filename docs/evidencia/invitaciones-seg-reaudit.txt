@@ -1,0 +1,587 @@
+# Seguridad, invitaciones de dueños: RE-AUDITORÍA de D-64 (2026-12-26)
+Entorno, solo local: rama invitaciones/duenos (HEAD 0db6873), `next build` y `next start -H 127.0.0.1 -p 3120` (PID 13716, parado),
+BETTER_AUTH_URL=http://127.0.0.1:3120, TRUSTED_IP_HEADER=x-real-ip, EMAIL_DRIVER=outbox.
+Base propia beni_seg_reinv en beni-wt-db-1 (5433), migrada (hasta 0009 con una copia recortada del journal, filas de prueba, y
+luego 0010 con el migrador de drizzle sobre drizzle/) y con el seed demo. Se borró al terminar. Pruebas de Backend en beni-wt-db-test-1 (5434).
+Navegador: Chromium 1260 de playwright-core 1.66.1 del repo, headless. IPs de prueba: 10.x y 2001:db8::/32 (documentación).
+Tokens reemplazados por <token>. Los scripts están al final de este archivo.
+
+## 0. Backfill de la 0010 (SEG-INV-05)
+Filas cargadas con la base en la 0009: dos super-admin (uno sin negocio y otro dueño de un negocio), dueño, sin negocio,
+mixto (dueño en A, profesional en B), solo profesional y sin verificar. Después de aplicar la 0010:
+         id          | email_verified | is_super_admin | can_own_business
+---------------------+----------------+----------------+------------------
+ seg-rbf-admin       | t              | t              | f
+ seg-rbf-admin-dueno | t              | t              | f
+ seg-rbf-dueno       | t              | f              | t
+ seg-rbf-libre       | t              | f              | t
+ seg-rbf-mixto       | t              | f              | t
+ seg-rbf-pro         | t              | f              | f
+ seg-rbf-sinverif    | f              | f              | t
+(7 rows)
+
+## 1. SEG-INV-01: límite por red, trampa y costo de agotar el tope (r1-tope.mjs, r1b-trampa.mjs)
+=== 1.1 Limite por red IPv4 /24 (5 por hora)
+10.201.1.10 x6: 202,202,202,202,202,429
+10.201.1.99 (misma /24): 429
+10.201.1.250 (misma /24): 429
+10.201.2.10 (otra /24): 202
+filas de limite por red: [{"key":"access-request:10.201.1.0/24","count":8},{"key":"access-request:10.201.2.0/24","count":1}]
+=== 1.2 Limite por red IPv6 /64 y formas equivalentes
+6 IP de 2001:db8:aa:1::/64 (mayusculas, ceros, completas): ["2001:db8:aa:1::1=202","2001:db8:aa:1:ffff:ffff:ffff:ffff=202","2001:DB8:AA:1:0:0:0:5=202","2001:0db8:00aa:0001::9=202","2001:db8:aa:1::a=202","2001:db8:aa:1::b=429"]
+2001:db8:aa:2::1 (otra /64 de la misma /48): 202
+IPv4 10.202.5.0/24 escrita como IPv4 e IPv6 mapeada: ["10.202.5.1=202","::ffff:10.202.5.2=202","::ffff:aca:503=202","::FFFF:10.202.5.4=202","0:0:0:0:0:ffff:10.202.5.5=202","10.202.5.6=429"]
+claves: [{"key":"access-request:10.202.5.0/24","count":6}]
+con zona (%eth0 / %eth1): [202,202]
+encabezado no IP / ausente -> clave 'desconocida': [202]
+claves finales: [{"key":"access-request:10.202.5.0/24","count":6},{"key":"access-request:desconocida","count":1},{"key":"access-request:fe80:0:0:0::/64","count":2}]
+=== 1.3 La trampa no gasta el tope global (40 trampas desde 40 /24 distintas)
+estados (todos): ["202 {}"]
+tope global tras 40 trampas: 0
+filas guardadas de las trampas: 0
+pedido legitimo despues: {"status":202,"body":"{}","guardado":1,"global":1}
+=== 1.4 Trampa vs normal: mismas cabeceras y tiempos (10 intercalados, redes distintas)
+ms normal: {"min":406,"p50":415,"max":418}
+ms trampa: {"min":403,"p50":416,"max":418}
+mismas cabeceras: true
+=== 1.5 Costo de agotar el tope (30/h): 6 /64 de UNA sola /48 x 5 pedidos
+30 pedidos desde 2001:db8:bb::/48: 30x202 0xotro
+victima IPv4 de otra red: {"status":429,"retryAfter":"3588","body":"{\"error\":{\"code\":\"TOO_MANY_REQUESTS\",\"message\":\"Estamos recibiendo muchos pedidos. Probá de nuevo en un rato.\"}}"}
+victima IPv6 de otra red: {"status":429,"retryAfter":"3588"}
+guardados de victimas: 0
+IPv4: 6 /24 x 5: 30x202
+victima IPv4 despues: 429
+=== 1.6 100 simultaneos desde 100 /24: el tope global sigue atomico
+estados: 30x202 70x429
+contador global: 100
+limpieza: pedidos seg-rinv restantes: 0
+
+5 trampas con emails propios: [202,202,202,202,202]
+filas guardadas con esos emails: 0
+contador global: 0
+contadores por red (la trampa si gasta el cupo de su red): [{"key":"access-request:10.211.0.0/24","count":1},{"key":"access-request:10.211.1.0/24","count":1},{"key":"access-request:10.211.2.0/24","count":1},{"key":"access-request:10.211.3.0/24","count":1},{"key":"access-request:10.211.4.0/24","count":1}]
+
+## 2. SEG-INV-02, SEG-INV-05 y SEG-INV-07 en ejecución (r2-admin.mjs, r2b-control.mjs)
+Nota: la corrida de r2b tenía además una línea que volvía a poner can_own_business=true al super-admin seg-rinv-admin. Se revirtió enseguida con psql (UPDATE 1) y se quitó del script de abajo. No afecta ningún resultado.
+=== 2.1 SEG-INV-02: sesion de super-admin de 12 h desde que se ingreso
+sesion recien creada: {"status":200,"body":"{\"counts\":{\"nuevo\":0,\"invitado\":0,\"descartado\":0},\"items\":[]}"}
+11h59m: GET: {"status":200,"body":"{\"counts\":{\"nuevo\":0,\"invitado\":0,\"descartado\":0},\"items\":[]}"}
+11h59m: POST invitar: {"status":201,"body":"{\"id\":\"462c3a8a-a341-467d-b915-0e1c1dfa9395\",\"email\":\"seg-rinv-own0@example.com\",\"hasAccount\":false,\"expiresAt\":\"2026-12-27T17:31:23.998-03:00\"}"}
+12h01m: GET: {"status":401,"body":"{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Iniciá sesión para continuar.\"}}"}
+12h01m: POST invitar: {"status":401,"body":"{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Iniciá sesión para continuar.\"}}"}
+12h01m: POST cancelar: {"status":401,"body":"{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Iniciá sesión para continuar.\"}}"}
+renovacion de Better Auth: expires_at se extiende pero created_at no cambia: {"expiresExtendida":true,"createdIgual":true}
+12h01m: /panel/me (fuera de admin la sesion sigue): 200
+invitacion own1 no se creo: 0
+reingreso: pide 2FA: {"status":200,"twoFactorRedirect":true}
+verify-totp: 200
+sesion nueva: GET: {"status":200,"body":"{\"counts\":{\"nuevo\":0,\"invitado\":0,\"descartado\":0},\"items\":[]}"}
+=== 2.2 SEG-INV-05: el super-admin no puede crear negocio aunque tenga can_own_business
+me: {"canCreateBusiness":false,"createBlockedReason":"invitation_required"}
+alta de negocio: {"status":403,"body":"{\"error\":{\"code\":\"OWNER_INVITATION_REQUIRED\",\"message\":\"Para crear un negocio necesitás una invitación.\"}}"}
+negocio no creado: 0
+control: dueno habilitado crea negocio: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"phone\":\"Cargá un teléfono o WhatsApp de contacto\"}}}"}
+=== 2.3 SEG-INV-07: tope global de 200 rechazos auditados por hora
+300 pedidos anonimos desde 15 IP (20 c/u): 300x404 0xotro
+filas de auditoria nuevas: 200
+contadores: [{"key":"admin-denied-global","count":300}]
+una IP nueva tras el tope: 25 pedidos: 25x404
+filas nuevas tras eso: 0
+el dueno sigue viendo 404 en admin: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+el super-admin sigue entrando: 200
+{"adminId":"seg-rinv-7eb4a3d4-acaa-4a73-ad62-9da50d010ab7","ownerId":"seg-rinv-df096b48-02f8-40e5-b1e4-f9de01972437"}
+control: dueno habilitado crea negocio: {"status":201,"body":"{\"id\":\"fae8d1b6-8db0-4ed1-9f9e-fce79aa33be6\",\"slug\":\"seg-rinv-dueno-neg\",\"name\":\"Seg Dueno Neg\",\"category\":\"barberia\",\"d"}
+
+## 3. Cabeceras y títulos del HTML (curl)
+--- GET /ingresar
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+--- GET /ingresar?siguiente=%2Finvitacion-negocio%2FTOKENDEPRUEBA%3Fcontinuar%3D1
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+--- GET /registro
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+--- GET /registro?siguiente=/invitacion/TOKENDEPRUEBA
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+--- GET /invitacion-negocio/TOKENDEPRUEBA
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+X-Robots-Tag: noindex
+--- GET /ingresar/restablecer
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+--- GET /admin
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+--- GET /admin/invitaciones
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+--- <title> y meta referrer en el HTML
+/admin: <title>BENi</title> 
+/admin/invitaciones: <title>BENi</title> 
+/ingresar: <title>Ingresar · BENi</title> 
+/registro: <title>Solicitar acceso · BENi</title> 
+/no-existe-seg-xyz: <title>No encontramos este negocio · BENi</title> 
+/panel: <title>Panel · BENi</title> 
+--- textos de admin en el HTML estatico de /admin
+
+## 4. Navegador real (b1-navegador.mjs): SEG-INV-06, SEG-INV-02 sin mock, SEG-INV-04 y /registro
+=== B1 SEG-INV-06: /admin para anonimo, dueno y super-admin (titulo y texto visibles)
+anonimo /admin: {"url":"/ingresar?siguiente=%2Fadmin","titulo":"Ingresar · BENi","texto":"Saltar al contenido BENi Ingresá a tu panel Email Contraseña ¿Te olvidaste la contraseña? Ingresar ¿No tenés cuenta? Solicitar acceso"}
+anonimo /admin/invitaciones: {"url":"/ingresar?siguiente=%2Fadmin%2Finvitaciones","titulo":"Ingresar · BENi","texto":"Saltar al contenido BENi Ingresá a tu panel Email Contraseña ¿Te olvidaste la contraseña? Ingresar ¿No tenés cuenta? Solicitar acceso"}
+dueno /admin: {"url":"/admin","titulo":"No encontramos este negocio · BENi","texto":"No encontramos este negocio Revisá que la dirección esté bien escrita. Si te pasaron el link, pedilo de nuevo. Turnos online con BENi"}
+dueno /admin/invitaciones: {"url":"/admin/invitaciones","titulo":"No encontramos este negocio · BENi","texto":"No encontramos este negocio Revisá que la dirección esté bien escrita. Si te pasaron el link, pedilo de nuevo. Turnos online con BENi"}
+super-admin /admin: {"url":"/admin","titulo":"Pedidos de acceso · BENi","texto":"Saltar al contenido BENi ADMINISTRACIÓN Cerrar sesión Pedidos de acceso Invitaciones Pedidos de acceso Gente que completó el formulario de Solicitar acceso. Nuevos 0 Invitados 0 Descartados 0 No hay p"}
+super-admin /admin/invitaciones: {"url":"/admin/invitaciones","titulo":"Invitaciones · BENi","texto":"Saltar al contenido BENi ADMINISTRACIÓN Cerrar sesión Pedidos de acceso Invitaciones Invitaciones Invitá a un dueño por email o reenviá las que todavía no aceptaron. Invitar por email Invitaciones pen"}
+control: 404 general /no-existe-seg-xyz: {"titulo":"No encontramos este negocio · BENi","texto":"No encontramos este negocio Revisá que la dirección esté bien escrita. Si te pasaron el link, pedilo de nuevo. Turnos online con BENi"}
+=== B2 SEG-INV-02 en el navegador: sesion de admin vencida real (sin mock) y POST de invitar
+antes: {"url":"/admin/invitaciones","titulo":"Invitaciones · BENi"}
+despues: {"url":"/ingresar?siguiente=%2Fadmin%2Finvitaciones","titulo":"Ingresar · BENi","posts":["401 /api/v1/admin/owner-invitations","200 /api/auth/sign-out"],"texto":"Saltar al contenido BENi Ingresá a tu panel Email Contraseña ¿Te olvidaste la contraseña? Ingresar ¿No tenés cuenta? Solicitar acceso"}
+invitacion no creada: 0
+sesiones vigentes del admin tras salir: 0
+=== B3 SEG-INV-04: /ingresar y /registro con ?siguiente= y token, en el navegador
+/ingresar: {"referrerPolicy":"no-referrer","cacheControl":"no-store","pedidos":20,"pedidosConReferer":0,"externos":[],"storage":"{\"l\":[],\"s\":[]}"}
+/registro: {"referrerPolicy":"no-referrer","cacheControl":"no-store","pedidos":19,"pedidosConReferer":0,"externos":[],"storage":"{\"l\":[],\"s\":[]}"}
+{"sa2":"seg-rinv-7f922945-0004-4c16-bb5e-b99eb6e81c14"}
+
+## 5. Regresión en ejecución (r4-regresion.mjs)
+=== 4.1 Registro cerrado
+sign-up sin invitacion: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}"}
+sign-up email de dueno existente: {"status":403,"body":"{\"code\":\"INVITATION_REQUIRED\",\"message\":\"Para crear una cuenta necesitás una invitación.\"}"}
+cuenta creada: 0
+=== 4.2 Invitacion de dueno completa
+invitar: {"status":201,"body":"{\"id\":\"d92ef164-9d8e-4c95-8ca8-8e92bb4fdbf1\",\"email\":\"seg-rinv-own2@example.com\",\"hasAccount\":false,\"expiresAt\":\"2026-12-27T17:33:38.353-03:"}
+token 43 base64url: true
+preview: {"status":200,"body":"{\"email\":\"seg-rinv-own2@example.com\",\"name\":null,\"hasAccount\":false,\"businessName\":null,\"category\":null}"}
+preview token inventado: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+activate sin Origin: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+activate Origin ajeno: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+activate: {"status":200,"cookie":["better-auth.session_token=<token>; Path=/; Expires=Sat, 02 Jan 2027 20:33:40 GMT; Max-Age=604800; HttpOnly; SameSite=lax"]}
+cuenta: [{"email":"seg-rinv-own2@example.com","email_verified":true,"can_own_business":true,"is_super_admin":false}]
+link reutilizado: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+=== 4.3 Guard de admin, IDOR y CSRF
+dueno GET admin: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+dueno cancela invitacion real: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+sigue pendiente: pendiente
+admin sin Origin: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+admin text/plain: {"status":415,"body":"{\"error\":{\"code\":\"UNSUPPORTED_MEDIA_TYPE\",\"message\":\"El pedido tiene que ser application/json.\"}}"}
+super-admin con solo contrasena: sign-in: {"status":200,"twoFactorRedirect":true}
+super-admin con solo contrasena: admin: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"No encontramos lo que buscás.\"}}"}
+=== 4.4 Pedido de acceso normal y no se manda email a quien pide
+pedido: {"status":202,"body":"{}"}
+guardado: 1
+emails a quien pidio: 0
+admin lo ve: true
+sin Origin: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+campo extra: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"isAdmin\":\"Campo no permitido\"}}}"}
+=== 4.5 Reserva publica y ingreso de dueno (regresion general)
+pagina demo: 200
+API publica: 200
+dueno /panel/me: 200
+outbox desde 2026-12-26T20-33-38-341Z
+
+## 6. Suites, dependencias y log
+- `npx vitest run src/server/security/client-ip.test.ts`: 1 archivo, 9 pruebas pasan.
+- `npm run test` (unit): 19 archivos, 278 pruebas pasan.
+- `npm run test:db` (5434): 20 archivos, 498 pruebas pasan (321 s).
+- `npm audit`: 4 moderate (las mismas de D-59, esbuild vía drizzle-kit). `git diff ba34746..HEAD -- package.json package-lock.json`: sin cambios.
+- Búsqueda de secretos en `git diff ba34746..HEAD` (fuera de docs/): sin coincidencias.
+- Log completo del servidor (5 líneas, solo arranque): 0 cadenas de 43 caracteres, 0 emails, 0 rutas de invitación.
+
+## 7. Limpieza
+- `drop database beni_seg_reinv` (todas las filas seg-rinv-* y seg-rbf-* estaban ahí).
+- Outbox: borrados los 2 emails de esta sesión (2026-12-26T20-31-24-026Z-a8a40f18… y 2026-12-26T20-33-38-384Z-f610e15d…, ambos a seg-rinv-*). Quedan 0 con "seg-rinv".
+- `next start` PID 13716 parado (taskkill /T). `docker compose --profile test down` en el proyecto beni-wt: contenedores eliminados, volúmenes conservados.
+- No se tocó el checkout principal, el 3100, el 5435 ni supabase_*. Las bases beni, beni_qa y beni_be_e2e del volumen 5433 no se tocaron.
+
+# Scripts usados
+
+===== lib.mjs
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend";
+const nm = (p) => import(pathToFileURL(`${WT}/node_modules/${p}`).href);
+const postgres = (await nm("postgres/src/index.js")).default;
+const { hashPassword } = await nm("better-auth/dist/crypto/index.mjs");
+export const BASE = "http://127.0.0.1:3120";
+export const sql = postgres("postgres://beni:beni_dev_only@localhost:5433/beni_seg_reinv", { max: 4, onnotice: () => {} });
+export const PASS = "seg-inv-clave-de-prueba-77";
+export const OUTBOX = `${WT}/.data/outbox`;
+let netSeq = Math.floor(Math.random() * 200) * 50;
+export const nextIp = () => { const n = netSeq++; return `10.${90 + Math.floor(n / 250) % 60}.${n % 250}.7`; };
+export const out = (label, value) => console.log(`${label}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+export const redactTok = (s) => String(s).replace(/(invitacion-negocio\/|owner-invitations\/|invitacion\/)[A-Za-z0-9_-]{20,}/g, "$1<token>");
+
+export class Actor {
+  constructor(email) { this.email = email; this.cookies = new Map(); this.ip = nextIp(); }
+  cookieHeader() { return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "); }
+  absorb(res) {
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(";"); const i = pair.indexOf("=");
+      const k = pair.slice(0, i), v = pair.slice(i + 1);
+      if (/max-age=0/i.test(c) || v === "") this.cookies.delete(k); else this.cookies.set(k, v);
+    }
+  }
+  async api(method, path, { body, origin = BASE, type = "application/json", headers = {}, ip = this.ip, raw = false } = {}) {
+    const h = { "x-real-ip": ip, ...headers };
+    if (this.cookies.size) h.cookie = this.cookieHeader();
+    if (origin) h.origin = origin;
+    if (body !== undefined) h["content-type"] = type;
+    const t0 = performance.now();
+    const r = await fetch(BASE + path, { method, headers: h, redirect: "manual", body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+    const ms = Math.round(performance.now() - t0);
+    this.absorb(r);
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch {}
+    return { status: r.status, json, text, ms, headers: r.headers };
+  }
+  signIn(password = PASS) { return this.api("POST", "/api/auth/sign-in/email", { body: { email: this.email, password } }); }
+}
+
+export async function createAccount({ email, name = "Seg Prueba", password = PASS, canOwnBusiness = true, emailVerified = true, isSuperAdmin = false }) {
+  const id = `seg-rinv-${randomUUID()}`;
+  const hash = await hashPassword(password);
+  await sql`insert into "user" (id, name, email, email_verified, can_own_business, is_super_admin)
+    values (${id}, ${name}, ${email.toLowerCase()}, ${emailVerified}, ${canOwnBusiness}, ${isSuperAdmin})`;
+  await sql`insert into account (id, account_id, provider_id, user_id, password, updated_at)
+    values (${randomUUID()}, ${id}, 'credential', ${id}, ${hash}, now())`;
+  return id;
+}
+
+export function totpFromUri(totpURI, atMs = Date.now()) {
+  const secret = new URL(totpURI).searchParams.get("secret");
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(atMs / 30000)));
+  const d = createHmac("sha1", key).update(counter).digest(); const o = d.at(-1) & 0x0f;
+  return String((d.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, "0");
+}
+
+export async function createSuperAdmin(actor) {
+  actor.userId = await createAccount({ email: actor.email, canOwnBusiness: false, isSuperAdmin: true });
+  const s = await actor.signIn(); if (s.status !== 200) throw new Error("signin " + s.text);
+  const en = await actor.api("POST", "/api/auth/two-factor/enable", { body: { password: PASS } });
+  if (en.status !== 200) throw new Error("enable " + en.text);
+  const v = await actor.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: totpFromUri(en.json.totpURI) } });
+  if (v.status !== 200) throw new Error("verify " + v.text);
+  return { totpURI: en.json.totpURI, backupCodes: en.json.backupCodes };
+}
+
+export const sha256 = (t) => createHash("sha256").update(t).digest("hex");
+export const randTok = () => randomBytes(32).toString("base64url");
+
+/** Emails del outbox escritos despues de `since` para `to`. */
+export function outboxFor(to, since) {
+  return readdirSync(OUTBOX).filter((f) => f > since).map((f) => ({ f, m: JSON.parse(readFileSync(`${OUTBOX}/${f}`, "utf8")) }))
+    .filter(({ m }) => JSON.stringify(m.to ?? m).toLowerCase().includes(to.toLowerCase()));
+}
+export const outboxStamp = () => new Date().toISOString().replace(/[:.]/g, "-");
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+
+===== r1-tope.mjs
+import { Actor, sql, out, sleep } from "./lib.mjs";
+const reset = () => sql`delete from app_rate_limit where key like 'access-request%'`;
+const globalCount = async () => (await sql`select count from app_rate_limit where key='access-request-global'`)[0]?.count ?? 0;
+let n = 0;
+const req = (ip, { trap = false, email } = {}) => new Actor("x@example.com").api("POST", "/api/v1/access-requests", {
+  ip, body: { name: "Seg Reaudit", email: email ?? `seg-rinv-ar${n++}@example.com`, businessName: "Seg Negocio", category: "barberia", ...(trap ? { website: "http://spam.example" } : {}) },
+});
+const st = (rs) => rs.map((r) => r.status).join(",");
+
+await reset();
+console.log("=== 1.1 Limite por red IPv4 /24 (5 por hora)");
+const a = []; for (let i = 0; i < 6; i++) a.push(await req("10.201.1.10"));
+out("10.201.1.10 x6", st(a));
+out("10.201.1.99 (misma /24)", (await req("10.201.1.99")).status);
+out("10.201.1.250 (misma /24)", (await req("10.201.1.250")).status);
+out("10.201.2.10 (otra /24)", (await req("10.201.2.10")).status);
+out("filas de limite por red", await sql`select key, count from app_rate_limit where key like 'access-request:%' order by key`);
+
+console.log("=== 1.2 Limite por red IPv6 /64 y formas equivalentes");
+await reset();
+const v6 = [];
+for (const ip of ["2001:db8:aa:1::1", "2001:db8:aa:1:ffff:ffff:ffff:ffff", "2001:DB8:AA:1:0:0:0:5", "2001:0db8:00aa:0001::9", "2001:db8:aa:1::a", "2001:db8:aa:1::b"]) v6.push(`${ip}=${(await req(ip)).status}`);
+out("6 IP de 2001:db8:aa:1::/64 (mayusculas, ceros, completas)", v6);
+out("2001:db8:aa:2::1 (otra /64 de la misma /48)", (await req("2001:db8:aa:2::1")).status);
+await reset();
+const m = [];
+for (const ip of ["10.202.5.1", "::ffff:10.202.5.2", "::ffff:a ca:503".replace(" ", ""), "::FFFF:10.202.5.4", "0:0:0:0:0:ffff:10.202.5.5", "10.202.5.6"]) m.push(`${ip}=${(await req(ip)).status}`);
+out("IPv4 10.202.5.0/24 escrita como IPv4 e IPv6 mapeada", m);
+out("claves", await sql`select key, count from app_rate_limit where key like 'access-request:%' order by key`);
+const zone = await req("fe80::1%eth0"); const zone2 = await req("fe80::2%eth1");
+out("con zona (%eth0 / %eth1)", [zone.status, zone2.status]);
+out("encabezado no IP / ausente -> clave 'desconocida'", [(await req("no-es-ip")).status]);
+out("claves finales", await sql`select key, count from app_rate_limit where key like 'access-request:%' order by key`);
+
+console.log("=== 1.3 La trampa no gasta el tope global (40 trampas desde 40 /24 distintas)");
+await reset();
+const trapRes = await Promise.all(Array.from({ length: 40 }, (_, i) => req(`10.203.${i}.1`, { trap: true })));
+out("estados (todos)", [...new Set(trapRes.map((r) => `${r.status} ${r.text}`))]);
+out("tope global tras 40 trampas", await globalCount());
+out("filas guardadas de las trampas", (await sql`select count(*)::int n from access_request where email = any(${trapRes.map((_, i) => "x")})`)[0].n);
+const legit = await req("10.204.0.1", { email: "seg-rinv-legit1@example.com" });
+out("pedido legitimo despues", { status: legit.status, body: legit.text, guardado: (await sql`select count(*)::int n from access_request where email='seg-rinv-legit1@example.com'`)[0].n, global: await globalCount() });
+
+console.log("=== 1.4 Trampa vs normal: mismas cabeceras y tiempos (10 intercalados, redes distintas)");
+await reset();
+const t = { normal: [], trampa: [] }; const hdr = {};
+for (let i = 0; i < 10; i++) {
+  const r1 = await req(`10.205.${i}.1`); t.normal.push(r1.ms); hdr.normal = [...r1.headers.keys()].sort().join(",");
+  const r2 = await req(`10.206.${i}.1`, { trap: true }); t.trampa.push(r2.ms); hdr.trampa = [...r2.headers.keys()].sort().join(",");
+}
+const p = (a) => { const s = [...a].sort((x, y) => x - y); return { min: s[0], p50: s[5], max: s.at(-1) }; };
+out("ms normal", p(t.normal)); out("ms trampa", p(t.trampa)); out("mismas cabeceras", hdr.normal === hdr.trampa);
+
+console.log("=== 1.5 Costo de agotar el tope (30/h): 6 /64 de UNA sola /48 x 5 pedidos");
+await reset(); await sql`delete from access_request where email like 'seg-rinv-%'`;
+const exh = [];
+for (let net = 0; net < 6; net++) for (let i = 0; i < 5; i++) exh.push((await req(`2001:db8:bb:${net}::${i + 1}`)).status);
+out("30 pedidos desde 2001:db8:bb::/48", `${exh.filter((s) => s === 202).length}x202 ${exh.filter((s) => s !== 202).length}xotro`);
+const victim4 = await req("10.207.0.1", { email: "seg-rinv-victima4@example.com" });
+const victim6 = await req("2001:db8:cc:1::1", { email: "seg-rinv-victima6@example.com" });
+out("victima IPv4 de otra red", { status: victim4.status, retryAfter: victim4.headers.get("retry-after"), body: victim4.text });
+out("victima IPv6 de otra red", { status: victim6.status, retryAfter: victim6.headers.get("retry-after") });
+out("guardados de victimas", (await sql`select count(*)::int n from access_request where email like 'seg-rinv-victima%'`)[0].n);
+await reset();
+const exh4 = [];
+for (let net = 0; net < 6; net++) for (let i = 0; i < 5; i++) exh4.push((await req(`10.208.${net}.${i + 1}`)).status);
+out("IPv4: 6 /24 x 5", `${exh4.filter((s) => s === 202).length}x202`);
+out("victima IPv4 despues", (await req("10.209.0.1")).status);
+
+console.log("=== 1.6 100 simultaneos desde 100 /24: el tope global sigue atomico");
+await reset();
+const par = await Promise.all(Array.from({ length: 100 }, (_, i) => req(`10.210.${i}.1`)));
+out("estados", `${par.filter((r) => r.status === 202).length}x202 ${par.filter((r) => r.status === 429).length}x429`);
+out("contador global", await globalCount());
+
+await reset(); await sql`delete from access_request where email like 'seg-rinv-%'`;
+out("limpieza: pedidos seg-rinv restantes", (await sql`select count(*)::int n from access_request where email like 'seg-rinv-%'`)[0].n);
+await sql.end();
+
+===== r1b-trampa.mjs
+import { Actor, sql, out } from "./lib.mjs";
+await sql`delete from app_rate_limit where key like 'access-request%'`;
+const emails = Array.from({ length: 5 }, (_, i) => `seg-rinv-trampa${i}@example.com`);
+const rs = await Promise.all(emails.map((email, i) => new Actor("x@example.com").api("POST", "/api/v1/access-requests", { ip: `10.211.${i}.1`, body: { name: "Seg Trampa", email, businessName: "Seg Negocio", category: "barberia", website: "x" } })));
+out("5 trampas con emails propios", rs.map((r) => r.status));
+out("filas guardadas con esos emails", (await sql`select count(*)::int n from access_request where email = any(${emails})`)[0].n);
+out("contador global", (await sql`select count from app_rate_limit where key='access-request-global'`)[0]?.count ?? 0);
+out("contadores por red (la trampa si gasta el cupo de su red)", await sql`select key, count from app_rate_limit where key like 'access-request:%' order by key`);
+await sql`delete from app_rate_limit where key like 'access-request%'`;
+await sql.end();
+
+===== r2-admin.mjs
+import { Actor, sql, out, createAccount, createSuperAdmin, totpFromUri, PASS, sleep } from "./lib.mjs";
+const show = (r) => ({ status: r.status, body: r.text.slice(0, 160) });
+const admin = new Actor("seg-rinv-admin@example.com");
+const { totpURI } = await createSuperAdmin(admin);
+const sess = async () => (await sql`select id, created_at, updated_at, expires_at, two_factor_verified from session where user_id=${admin.userId} and two_factor_verified order by created_at desc limit 1`)[0];
+
+console.log("=== 2.1 SEG-INV-02: sesion de super-admin de 12 h desde que se ingreso");
+let s = await sess();
+out("sesion recien creada", show(await admin.api("GET", "/api/v1/admin/access-requests")));
+await sql`update session set created_at = now() - interval '11 hours 59 minutes' where id=${s.id}`;
+out("11h59m: GET", show(await admin.api("GET", "/api/v1/admin/access-requests")));
+out("11h59m: POST invitar", show(await admin.api("POST", "/api/v1/admin/owner-invitations", { body: { email: "seg-rinv-own0@example.com" } })));
+await sql`update session set created_at = now() - interval '12 hours 1 minute', updated_at = now() - interval '2 days', expires_at = now() + interval '5 days' where id=${s.id}`;
+const before = await sess();
+out("12h01m: GET", show(await admin.api("GET", "/api/v1/admin/access-requests")));
+out("12h01m: POST invitar", show(await admin.api("POST", "/api/v1/admin/owner-invitations", { body: { email: "seg-rinv-own1@example.com" } })));
+out("12h01m: POST cancelar", show(await admin.api("POST", "/api/v1/admin/owner-invitations/00000000-0000-4000-8000-000000000001/cancel", { body: { reason: "x" } })));
+const after = await sess();
+out("renovacion de Better Auth: expires_at se extiende pero created_at no cambia", { expiresExtendida: after.expires_at > before.expires_at, createdIgual: +after.created_at === +before.created_at });
+out("12h01m: /panel/me (fuera de admin la sesion sigue)", (await admin.api("GET", "/api/v1/panel/me")).status);
+out("invitacion own1 no se creo", (await sql`select count(*)::int n from owner_invitation where email='seg-rinv-own1@example.com'`)[0].n);
+const re = await admin.signIn();
+out("reingreso: pide 2FA", { status: re.status, twoFactorRedirect: re.json?.twoFactorRedirect ?? null });
+const v = await admin.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: totpFromUri(totpURI) } });
+out("verify-totp", v.status);
+out("sesion nueva: GET", show(await admin.api("GET", "/api/v1/admin/access-requests")));
+
+console.log("=== 2.2 SEG-INV-05: el super-admin no puede crear negocio aunque tenga can_own_business");
+await sql`update "user" set can_own_business = true where id=${admin.userId}`;
+out("me", (await admin.api("GET", "/api/v1/panel/me")).json && { canCreateBusiness: (await admin.api("GET", "/api/v1/panel/me")).json.canCreateBusiness, createBlockedReason: (await admin.api("GET", "/api/v1/panel/me")).json.createBlockedReason });
+out("alta de negocio", show(await admin.api("POST", "/api/v1/panel/business", { body: { name: "Seg Admin Neg", slug: "seg-rinv-admin-neg", category: "barberia" } })));
+out("negocio no creado", (await sql`select count(*)::int n from business where slug='seg-rinv-admin-neg'`)[0].n);
+await sql`update "user" set can_own_business = false where id=${admin.userId}`;
+const ownerId = await createAccount({ email: "seg-rinv-dueno@example.com" });
+const owner = new Actor("seg-rinv-dueno@example.com"); await owner.signIn();
+out("control: dueno habilitado crea negocio", show(await owner.api("POST", "/api/v1/panel/business", { body: { name: "Seg Dueno Neg", slug: "seg-rinv-dueno-neg", category: "barberia" } })));
+
+console.log("=== 2.3 SEG-INV-07: tope global de 200 rechazos auditados por hora");
+await sql`delete from app_rate_limit where key like 'admin-denied%'`;
+const auditBefore = (await sql`select count(*)::int n from admin_audit_log where action='admin.access_denied'`)[0].n;
+const st = [];
+for (let net = 0; net < 15; net++) {
+  const rs = await Promise.all(Array.from({ length: 20 }, () => new Actor("x@example.com").api("GET", "/api/v1/admin/access-requests", { ip: `10.220.${net}.1` })));
+  st.push(...rs.map((r) => r.status));
+}
+const auditAfter = (await sql`select count(*)::int n from admin_audit_log where action='admin.access_denied'`)[0].n;
+out("300 pedidos anonimos desde 15 IP (20 c/u)", `${st.filter((x) => x === 404).length}x404 ${st.filter((x) => x !== 404).length}xotro`);
+out("filas de auditoria nuevas", auditAfter - auditBefore);
+out("contadores", await sql`select key, count from app_rate_limit where key = 'admin-denied-global'`);
+const extra = []; for (let i = 0; i < 25; i++) extra.push((await new Actor("x@example.com").api("GET", "/api/v1/admin/access-requests", { ip: "10.221.0.1" })).status);
+out("una IP nueva tras el tope: 25 pedidos", `${extra.filter((x) => x === 404).length}x404`);
+out("filas nuevas tras eso", (await sql`select count(*)::int n from admin_audit_log where action='admin.access_denied'`)[0].n - auditAfter);
+out("el dueno sigue viendo 404 en admin", show(await owner.api("GET", "/api/v1/admin/access-requests")));
+out("el super-admin sigue entrando", (await admin.api("GET", "/api/v1/admin/access-requests")).status);
+await sql`delete from app_rate_limit where key like 'admin-denied%'`;
+console.log(JSON.stringify({ adminId: admin.userId, ownerId }));
+await sql.end();
+
+===== r2b-control.mjs
+import { Actor, sql, out } from "./lib.mjs";
+const owner = new Actor("seg-rinv-dueno@example.com"); await owner.signIn();
+const r = await owner.api("POST", "/api/v1/panel/business", { body: { name: "Seg Dueno Neg", slug: "seg-rinv-dueno-neg", category: "barberia", phone: "+5491155551234" } });
+out("control: dueno habilitado crea negocio", { status: r.status, body: r.text.slice(0, 120) });
+await sql.end();
+
+===== b1-navegador.mjs
+import { pathToFileURL } from "node:url";
+import { Actor, sql, out, createSuperAdmin, BASE, randTok, sleep } from "./lib.mjs";
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend/node_modules/";
+const { chromium } = await import(pathToFileURL(WT + "playwright-core/index.mjs").href);
+const browser = await chromium.launch({ headless: true });
+const ctxWith = async (actor) => {
+  const ctx = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": actor?.ip ?? "10.230.0.1" } });
+  if (actor) await ctx.addCookies([...actor.cookies].map(([name, value]) => ({ name, value, url: BASE })));
+  return ctx;
+};
+const visible = async (page) => (await page.locator("body").innerText()).replace(/\s+/g, " ").trim().slice(0, 200);
+
+console.log("=== B1 SEG-INV-06: /admin para anonimo, dueno y super-admin (titulo y texto visibles)");
+const owner = new Actor("seg-rinv-dueno@example.com"); await owner.signIn();
+const sa = new Actor("seg-rinv-admin3@example.com"); await createSuperAdmin(sa);
+for (const [who, actor] of [["anonimo", null], ["dueno", owner], ["super-admin", sa]]) {
+  const ctx = await ctxWith(actor); const page = await ctx.newPage();
+  for (const path of ["/admin", "/admin/invitaciones"]) {
+    await page.goto(BASE + path); await page.waitForLoadState("networkidle"); await sleep(300);
+    out(`${who} ${path}`, { url: page.url().replace(BASE, ""), titulo: await page.title(), texto: await visible(page) });
+  }
+  await ctx.close();
+}
+const ref = await (await ctxWith(null)).newPage(); await ref.goto(BASE + "/no-existe-seg-xyz"); await ref.waitForLoadState("networkidle");
+out("control: 404 general /no-existe-seg-xyz", { titulo: await ref.title(), texto: await visible(ref) });
+
+console.log("=== B2 SEG-INV-02 en el navegador: sesion de admin vencida real (sin mock) y POST de invitar");
+{
+  const ctx = await ctxWith(sa); const page = await ctx.newPage();
+  await page.goto(BASE + "/admin/invitaciones"); await page.waitForLoadState("networkidle");
+  out("antes", { url: page.url().replace(BASE, ""), titulo: await page.title() });
+  await page.getByRole("button", { name: "Invitar por email" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Invitar por email" });
+  await dialogo.getByLabel("Email").fill("seg-rinv-vencida3@example.com");
+  await sql`update session set created_at = now() - interval '12 hours 1 minute' where user_id=${sa.userId} and two_factor_verified`;
+  const posts = [];
+  page.on("response", (r) => { if (r.request().method() === "POST") posts.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
+  await page.waitForURL(/\/ingresar/, { timeout: 15000 }).catch(() => {});
+  await page.waitForLoadState("networkidle");
+  out("despues", { url: page.url().replace(BASE, ""), titulo: await page.title(), posts, texto: await visible(page) });
+  out("invitacion no creada", (await sql`select count(*)::int n from owner_invitation where email='seg-rinv-vencida3@example.com'`)[0].n);
+  out("sesiones vigentes del admin tras salir", (await sql`select count(*)::int n from session where user_id=${sa.userId} and expires_at > now()`)[0].n);
+  await ctx.close();
+}
+
+console.log("=== B3 SEG-INV-04: /ingresar y /registro con ?siguiente= y token, en el navegador");
+for (const path of [`/ingresar?siguiente=${encodeURIComponent(`/invitacion-negocio/${randTok()}?continuar=1`)}`, `/registro?siguiente=/invitacion/${randTok()}`]) {
+  const ctx = await ctxWith(null); const page = await ctx.newPage();
+  const refs = []; page.on("request", (r) => refs.push(r.headers()["referer"] ?? ""));
+  const resp = await page.goto(BASE + path); await page.waitForLoadState("networkidle");
+  const h = resp.headers();
+  out(path.split("?")[0], {
+    referrerPolicy: h["referrer-policy"], cacheControl: h["cache-control"],
+    pedidos: refs.length, pedidosConReferer: refs.filter(Boolean).length,
+    externos: await page.evaluate(() => [...new Set(performance.getEntriesByType("resource").map((e) => new URL(e.name).origin))].filter((o) => o !== location.origin)),
+    storage: await page.evaluate(() => JSON.stringify({ l: Object.keys(localStorage), s: Object.keys(sessionStorage) })),
+  });
+  await ctx.close();
+}
+await browser.close();
+console.log(JSON.stringify({ sa2: sa.userId }));
+await sql.end();
+
+===== r4-regresion.mjs
+import { Actor, sql, out, createSuperAdmin, PASS, randTok, outboxFor, outboxStamp, sleep, redactTok } from "./lib.mjs";
+const show = (r) => ({ status: r.status, body: redactTok(r.text).slice(0, 140) });
+const anon = () => new Actor("anon@example.com");
+
+console.log("=== 4.1 Registro cerrado");
+out("sign-up sin invitacion", show(await anon().api("POST", "/api/auth/sign-up/email", { body: { name: "Seg", email: "seg-rinv-nuevo@example.com", password: PASS, isSuperAdmin: true, canOwnBusiness: true } })));
+out("sign-up email de dueno existente", show(await anon().api("POST", "/api/auth/sign-up/email", { body: { name: "Seg", email: "seg-rinv-dueno@example.com", password: PASS } })));
+out("cuenta creada", (await sql`select count(*)::int n from "user" where email='seg-rinv-nuevo@example.com'`)[0].n);
+
+console.log("=== 4.2 Invitacion de dueno completa");
+const admin = new Actor("seg-rinv-admin4@example.com"); await createSuperAdmin(admin);
+const since = outboxStamp();
+const inv = await admin.api("POST", "/api/v1/admin/owner-invitations", { body: { email: "Seg-Rinv-Own2@Example.com" } });
+out("invitar", show(inv));
+await sleep(400);
+const mail = outboxFor("seg-rinv-own2@example.com", since).at(-1).m;
+const token = (mail.text ?? mail.html).match(/invitacion-negocio\/([A-Za-z0-9_-]+)/)[1];
+out("token 43 base64url", /^[A-Za-z0-9_-]{43}$/.test(token));
+out("preview", show(await anon().api("GET", `/api/v1/owner-invitations/${token}`)));
+out("preview token inventado", show(await anon().api("GET", `/api/v1/owner-invitations/${randTok()}`)));
+out("activate sin Origin", show(await anon().api("POST", `/api/v1/owner-invitations/${token}/activate`, { origin: null, body: { name: "Own", password: PASS } })));
+out("activate Origin ajeno", show(await anon().api("POST", `/api/v1/owner-invitations/${token}/activate`, { origin: "http://evil.example", body: { name: "Own", password: PASS } })));
+const act = await anon().api("POST", `/api/v1/owner-invitations/${token}/activate`, { body: { name: "Own", password: PASS, email: "seg-rinv-intruso@example.com", isSuperAdmin: true } });
+out("activate", { status: act.status, cookie: act.headers.getSetCookie().map((c) => c.replace(/=[^;]+/, "=<token>")) });
+out("cuenta", await sql`select email, email_verified, can_own_business, is_super_admin from "user" where email in ('seg-rinv-own2@example.com','seg-rinv-intruso@example.com')`);
+out("link reutilizado", show(await anon().api("POST", `/api/v1/owner-invitations/${token}/activate`, { body: { name: "X", password: PASS } })));
+
+console.log("=== 4.3 Guard de admin, IDOR y CSRF");
+const owner = new Actor("seg-rinv-dueno@example.com"); await owner.signIn();
+const [pend] = await sql`select id from owner_invitation where status='pendiente' limit 1`;
+out("dueno GET admin", show(await owner.api("GET", "/api/v1/admin/owner-invitations")));
+out("dueno cancela invitacion real", show(await owner.api("POST", `/api/v1/admin/owner-invitations/${pend.id}/cancel`, { body: { reason: "prueba seg" } })));
+out("sigue pendiente", (await sql`select status from owner_invitation where id=${pend.id}`)[0].status);
+out("admin sin Origin", show(await admin.api("POST", "/api/v1/admin/owner-invitations", { origin: null, body: { email: "seg-rinv-x@example.com" } })));
+out("admin text/plain", show(await admin.api("POST", "/api/v1/admin/owner-invitations", { type: "text/plain", body: JSON.stringify({ email: "seg-rinv-x@example.com" }) })));
+const pw = new Actor("seg-rinv-admin5@example.com"); await createSuperAdmin(pw);
+const onlyPw = new Actor("seg-rinv-admin5@example.com"); const s = await onlyPw.signIn();
+out("super-admin con solo contrasena: sign-in", { status: s.status, twoFactorRedirect: s.json?.twoFactorRedirect });
+out("super-admin con solo contrasena: admin", show(await onlyPw.api("GET", "/api/v1/admin/access-requests")));
+
+console.log("=== 4.4 Pedido de acceso normal y no se manda email a quien pide");
+const s2 = outboxStamp();
+const ar = await anon().api("POST", "/api/v1/access-requests", { body: { name: "Seg Pedido", email: "seg-rinv-pedido@example.com", businessName: "Seg Barber", category: "barberia" } });
+out("pedido", show(ar));
+await sleep(400);
+out("guardado", (await sql`select count(*)::int n from access_request where email='seg-rinv-pedido@example.com'`)[0].n, );
+out("emails a quien pidio", outboxFor("seg-rinv-pedido@example.com", s2).length);
+out("admin lo ve", (await admin.api("GET", "/api/v1/admin/access-requests")).json.items.some((i) => i.email === "seg-rinv-pedido@example.com"));
+out("sin Origin", show(await anon().api("POST", "/api/v1/access-requests", { origin: null, body: { name: "Seg Pedido", email: "seg-rinv-p2@example.com", businessName: "Seg Barber", category: "barberia" } })));
+out("campo extra", show(await anon().api("POST", "/api/v1/access-requests", { body: { name: "Seg Pedido", email: "seg-rinv-p3@example.com", businessName: "Seg Barber", category: "barberia", isAdmin: true } })));
+
+console.log("=== 4.5 Reserva publica y ingreso de dueno (regresion general)");
+out("pagina demo", (await anon().api("GET", "/demo-barberia")).status);
+out("API publica", (await anon().api("GET", "/api/v1/public/demo-barberia")).status);
+out("dueno /panel/me", (await owner.api("GET", "/api/v1/panel/me")).status);
+console.log("outbox desde", since);
+await sql.end();
+
+===== mig.mjs (migrador usado para la base propia)
+import { pathToFileURL } from "node:url";
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend/node_modules/";
+const nm = (p) => import(pathToFileURL(WT + p).href);
+const postgres = (await nm("postgres/src/index.js")).default;
+const { drizzle } = await nm("drizzle-orm/postgres-js/index.js");
+const { migrate } = await nm("drizzle-orm/postgres-js/migrator.js");
+const sql = postgres(process.env.URL, { max: 1, onnotice: () => {} });
+await migrate(drizzle(sql), { migrationsFolder: process.argv[2] });
+console.log("migrado con", process.argv[2]);
+await sql.end();

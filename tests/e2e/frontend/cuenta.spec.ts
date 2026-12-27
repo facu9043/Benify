@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { registerVerified, type Actor } from "../support/actor";
+import type { Actor } from "../support/actor";
+import { createAccount, registerOwner } from "../support/owners";
 import { openSql, Tracker, type Sql } from "../support/db";
 import { linkIn, waitForMessage } from "../support/outbox";
 import { nuevaPersona, PASSWORD, RUN } from "./ayuda";
@@ -27,19 +28,19 @@ test("ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)", 
   actores.push(persona);
   const page = persona.page;
 
-  const alta = await page.request.post("/api/auth/sign-up/email", {
-    data: { name: "Sin Verificar", email: persona.email, password: PASSWORD },
-    headers: { origin: new URL(baseURL!).origin, "x-real-ip": persona.ip },
-  });
-  expect(alta.status()).toBe(200);
-  tracker.userIds.push((await alta.json()).user.id);
-  tracker.files.push((await waitForMessage(persona.email, "Confirmá tu email")).file);
+  // El registro está cerrado (D-61): la cuenta sin verificar se crea en la base, como una de antes (CA-14.3).
+  tracker.userIds.push(await createAccount(sql, { email: persona.email, name: "Sin Verificar", emailVerified: false }));
 
   await page.goto("/ingresar");
   await page.getByLabel("Email").fill(persona.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page.getByText("Falta confirmar tu email")).toBeVisible();
+
+  // B15: desde el ingreso se puede pedir otra vez el link de verificación.
+  await page.getByRole("button", { name: "Mandarme el link de nuevo" }).click();
+  await expect(page.getByText("Te mandamos un link nuevo. Revisá tu email.")).toBeVisible();
+  tracker.files.push((await waitForMessage(persona.email, "Confirmá tu email")).file);
 
   await page.getByLabel("Contraseña", { exact: true }).fill("otra-clave-incorrecta-1");
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
@@ -63,7 +64,7 @@ test("restablecer la contraseña desde el link del email", async ({ browser, bas
   const persona = await nuevaPersona(browser, baseURL!, "reset", testInfo);
   actores.push(persona);
   await persona.page.goto("/");
-  await registerVerified(persona, tracker, "Reseteo Pantalla");
+  await registerOwner(sql, persona, tracker, "Reseteo Pantalla");
   const page = persona.page;
 
   await page.goto("/ingresar/restablecer");
@@ -94,7 +95,7 @@ test("invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio
   const pro = await nuevaPersona(browser, baseURL!, "inv-pro", testInfo);
   actores.push(dueno, pro);
   await dueno.page.goto("/");
-  await registerVerified(dueno, tracker, "Dueña Invita");
+  await registerOwner(sql, dueno, tracker, "Dueña Invita");
   const b = await dueno.post("/api/v1/panel/business", { name: "Nácar Uñas", slug: `fe-inv-${RUN}`, category: "unas", phone: "11 3333-0000" });
   expect(b.status).toBe(201);
   tracker.businessIds.push(b.json.id);
@@ -105,7 +106,7 @@ test("invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio
   const link = new URL(linkIn(mail));
 
   await pro.page.goto("/");
-  await registerVerified(pro, tracker, "Carolina Díaz");
+  await registerOwner(sql, pro, tracker, "Carolina Díaz", { canOwnBusiness: false });
   await pro.page.goto(link.pathname);
   await expect(pro.page.getByText(`Vas a aceptar con ${pro.email}`)).toBeVisible();
   await pro.page.getByRole("button", { name: "Aceptar la invitación" }).click();

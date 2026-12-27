@@ -1,6 +1,6 @@
 import { and, isNotNull, lt, or, sql } from "drizzle-orm";
 import { db } from "./db/client";
-import { appRateLimit, loginAttempt, rateLimit, session } from "./db/schema";
+import { appRateLimit, loginAttempt, manageToken, rateLimit, session } from "./db/schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const SESSION_METADATA_DAYS = 30;
@@ -24,4 +24,13 @@ export async function purgeRateLimits(now = new Date()) {
   await db.delete(rateLimit).where(lt(rateLimit.lastRequest, cutoff.getTime()));
   await db.delete(appRateLimit).where(lt(appRateLimit.windowStart, cutoff));
   await db.delete(loginAttempt).where(lt(loginAttempt.windowStart, cutoff));
+}
+
+export const EXPIRED_TOKEN_DAYS = 30;
+
+/** I19: los links vencidos hace más de 30 días ya no sirven ni para auditar. */
+export async function purgeManageTokens(now = new Date()) {
+  const cutoff = new Date(now.getTime() - EXPIRED_TOKEN_DAYS * DAY_MS);
+  const deleted = await db.delete(manageToken).where(lt(manageToken.expiresAt, cutoff)).returning({ id: manageToken.id });
+  return { manageTokensDeleted: deleted.length };
 }

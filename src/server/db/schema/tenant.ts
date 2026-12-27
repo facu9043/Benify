@@ -135,6 +135,8 @@ export const timeOff = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     kind: timeOffKind("kind").notNull(),
     reason: text("reason"),
+    // DIR-02. null: bloqueo anterior a la columna o usuario borrado; solo lo quita el dueño.
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [
     unique("time_off_business_id_uk").on(t.businessId, t.id),

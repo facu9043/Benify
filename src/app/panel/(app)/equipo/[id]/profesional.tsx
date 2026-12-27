@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { inviteSchema, updateProfessionalSchema, type ProfessionalDto } from "@/contracts/professionals";
 import type { ServiceDto } from "@/contracts/services";
 import { api, ApiError, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Icono, MensajeOk } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Formulario, Icono, MensajeOk } from "@/ui/components";
 import { formatDay } from "@/ui/format";
 import { ImageUpload } from "@/ui/image-upload";
 import { useResource } from "@/ui/use-resource";
@@ -140,7 +140,7 @@ function Datos({ pro, onSaved }: { pro: ProfessionalDto; onSaved: (p: Profession
       <h2 id="datos" className="text-subheading font-semibold">
         Datos
       </h2>
-      <form className="mt-4 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="mt-4 flex flex-col gap-4" onSubmit={onSubmit}>
         <fieldset disabled={readOnly || pending} className="flex min-w-0 flex-col gap-4">
           <legend className="sr-only">Datos de {pro.displayName}</legend>
           {general ? (
@@ -162,7 +162,7 @@ function Datos({ pro, onSaved }: { pro: ProfessionalDto; onSaved: (p: Profession
             </BotonEnvio>
           )}
         </fieldset>
-      </form>
+      </Formulario>
     </section>
   );
 }
@@ -191,7 +191,7 @@ function Servicios({ pro, services, onSaved }: { pro: ProfessionalDto; services:
 
   return (
     <section aria-labelledby="servicios" className="tarjeta">
-      <form onSubmit={onSubmit} noValidate>
+      <Formulario onSubmit={onSubmit}>
         <fieldset disabled={readOnly || pending} className="grupo-campos">
           <legend id="servicios" className="text-subheading font-semibold">
             ¿Qué servicios hace?
@@ -237,7 +237,7 @@ function Servicios({ pro, services, onSaved }: { pro: ProfessionalDto; services:
             </BotonEnvio>
           )}
         </fieldset>
-      </form>
+      </Formulario>
     </section>
   );
 }
@@ -283,7 +283,7 @@ function Cuenta({ pro }: { pro: ProfessionalDto }) {
             Mandale una invitación por email para que vea su agenda y maneje su horario. No puede tocar precios, servicios ni tu página.
           </p>
           {readOnly ? null : (
-            <form className="mt-4 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+            <Formulario className="mt-4 flex flex-col gap-4" onSubmit={onSubmit}>
               {general ? (
                 <Aviso tipo="error" role="alert">
                   {general}
@@ -303,7 +303,7 @@ function Cuenta({ pro }: { pro: ProfessionalDto }) {
                 <Icono icon={Send} />
                 Mandar invitación
               </BotonEnvio>
-            </form>
+            </Formulario>
           )}
         </>
       )}

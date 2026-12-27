@@ -1,0 +1,483 @@
+Invitaciones de dueños, parte servidor. Rama invitaciones/duenos, 2026-12-26.
+Entorno: Postgres 16 local (beni-wt, 5433 dev / 5434 test). Emails al adaptador outbox. haveIBeenPwned con doble sin red.
+
+
+===== npm run lint =====
+
+> beni@0.1.0 lint
+> eslint
+
+
+
+===== npm run typecheck =====
+
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+
+
+===== npm test (unitarias) =====
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+
+
+ Test Files  18 passed (18)
+      Tests  267 passed (267)
+   Start at  15:23:43
+   Duration  1.07s (import 67%, tests 19%, transform 10%, worker 5%)
+
+
+
+===== npm run test:db -- --reporter=verbose (solo invitaciones, mediciones y resumen) =====
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":267,"reprogramar":261,"cancelar":232}
+ ✓ |db| tests/integration/duenos.test.ts > registro cerrado (CA-01) > sin invitación: mismo código y cuerpo con email nuevo, existente y con campos extra; ni cuenta ni email 262ms
+ ✓ |db| tests/integration/duenos.test.ts > registro cerrado (CA-01) > un email mal formado sigue dando 400, como antes 65ms
+ ✓ |db| tests/integration/duenos.test.ts > registro cerrado (CA-01) > el hook de la base frena la creación aunque se llame a la API del servidor 37ms
+ ✓ |db| tests/integration/duenos.test.ts > registro cerrado (CA-01) > con invitación de profesional vigente crea la cuenta, sin habilitación de dueño aunque la pida 372ms
+ ✓ |db| tests/integration/duenos.test.ts > registro cerrado (CA-01) > con una invitación de profesional vencida no crea nada 158ms
+ ✓ |db| tests/integration/duenos.test.ts > registro cerrado (CA-01) > con una invitación de profesional usada no crea nada 199ms
+ ✓ |db| tests/integration/duenos.test.ts > registro cerrado (CA-01) > canOwnBusiness e isSuperAdmin tampoco se cambian con update-user 403ms
+stderr | tests/integration/duenos.test.ts > registro cerrado (CA-01) > recuperar la contraseña de un invitado que no aceptó responde igual y no crea nada (CA-14.4)
+stderr | tests/integration/duenos.test.ts > registro cerrado (CA-01) > recuperar la contraseña de un invitado que no aceptó responde igual y no crea nada (CA-14.4)
+ ✓ |db| tests/integration/duenos.test.ts > registro cerrado (CA-01) > recuperar la contraseña de un invitado que no aceptó responde igual y no crea nada (CA-14.4) 225ms
+ ✓ |db| tests/integration/duenos.test.ts > pedidos de acceso (CA-02) > nuevo, repetido, de un dueño y con trampa responden igual y sin email 2098ms
+ ✓ |db| tests/integration/duenos.test.ts > pedidos de acceso (CA-02) > de una cuenta que no es dueña sí se guarda (PA-1); tras resolverse se puede pedir otra vez 1191ms
+ ✓ |db| tests/integration/duenos.test.ts > pedidos de acceso (CA-02) > datos inválidos: 400 con el campo y no guarda 77ms
+ ✓ |db| tests/integration/duenos.test.ts > pedidos de acceso (CA-02) > exige Origin propio 3ms
+ ✓ |db| tests/integration/duenos.test.ts > pedidos de acceso (CA-02) > límite por IP: 5 por hora 2824ms
+ ✓ |db| tests/integration/duenos.test.ts > pedidos de acceso (CA-02) > tope global: 100 envíos simultáneos dejan 30, y con el tope lleno repetido y nuevo responden igual 3515ms
+stdout | tests/integration/duenos.test.ts > pedidos de acceso (CA-02) > el tiempo de respuesta no distingue los casos (medición)
+[medicion] POST access-requests, mediana ms (n=8): {"nuevo":409,"repetido":406,"duenio":411,"trampa":410}
+ ✓ |db| tests/integration/duenos.test.ts > pedidos de acceso (CA-02) > el tiempo de respuesta no distingue los casos (medición) 14823ms
+ ✓ |db| tests/integration/duenos.test.ts > guard de super-admin (CA-03) > sin sesión, dueño y profesional: 404 en todo, nada cambia y queda registrado 2376ms
+ ✓ |db| tests/integration/duenos.test.ts > guard de super-admin (CA-03) > super-admin sin 2FA: 403 TWO_FACTOR_REQUIRED 348ms
+ ✓ |db| tests/integration/duenos.test.ts > guard de super-admin (CA-03) > una sesión hecha solo con contraseña antes de configurar el 2FA no sirve (CA-03.5) 37ms
+ ✓ |db| tests/integration/duenos.test.ts > guard de super-admin (CA-03) > el ingreso pide el código: sin él no hay sesión; con él sí, y no se puede confiar en el dispositivo 404ms
+ ✓ |db| tests/integration/duenos.test.ts > guard de super-admin (CA-03) > un código de respaldo entra una sola vez (CA-03.6) 968ms
+ ✓ |db| tests/integration/duenos.test.ts > guard de super-admin (CA-03) > 5 códigos errados frenan la cuenta 10 minutos, también con el código correcto (CA-03.3) 2702ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > crea la invitación, manda el email y no crea cuenta; en la base no queda el token 119ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > email inválido, repetida, de un dueño y de una cuenta que no es dueña 906ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > dos envíos simultáneos: una invitación y un email (CA-06.8) 92ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > desde un pedido: lo pasa a invitado y precarga; resuelto no se repite 1168ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > invitar directo resuelve el pedido nuevo del mismo email (CA-06.7) 720ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > un pedido con invitación pendiente o de un dueño sigue nuevo (CA-05.6) 529ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > descartar pide motivo, no avisa y se audita 492ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > si el email no sale: 502, nunca 'enviada', queda para reenviar 184ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > un envío colgado corta a los 5 s con 502 5068ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > reenviar mata el link anterior; el cuarto reenvío en la hora se frena y el último sigue valiendo 1264ms
+ ✓ |db| tests/integration/duenos.test.ts > invitar, reenviar y cancelar (HU-INV-05..07) > cancelar pide motivo, saca de la lista y mata el link; después 409 NOT_PENDING y se puede invitar de nuevo 444ms
+ ✓ |db| tests/integration/duenos.test.ts > el link (HU-INV-08, 09, 11) > abrirlo 10 veces no lo gasta 2357ms
+ ✓ |db| tests/integration/duenos.test.ts > el link (HU-INV-08, 09, 11) > vencido (borde 24 h), cancelado, usado, reemplazado, incompleto e inventado: la misma respuesta 3021ms
+ ✓ |db| tests/integration/duenos.test.ts > el link (HU-INV-08, 09, 11) > activar: cuenta verificada y habilitada, con sesión, sin otro email, auditada; el email ajeno se ignora 689ms
+ ✓ |db| tests/integration/duenos.test.ts > el link (HU-INV-08, 09, 11) > errores del formulario y contraseña filtrada: la invitación sigue vigente 409ms
+ ✓ |db| tests/integration/duenos.test.ts > el link (HU-INV-08, 09, 11) > dos activaciones simultáneas: una cuenta y el otro ve 404 (CA-09.4) 528ms
+ ✓ |db| tests/integration/duenos.test.ts > el link (HU-INV-08, 09, 11) > varias activaciones a la vez no traban el pool 1797ms
+ ✓ |db| tests/integration/duenos.test.ts > el link (HU-INV-08, 09, 11) > sin Origin propio no activa ni acepta 87ms
+ ✓ |db| tests/integration/duenos.test.ts > el link (HU-INV-08, 09, 11) > el token no sale en los logs, tampoco ante un error de base 365ms
+ ✓ |db| tests/integration/duenos.test.ts > aceptar con cuenta existente (HU-INV-10) y permiso de alta > un profesional no crea negocio hasta aceptar; con otro email se rechaza 1193ms
+ ✓ |db| tests/integration/duenos.test.ts > aceptar con cuenta existente (HU-INV-10) y permiso de alta > la cuenta de super-admin no acepta invitaciones de dueño 162ms
+ ✓ |db| tests/integration/duenos.test.ts > aceptar con cuenta existente (HU-INV-10) y permiso de alta > con un negocio suspendido el motivo es suspended, aunque no tuviera habilitación (DIR-01) 431ms
+ ✓ |db| tests/integration/duenos.test.ts > primer super-admin (HU-INV-15) > crea solo uno, no toca cuentas existentes y se audita 649ms
+ ✓ |db| tests/integration/duenos.test.ts > primer super-admin (HU-INV-15) > el script se niega sin terminal 141ms
+ ✓ |db| tests/integration/duenos.test.ts > primer super-admin (HU-INV-15) > el script se niega con la contraseña por argumento 114ms
+ ✓ |db| tests/integration/duenos.test.ts > usuarios sin verificar de antes (CA-14.3) > pueden verificarse y entrar 1120ms
+ ✓ |db| tests/db/backfill-duenos.test.ts > migración 0010 > habilita a dueños y a cuentas sin negocio; no a quien solo es profesional 13842ms
+ Test Files  20 passed (20)
+      Tests  491 passed (491)
+   Duration  287.54s (tests 91%, import 9%)
+
+
+===== npm run build (rutas nuevas) =====
+✓ Compiled successfully in 1632ms
+├ ƒ /api/v1/access-requests
+├ ƒ /api/v1/admin/access-requests
+├ ƒ /api/v1/admin/access-requests/[id]/discard
+├ ƒ /api/v1/admin/access-requests/[id]/invite
+├ ƒ /api/v1/admin/owner-invitations
+├ ƒ /api/v1/admin/owner-invitations/[id]/cancel
+├ ƒ /api/v1/admin/owner-invitations/[id]/resend
+├ ƒ /api/v1/owner-invitations/[token]
+├ ƒ /api/v1/owner-invitations/[token]/accept
+├ ƒ /api/v1/owner-invitations/[token]/activate
+ƒ Proxy (Middleware)
+
+
+===== npm run admin:crear (terminal simulada con un preload de prueba; haveIBeenPwned sin red) =====
+--- alta con errores y reintentos
+Email: no-es-email
+Ingresá un email válido.
+Email: director-prueba@example.com
+Nombre y apellido: Director de Prueba
+Contraseña (10 caracteres o más, no se ve al escribir): 
+La contraseña tiene que tener entre 10 y 128 caracteres.
+Contraseña (10 caracteres o más, no se ve al escribir): 
+Repetí la contraseña: 
+Las contraseñas no coinciden.
+Contraseña (10 caracteres o más, no se ve al escribir): 
+Repetí la contraseña: 
+
+Listo. Entrá en http://localhost:3100/ingresar con ese email.
+En el primer ingreso vas a configurar la verificación en dos pasos (necesitás una app de autenticación).
+
+[exit null]
+--- segundo intento (ya hay super-admin)
+Ya existe un super-admin: no se crea otro.
+
+[exit 1]
+Email: director2-prueba@example.com
+Nombre y apellido: Director de Prueba
+Contraseña (10 caracteres o más, no se ve al escribir): 
+Repetí la contraseña: 
+
+Listo. Entrá en http://localhost:3100/ingresar con ese email.
+En el primer ingreso vas a configurar la verificación en dos pasos (necesitás una app de autenticación).
+
+[exit 0]
+            email             | is_super_admin | email_verified | can_own_business 
+------------------------------+----------------+----------------+------------------
+ director-prueba@example.com  | f              | t              | f
+ director2-prueba@example.com | t              | t              | f
+(2 rows)
+
+
+
+===== Recorrido por HTTP real (next start 127.0.0.1:3101, base beni_be_inv) =====
+sign-up email nuevo                                  403 {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} 
+sign-up email existente                              403 {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} 
+POST access-requests                                 202 {} 
+GET /invitacion-negocio/x                            404 referrer=no-referrer cache=private, no-cache, no-store, max-age=0, must-revalidate robots=noindex
+GET /admin                                           200 referrer=strict-origin-when-cross-origin cache=private, no-cache, no-store, max-age=0, must-revalidate robots=null
+GET /panel                                           200 referrer=strict-origin-when-cross-origin cache=s-maxage=31536000 robots=null
+GET /invitacion-negocio/reservar                     200 referrer=no-referrer cache=no-store robots=noindex
+admin API sin sesión                                 404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}} 
+admin: ingreso                                       200 {"user":"director2-prueba@example.com"} 
+admin API sin 2FA                                    403 {"error":{"code":"TWO_FACTOR_REQUIRED","message":"Configurá la verificación en dos pasos para continuar."}} 
+2FA enable                                           200 backupCodes=10
+2FA verify                                           200
+admin: pedidos                                       200 {"counts":{"nuevo":1,"invitado":0,"descartado":0},"items":[{"id":"2c2c4f23-ded1-4d95-905c-25ae5fc95b82","name":"Amigo Barbero","email":"amigo@example.com","businessName": 
+admin: invitar pedido                                201 {"id":"84f43883-8abb-486e-940c-5bf51bb6f4d2","email":"amigo@example.com","hasAccount":false,"expiresAt":"2026-12-27T15:12:49.235-03:00"} 
+email en outbox                                      Te invitaron a BENi
+GET preview                                          200 {"email":"amigo@example.com","name":"Amigo Barbero","hasAccount":false,"businessName":"La Navaja","category":"barberia"} 
+POST activate                                        200 {"next":"/panel/alta"} set-cookie de sesión=true
+GET me                                               200 {"user":{"id":"u83uzAOsXmEVNdwPcdbgIOO7Ay4DbXuG","name":"Amigo","email":"amigo@example.com","emailVerified":true,"isSuperAdmin":false,"twoFactorEnabled":false},"membershi 
+   canCreate/reason/prefill true null {"businessName":"La Navaja","category":"barberia"}
+POST business                                        201 {"slug":"la-navaja-be","trialEndsAt":"2027-01-25T15:12:50.000-03:00"} 
+activate con link usado                              404 {"error":{"code":"NOT_FOUND","message":"No encontramos lo que buscás."}} 
+Apariciones del token de invitación en el log del servidor: 0
+
+NOTA E2E: config temporal de Backend (no versionada): playwright.config.ts en el puerto 3105, solo proyecto escritorio.
+movil-pixel y movil-iphone de QA no se corrieron. La config de Frontend (1280 y 375) se corrió con FE_BASE_URL en 3106.
+
+
+===== E2E de QA sin cambios =====
+  27 failed
+  83 did not run
+  23 passed (50.9s)
+1) tests\e2e\auth.spec.ts:34:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › registro sin sesio
+   > 37 |     expect(up.status).toBe(200); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:37
+2) tests\e2e\auth.spec.ts:77:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › el enlace de verif
+   > 80 |     a.userId = up.json.user.id; | TypeError: Cannot read properties of undefined (reading 'id') 
+   tests\e2e\auth.spec.ts:80
+3) tests\e2e\auth.spec.ts:95:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › registro con un em
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\auth.spec.ts:97
+4) tests\e2e\auth.spec.ts:115:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › validaciones: con
+   > 118 |     expect((await a.api("POST", "/api/auth/sign-up/email", { body: { name: "QA", email: email(), passw | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:118
+5) tests\e2e\auth.spec.ts:131:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › isSuperAdmin no s
+   > 140 |     expect(r.status === 400 || r.json?.user?.isSuperAdmin === false).toBe(true); | Error: expect(received).toBe(expected) // Object.is equality Received: false
+   tests\e2e\auth.spec.ts:140
+6) tests\e2e\auth.spec.ts:145:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › RNF-SEG-12: contr
+   > 150 |     expect(filtrada.status).toBe(400); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:150
+7) tests\e2e\auth.spec.ts:172:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › recuperacion de c
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\auth.spec.ts:174
+8) tests\e2e\auth.spec.ts:213:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › limite de registr
+   > 223 |       expect(r.status).toBe(200); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:223
+9) tests\e2e\auth.spec.ts:237:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › limite de login 5
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\auth.spec.ts:239
+10) tests\e2e\defectos.spec.ts:33:3 › defectos encontrados en la etapa 4-5 (corregidos; quedan como regresion) › QA-E45-01: un car
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\defectos.spec.ts:19
+11) tests\e2e\exploratorio.spec.ts:36:3 › pasada exploratoria: entradas raras, doble envio, XSS, telefonos › RNF-SEG-06: el texto 
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\exploratorio.spec.ts:21
+12) tests\e2e\flujo-dueno.spec.ts:49:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-NEG-01: registro, 
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\flujo-dueno.spec.ts:50
+13) tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+   > 34 |   expect(alta.status()).toBe(200); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\frontend\cuenta.spec.ts:34
+14) tests\e2e\frontend\decisiones.spec.ts:91:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el men
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\frontend\decisiones.spec.ts:42 < tests\e2e\frontend\decisiones.spec.ts:92
+15) tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\frontend\gestion.spec.ts:127 < tests\e2e\frontend\gestion.spec.ts:202 < tests\e2e\frontend\gestion.spec.ts:239
+16) tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por
+   > 52 |   await expect(page).toHaveURL(/\/registro\/revisa-tu-email/); | Error: expect(page).toHaveURL(expected) failed Received string:  "http://127.0.0.1:3105/registro"
+   tests\e2e\frontend\ayuda.ts:52 < tests\e2e\frontend\pantallas-dueno.spec.ts:28 < tests\e2e\frontend\pantallas-dueno.spec.ts:27
+17) tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular › datos de ejemplo por la A
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\frontend\recorrido.spec.ts:87 < tests\e2e\frontend\recorrido.spec.ts:85
+18) tests\e2e\frontend\reserva.spec.ts:410:1 › reservas pausadas (página) y 423 al confirmar
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\frontend\reserva.spec.ts:416
+19) tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\frontend\siguiente.spec.ts:64
+20) tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\frontend\siguiente.spec.ts:77
+21) tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\frontend\siguiente.spec.ts:88
+22) tests\e2e\multi-negocio.spec.ts:48:3 › multi-negocio y aislamiento (HU-MT-01, decision 14) › dos negocios con datos parecidos 
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\multi-negocio.spec.ts:49
+23) tests\e2e\qa-etapa-6.spec.ts:227:3 › página pública demo-barberia: color, contraste, precios, WhatsApp, próximo lugar, 360 px 
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\qa-etapa-6.spec.ts:57
+24) tests\e2e\qa-etapa-7.spec.ts:199:1 › EML-01/03/04/05 y GES-01/02/03: reserva, reprogramación y cancelación con sus emails
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\qa-etapa-7.spec.ts:159
+25) tests\e2e\retencion.spec.ts:27:3 › RNF-SEG-13: retencion de IP y user-agent y endpoint de mantenimiento › sin Bearer correcto 
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\retencion.spec.ts:17
+26) tests\e2e\retest-etapa-4-5.spec.ts:87:3 › re-test de las correcciones de QA de las etapas 4-5 › QA-E45-01: NUL y otros control
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\retest-etapa-4-5.spec.ts:53
+27) tests\e2e\solo-lectura.spec.ts:68:3 › decision K: negocio suspendido = panel en solo lectura; la prueba vencida no bloquea › s
+   > 102 |   expect(up.status, JSON.stringify(up.json)).toBe(200); | Error: {"code":"INVITATION_REQUIRED","message":"Para crear una cuenta necesitás una invitación."} Received: 403
+   tests\e2e\support\actor.ts:102 < tests\e2e\solo-lectura.spec.ts:42
+
+
+===== E2E de QA con registerVerified reemplazado temporalmente por registerOwner (sin commitear) =====
+  10 failed
+  1 skipped
+  17 did not run
+  105 passed (3.2m)
+1) tests\e2e\auth.spec.ts:34:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › registro sin sesio
+   > 37 |     expect(up.status).toBe(200); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:37
+2) tests\e2e\auth.spec.ts:77:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › el enlace de verif
+   > 80 |     a.userId = up.json.user.id; | TypeError: Cannot read properties of undefined (reading 'id') 
+   tests\e2e\auth.spec.ts:80
+3) tests\e2e\auth.spec.ts:95:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › registro con un em
+   > 102 |     expect(nueva.status).toBe(200); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:102
+4) tests\e2e\auth.spec.ts:115:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › validaciones: con
+   > 118 |     expect((await a.api("POST", "/api/auth/sign-up/email", { body: { name: "QA", email: email(), passw | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:118
+5) tests\e2e\auth.spec.ts:131:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › isSuperAdmin no s
+   > 140 |     expect(r.status === 400 || r.json?.user?.isSuperAdmin === false).toBe(true); | Error: expect(received).toBe(expected) // Object.is equality Received: false
+   tests\e2e\auth.spec.ts:140
+6) tests\e2e\auth.spec.ts:145:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › RNF-SEG-12: contr
+   > 150 |     expect(filtrada.status).toBe(400); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:150
+7) tests\e2e\auth.spec.ts:213:3 › autenticacion por navegador (etapa 4: verificacion, limites, haveIBeenPwned) › limite de registr
+   > 223 |       expect(r.status).toBe(200); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\auth.spec.ts:223
+8) tests\e2e\flujo-dueno.spec.ts:49:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-NEG-01: registro, e
+   > 53 |     expect(me.json).toEqual({ | Error: expect(received).toEqual(expected) // deep equality 
+   tests\e2e\flujo-dueno.spec.ts:53
+9) tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+   > 34 |   expect(alta.status()).toBe(200); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\frontend\cuenta.spec.ts:34
+10) tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por
+   > 52 |   await expect(page).toHaveURL(/\/registro\/revisa-tu-email/); | Error: expect(page).toHaveURL(expected) failed Received string:  "http://127.0.0.1:3105/registro"
+   tests\e2e\frontend\ayuda.ts:52 < tests\e2e\frontend\pantallas-dueno.spec.ts:28 < tests\e2e\frontend\pantallas-dueno.spec.ts:27
+
+
+===== auth.spec con allowSignUp antes de cada sign-up (temporal), ya con la corrección del email mal formado =====
+  10 passed (15.5s)
+
+
+===== flujo-dueno.spec:53 con allowSignUp (diferencia en /me) =====
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 5
+
+      Object {
+        "activeBusinessId": null,
+    -   "canCreateBusiness": true,
+    +   "canCreateBusiness": false,
+    +   "createBlockedReason": "invitation_required",
+        "memberships": Array [],
+    +   "ownerInvitationPrefill": null,
+        "user": Object {
+          "email": "qa-dueno-de9bc423@example.com",
+          "emailVerified": true,
+          "id": "wvNIYnYNR05GEmkj7j4b2dgKeaYE1DLt",
+    +     "isSuperAdmin": false,
+          "name": "Dueña de Prueba",
+    +     "twoFactorEnabled": false,
+        },
+      }
+
+      51 |     const me = await owner.get("/api/v1/panel/me");
+
+
+===== E2E de Frontend sin cambios =====
+  14 failed
+  6 skipped
+  22 did not run
+  16 passed (1.2m)
+1) tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+2) tests\e2e\frontend\decisiones.spec.ts:91:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mens
+3) tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar
+4) tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por 
+5) tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular › datos de ejemplo por la AP
+6) tests\e2e\frontend\reserva.spec.ts:410:1 › reservas pausadas (página) y 423 al confirmar
+7) tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+8) tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+9) tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+10) tests\e2e\frontend\decisiones.spec.ts:91:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el men
+11) tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar
+12) tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por
+13) tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular › datos de ejemplo por la A
+14) tests\e2e\frontend\reserva.spec.ts:410:1 › reservas pausadas (página) y 423 al confirmar
+
+
+===== E2E de Frontend con registerOwner temporal =====
+  3 failed
+  6 skipped
+  2 did not run
+  47 passed (3.3m)
+1) tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+   > 34 |   expect(alta.status()).toBe(200); | Error: expect(received).toBe(expected) // Object.is equality Received: 403
+   tests\e2e\frontend\cuenta.spec.ts:34
+2) tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por 
+   > 52 |   await expect(page).toHaveURL(/\/registro\/revisa-tu-email/); | Error: expect(page).toHaveURL(expected) failed Received string:  "http://127.0.0.1:3106/registro"
+   tests\e2e\frontend\ayuda.ts:52 < tests\e2e\frontend\pantallas-dueno.spec.ts:28 < tests\e2e\frontend\pantallas-dueno.spec.ts:27
+3) tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por 
+   > 52 |   await expect(page).toHaveURL(/\/registro\/revisa-tu-email/); | Error: expect(page).toHaveURL(expected) failed Received string:  "http://127.0.0.1:3106/registro"
+   tests\e2e\frontend\ayuda.ts:52 < tests\e2e\frontend\pantallas-dueno.spec.ts:28 < tests\e2e\frontend\pantallas-dueno.spec.ts:27
+
+===== B12 y B13 (D-62), 2026-12-26, commit 33a3322 =====
+npm run lint: exit 0
+> eslint
+npm run typecheck: exit 0
+✓ Types generated successfully
+npm run test: exit 0
+ Test Files  18 passed (18)
+      Tests  267 passed (267)
+npm run test:db: exit 0
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":249,"reprogramar":279,"cancelar":258}
+ Test Files  20 passed (20)
+      Tests  493 passed (493)
+npm run build: exit 0
+
+--- Tiempos de POST access-requests (vitest duenos.test.ts, --disable-console-intercept) ---
+[medicion] POST access-requests, mediana ms (n=8): {"nuevo":409,"repetido":407,"duenio":409,"trampa":405}
+
+--- next start 127.0.0.1:3101, base propia beni_be_b12 (HTTP real, sin navegador) ---
+sign-up sin token:        403 INVITATION_REQUIRED
+sign-up token inventado:  403 INVITATION_REQUIRED
+sign-up con su token:     200
+cuentas smoke-pro: 1
+pedido nuevo:    202 0.416s
+pedido repetido: 202 0.409s
+pedido trampa:   202 0.409s
+guardados: 1; contador global: 3
+
+Better Auth 1.7.31: el paquete no trae carpeta de docs; verificado en el codigo instalado.
+dist/api/routes/sign-up.mjs acepta campos extra en el body y solo guarda los declarados (parseUserInput);
+dist/api/dispatch.mjs corre hooks.before con el body recibido.
+No cubre: el recorrido en navegador. /registro todavia no manda invitationToken (Frontend).
+
+===== D-64: SEG-INV-01, 02, 04, 05 y 07 (2026-12-26) =====
+
+--- lint, typecheck, npm test ---
+lint exit 0
+✓ Types generated successfully
+typecheck exit 0
+ Test Files  19 passed (19)
+      Tests  278 passed (278)
+test exit 0
+
+--- npm run test:db (exit 0) ---
+[medicion] POST access-requests, mediana ms (n=8): {"nuevo":405,"repetido":407,"duenio":405,"trampa":406}
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":335,"reprogramar":421,"cancelar":290}
+ Test Files  20 passed (20)
+      Tests  498 passed (498)
+
+--- npm run build: exit 0 ---
+
+Prueba inestable corregida: "varias activaciones a la vez no traban el pool" mandaba 12 pedidos (el
+slice solo recortaba las promesas ya lanzadas) contra un limite de 10; falló 1 de las corridas
+(esperaba 5 activaciones y hubo 4). Con 5 invitaciones son 10 pedidos.
+
+--- next start 127.0.0.1:3101 (HTTP real, sin navegador), base propia beni_be_seg64 ---
+Cabeceras (curl -D -):
+  /ingresar                          200  Referrer-Policy: no-referrer  Cache-Control: no-store
+  /ingresar?siguiente=<invitacion>   200  Referrer-Policy: no-referrer  Cache-Control: no-store
+  /ingresar (RSC: 1)                 307  Referrer-Policy: no-referrer  Cache-Control: no-store
+  /registro (sin cambios)            200  Referrer-Policy: strict-origin-when-cross-origin  Cache-Control: s-maxage=31536000
+
+Solicitar acceso (ACCESS_REQUEST_HOURLY_CAP=1000 para medir; una red distinta por envio):
+tiempos ms, 20 por caso, intercalados:
+  nuevo: p50=416 p95=419 min=404 max=419
+  repetido: p50=416 p95=418 min=404 max=418
+  duenio: p50=416 p95=419 min=403 max=419
+  trampa: p50=415 p95=418 min=406 max=419
+formas de respuesta distintas: 1 202 {} [cache-control: no-store|connection: keep-alive|content-encoding: gzip|content-security-policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'|content-type: application/json|keep-alive: timeout=5|permissions-policy: camera=(), microphone=(), geolocation=()|referrer-policy: strict-origin-when-cross-origin|strict-transport-security: max-age=63072000; includeSubDomains|transfer-encoding: chunked|vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding|x-content-type-options: nosniff|x-frame-options: DENY]
+IPv4 /24: 202,202,202,202,202,429
+IPv6 /64: 202,202,202,202,202,429
+otra /64: 202
+access-request-global|72
+32
+(ultimas dos lineas: contador global y pedidos guardados. 72 = 1 previo + 60 sin trampa + 11 de la
+prueba de redes; los 20 con trampa no cuentan.)
+No cubre: el recorrido en navegador ni los tiempos con la red o la base remotas.
+
+Bases del volumen de 5433: solo "beni" habia aplicado la 0010, con 0 super-admin; beni_qa y
+beni_be_e2e no la aplicaron. No hizo falta recrear ninguna.
+
+
+=== GUIA-01 y GUIA-02 (Backend, 2026-12-26) ===
+npm run lint: exit 0
+npm run typecheck: exit 0
+npm test:
+ Test Files  20 passed (20)
+      Tests  283 passed (283)
+
+--- npm run ultimo-link en PowerShell de Windows; outbox del worktree + 2 emails de prueba generados con las plantillas reales (borrados despues) ---
+PS> npm run ultimo-link
+
+> beni@0.1.0 ultimo-link
+> tsx scripts/ultimo-link.ts
+
+Email para amigo.ultimolink@example.com: Te invitaron a BENi
+http://127.0.0.1:3100/invitacion/PRUEBA_dueno-123
+exit 0
+PS> npm run ultimo-link -- pro.ultimolink@example.com
+
+> beni@0.1.0 ultimo-link
+> tsx scripts/ultimo-link.ts pro.ultimolink@example.com
+
+Email para pro.ultimolink@example.com: Te invitaron a Demo en BENi
+http://127.0.0.1:3100/invitacion/PRUEBA-profesional
+exit 0
+PS> npm run ultimo-link pro.ultimolink@example.com
+
+> beni@0.1.0 ultimo-link
+> tsx scripts/ultimo-link.ts pro.ultimolink@example.com
+
+Email para pro.ultimolink@example.com: Te invitaron a Demo en BENi
+http://127.0.0.1:3100/invitacion/PRUEBA-profesional
+exit 0
+PS> npm run -s ultimo-link -- AMIGO.ultimolink@example.com
+Email para amigo.ultimolink@example.com: Te invitaron a BENi
+http://127.0.0.1:3100/invitacion/PRUEBA_dueno-123
+exit 0
+PS> npm run -s ultimo-link -- nadie@example.com
+No hay emails para nadie@example.com en .data/outbox.
+exit 1
+No cubre: la guia del Director ni su .env.local.

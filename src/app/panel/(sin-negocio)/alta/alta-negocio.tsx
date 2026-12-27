@@ -7,8 +7,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { businessCategories, createBusinessSchema, type BusinessDto, type MeDto, type SlugCheckDto } from "@/contracts/business";
 import { parseSlug } from "@/domain/slug";
 import { api, ApiError, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Icono, MensajeError } from "@/ui/components";
+import { Aviso, AvisoAltaBloqueada, BotonEnvio, Campo, Cargando, ErrorCarga, Formulario, GrupoCampos, Icono, MensajeError, type CreateBlockedReason } from "@/ui/components";
 import { slugify } from "@/ui/format";
+import { signOut } from "../../_componentes/panel-shell";
 import { CATEGORY_LABELS } from "@/ui/labels";
 import { check, serverFields, type Fields } from "@/ui/validate";
 
@@ -48,13 +49,22 @@ export function AltaNegocio() {
   const [fields, setFields] = useState<Fields>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [blocked, setBlocked] = useState<CreateBlockedReason | null>(null);
   const [slugState, setSlugState] = useState<SlugState>({ kind: "empty" });
   const checkSeq = useRef(0);
 
   useEffect(() => {
     api
       .get<MeDto>("/api/v1/panel/me")
-      .then(setMe)
+      .then((result) => {
+        setMe(result);
+        const prefill = result.ownerInvitationPrefill;
+        if (prefill?.businessName) {
+          setName(prefill.businessName);
+          setSlug(slugify(prefill.businessName));
+        }
+        if (prefill?.category) setCategory(prefill.category);
+      })
       .catch((error) => {
         if (error instanceof ApiError && error.status === 401) router.replace("/ingresar?siguiente=%2Fpanel%2Falta");
         else setLoadError(generalMessage(error));
@@ -128,6 +138,8 @@ export function AltaNegocio() {
         setSlugState({ kind: "taken", slug: slug.trim().toLowerCase() });
         return setFields({ slug: "Esa dirección ya la usa otro negocio. Probá con otra." });
       }
+      if (error instanceof ApiError && error.code === "OWNER_SUSPENDED") return setBlocked("suspended");
+      if (error instanceof ApiError && error.code === "OWNER_INVITATION_REQUIRED") return setBlocked("invitation_required");
       if (error instanceof ApiError && error.status === 429) {
         return setGeneral("Creaste varios negocios en las últimas 24 horas. Para cuidar las direcciones, esperá hasta mañana para crear otro.");
       }
@@ -140,6 +152,30 @@ export function AltaNegocio() {
   if (loadError) return <ErrorCarga mensaje={loadError} onRetry={() => window.location.reload()} />;
   if (!me) return <Cargando />;
 
+  const blockedReason: CreateBlockedReason | null = blocked ?? (me.canCreateBusiness ? null : (me.createBlockedReason ?? "suspended"));
+  if (blockedReason) {
+    const hasBusiness = me.memberships.length > 0;
+    return (
+      <>
+        <h1 className="text-heading-sm">{hasBusiness ? "Crear otro negocio" : "Crear tu negocio"}</h1>
+        <div className="mt-6">
+          <AvisoAltaBloqueada motivo={blockedReason} />
+        </div>
+        <p className="mt-5 text-center">
+          {hasBusiness ? (
+            <Link className="enlace" href="/panel">
+              Volver al panel
+            </Link>
+          ) : (
+            <button type="button" className="enlace min-h-[44px]" onClick={() => void signOut()}>
+              Cerrar sesión
+            </button>
+          )}
+        </p>
+      </>
+    );
+  }
+
   const origin = typeof window === "undefined" ? "" : window.location.host;
   const slugValue = slug.trim().toLowerCase();
 
@@ -148,7 +184,7 @@ export function AltaNegocio() {
       <p className="t-caption">Hola, {me.user.name.split(" ")[0]}</p>
       <h1 className="text-heading-sm mt-2">Contanos de tu negocio</h1>
       <p className="t-muted mt-1">Con esto armamos tu página de turnos. Lo podés cambiar después, salvo la dirección.</p>
-      <form className="tarjeta mt-6 flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta mt-6 flex flex-col gap-5" onSubmit={onSubmit}>
         {general ? (
           <Aviso tipo="error" role="alert">
             {general}
@@ -208,8 +244,7 @@ export function AltaNegocio() {
           </div>
         ) : null}
 
-        <fieldset className="grupo-campos" aria-describedby={fields.category ? "rubro-error" : undefined}>
-          <legend>Rubro</legend>
+        <GrupoCampos legend="Rubro" error={fields.category}>
           <div className="opciones-chip">
             {businessCategories.map((value) => (
               <label key={value} className="opcion-chip">
@@ -221,12 +256,7 @@ export function AltaNegocio() {
               </label>
             ))}
           </div>
-          {fields.category ? (
-            <div className="mt-2">
-              <MensajeError id="rubro-error">{fields.category}</MensajeError>
-            </div>
-          ) : null}
-        </fieldset>
+        </GrupoCampos>
 
         <div className="flex flex-col gap-1">
           <p className="etiqueta">Contacto</p>
@@ -248,7 +278,7 @@ export function AltaNegocio() {
         <BotonEnvio pendiente={pending} textoPendiente="Creando tu página…" className="btn btn--tinta btn--grande mt-1">
           Crear mi negocio
         </BotonEnvio>
-      </form>
+      </Formulario>
       {me.memberships.length > 0 ? (
         <p className="mt-5 text-center">
           <Link className="enlace" href="/panel">

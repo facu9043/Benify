@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Actor } from "../support/actor";
 import { openSql, Tracker, type Sql } from "../support/db";
 import { linkIn, waitForMessage } from "../support/outbox";
-import { idDeUsuario, nuevaPersona, registrarseYEntrar, RUN } from "./ayuda";
+import { idDeUsuario, limpiarInvitaciones, nuevaPersona, registrarseYEntrar, RUN } from "./ayuda";
 
 const tracker = new Tracker();
 let sql: Sql;
@@ -14,6 +14,7 @@ test.beforeAll(() => {
 
 test.afterAll(async () => {
   await actor?.context.close();
+  await limpiarInvitaciones(sql, tracker, actor ? [actor.email] : []);
   const left = await tracker.cleanup(sql);
   expect(left).toEqual({ users: 0, businesses: 0 });
   await sql.end();
@@ -24,8 +25,8 @@ test("registro, verificación, alta, marca, servicio, horario, bloqueo y equipo 
   actor = await nuevaPersona(browser, baseURL!, `flujo-${sufijo}`, testInfo);
   const page = actor.page;
 
-  await test.step("registro y verificación", async () => {
-    await registrarseYEntrar(page, actor!, tracker, "Nadia Ombú");
+  await test.step("alta de la cuenta desde la invitación", async () => {
+    await registrarseYEntrar(page, actor!, tracker, "Nadia Ombú", sql);
     await expect(page).toHaveURL(/\/panel\/alta$/);
     tracker.userIds.push(await idDeUsuario(actor!));
   });

@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { normalizeArPhone, PHONE_MESSAGE } from "../domain/phone";
-import { daySchema, inputText, nullableText, uuidSchema } from "./common";
+import { daySchema, inputText, nullableText, phoneIssue, uuidSchema } from "./common";
 
 export type * from "./public-types";
 
@@ -30,7 +29,10 @@ export const createPublicAppointmentSchema = z.strictObject({
     name: inputText().min(2).max(80),
     phone: inputText()
       .max(40)
-      .refine((value) => normalizeArPhone(value) !== null, PHONE_MESSAGE),
+      .superRefine((value, ctx) => {
+        const issue = phoneIssue(value);
+        if (issue) ctx.addIssue(issue);
+      }),
     email,
   }),
   // Es un campo de varias líneas: admite saltos de línea, como las descripciones.

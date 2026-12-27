@@ -21,7 +21,12 @@ Las tablas `user`, `session`, `account`, `verification` (y `two_factor` del plug
 
 | Columna | Tipo | Regla |
 |---|---|---|
-| `is_super_admin` | boolean not null default false | Solo se activa por script/seed o SQL; nunca por API. |
+| `is_super_admin` | boolean not null default false | Solo se activa con `npm run admin:crear` o SQL; nunca por API. |
+| `can_own_business` | boolean not null default false | Habilitación de dueño (CA-01.6). La ponen la invitación aceptada y la migración 0010; nunca por API. |
+
+**Registro cerrado (D-61):** un hook de Better Auth solo deja crear usuarios al activar una invitación de dueño o si el email tiene una invitación de profesional vigente.
+
+`session.two_factor_verified boolean`: true solo en las sesiones creadas al verificar el segundo factor; el panel de super-admin la exige.
 
 `session` lleva un campo adicional `active_business_id uuid null` (negocio elegido cuando el usuario tiene varias membresías, decisión 14). El servidor valida en cada request que exista una membresía vigente para ese negocio.
 
@@ -86,7 +91,7 @@ Slugs reservados (no se permiten): `admin`, `api`, `panel`, `login`, `logout`, `
 Tramos del mismo profesional y día no se superponen: restricción de exclusión o validación en servidor + prueba (Backend decide y lo anota).
 
 ### time_off (bloqueos)
-| id · business_id · professional_id uuid null (null = todo el negocio) · starts_at timestamptz · ends_at timestamptz · kind enum `time_off_kind` (`bloqueo`, `vacaciones`, `feriado`) · reason text null (≤ 120) · check `starts_at < ends_at` |
+| id · business_id · professional_id uuid null (null = todo el negocio) · starts_at timestamptz · ends_at timestamptz · kind enum `time_off_kind` (`bloqueo`, `vacaciones`, `feriado`) · reason text null (≤ 120) · created_by text null (fk `user`, `on delete set null`; DIR-02: quién lo cargó; null en los bloqueos anteriores, que solo borra el dueño) · check `starts_at < ends_at` |
 
 ### client
 | id · business_id · name (≤ 80) · phone_e164 text not null · phone_key (columna generada: 10 dígitos área+número, sin 54 ni 9; D-39) · email text null · internal_note text null (≤ 500) · anonymized_at timestamptz null · created_at, updated_at · unique (business_id, phone_e164) · unique (business_id, phone_key) · unique (business_id, id) |
@@ -106,6 +111,7 @@ Tramos del mismo profesional y día no se superponen: restricción de exclusión
 | payment_status | enum `payment_status` | `sin_pago`, `pendiente`, `senado`, `pagado`, `reintegrado`; en v1 solo `sin_pago` (default) |
 | source | enum `appointment_source` | `online`, `manual` |
 | client_comment | text null | ≤ 300 |
+| professional_auto | boolean not null default false | `true` si la reserva fue con "cualquiera" (D-56) |
 | cancelled_at | timestamptz null | |
 | cancelled_by | text null | `cliente` / id de usuario |
 | cancel_reason | text null | ≤ 200 |
@@ -130,7 +136,9 @@ Historial de reprogramaciones: `id · business_id · appointment_id · old_start
 | id · business_id · appointment_id · token_hash bytea not null unique (SHA-256 del token de 32 bytes aleatorios, D-11) · expires_at timestamptz · last_used_at null · revoked_at null · created_at |
 
 ### notification
-| id · business_id · appointment_id null · kind enum (`confirmacion`, `recordatorio`, `cancelacion`, `reprogramacion`, `aviso_negocio_nueva`, `aviso_negocio_cancelacion`, `aviso_vencimiento_7d`, `aviso_vencimiento_1d`) · to_email · status enum (`pendiente`, `enviado`, `fallido`, `cancelado`) · scheduled_for timestamptz · sent_at null · attempts smallint default 0 · last_error text null · provider_message_id null · dedupe_key text unique |
+| id · business_id · appointment_id null · kind enum (`confirmacion`, `recordatorio`, `cancelacion`, `reprogramacion`, `aviso_negocio_nueva`, `aviso_negocio_cancelacion`, `aviso_vencimiento_7d`, `aviso_vencimiento_1d`, `aviso_negocio_reprogramacion`) · to_email · status enum (`pendiente`, `enviado`, `fallido`, `cancelado`) · scheduled_for timestamptz · sent_at null · attempts smallint default 0 · last_error text null · provider_message_id null · dedupe_key text unique · next_attempt_at null (próximo intento y vencimiento del arriendo) · cancel_reason text null · appointment_change_id uuid null (fk compuesta) · appointment_starts_at null |
+
+`scheduled_for` es la hora prevista y no cambia; entre reintentos el estado sigue `pendiente` (etapa 7, migración 0009).
 
 ### plan
 | id · name text · monthly_price_cents integer null (null = "precio a confirmar", pregunta abierta A) · trial_days smallint default 30 · active boolean · created_at |
@@ -168,8 +176,14 @@ Una sola promoción vigente por suscripción (propuesta E): índice único parci
 | id bigserial pk · actor_user_id · action text (p. ej. `subscription.extend`) · business_id null · target_table text · target_id text · before jsonb null · after jsonb null · ip text null · created_at |
 Solo inserción: el rol de base de la app no recibe `UPDATE`/`DELETE` sobre esta tabla cuando haya roles separados; mientras tanto la app no expone esas operaciones y un trigger rechaza `UPDATE` y `DELETE`.
 
+### access_request (pedidos de acceso)
+`id · name · email (minúsculas) · business_name · category · status (nuevo|invitado|descartado) · discard_reason · resolved_by · resolved_at · owner_invitation_id · created_at`. Único parcial `(email) WHERE status = 'nuevo'`. No es una cuenta.
+
+### owner_invitation (invitaciones de dueño)
+`id · email (minúsculas) · name · business_name · category · token_hash (SHA-256, único) · status (pendiente|aceptada|cancelada) · send_status (enviado|fallido) · expires_at · last_sent_at · created_by · created_at · accepted_at · accepted_user_id · cancelled_at · cancel_reason`. Único parcial `(email) WHERE status = 'pendiente'`. "Vencida" = pendiente con `expires_at` pasado.
+
 ## Índices mínimos
 - `appointment (business_id, starts_at)`, `appointment (professional_id, starts_at)`.
 - `client (business_id, lower(name))`.
-- `notification (status, scheduled_for)`.
+- `notification (status, scheduled_for)` y `notification (next_attempt_at) WHERE status = 'pendiente'`.
 - `time_off (professional_id, starts_at)`, `time_off (business_id, starts_at)`.

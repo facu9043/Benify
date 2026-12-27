@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { ProfessionalDto } from "@/contracts/professionals";
 import type { TimeOffDto } from "@/contracts/time-off";
 import { api, ApiError, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Estado, Icono, MensajeError, MensajeOk } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Estado, Formulario, Icono, MensajeError, MensajeOk } from "@/ui/components";
 import { addDays, businessDay } from "@/ui/format";
 import { TIME_OFF_LABELS } from "@/ui/labels";
 import { timeOptions } from "@/ui/time-options";
@@ -67,7 +67,6 @@ export function Bloqueos() {
         <Lista
           items={[...items.data].sort((a, b) => a.startsAt.localeCompare(b.startsAt))}
           professionals={professionals}
-          ownId={ownId}
           onRemoved={(id) => items.setData((list) => list.filter((i) => i.id !== id))}
         />
         <Nuevo
@@ -84,12 +83,10 @@ export function Bloqueos() {
 function Lista({
   items,
   professionals,
-  ownId,
   onRemoved,
 }: {
   items: TimeOffDto[];
   professionals: ProfessionalDto[];
-  ownId: string | null;
   onRemoved: (id: string) => void;
 }) {
   const { isOwner, readOnly } = usePanel();
@@ -137,7 +134,7 @@ function Lista({
       ) : (
         <ul className="tarjeta tarjeta--lista lista-filas">
           {items.map((item) => {
-            const canDelete = !readOnly && (isOwner || (item.professionalId !== null && item.professionalId === ownId));
+            const canDelete = !readOnly && item.canDelete;
             const when = describeTimeOff(item);
             return (
               <li key={item.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
@@ -166,7 +163,7 @@ function Lista({
                       <Icono icon={Trash2} small />
                     </button>
                   )
-                ) : !readOnly && !isOwner ? (
+                ) : !readOnly ? (
                   <span className="text-small t-muted">Lo cargó el negocio</span>
                 ) : null}
               </li>
@@ -252,7 +249,7 @@ function Nuevo({
       <h2 id="nuevo-bloqueo" className="text-subheading font-semibold">
         Nuevo bloqueo
       </h2>
-      <form className="mt-4 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="mt-4 flex flex-col gap-4" onSubmit={onSubmit}>
         {general ? (
           <Aviso tipo="error" role="alert">
             {general}
@@ -335,7 +332,7 @@ function Nuevo({
         <BotonEnvio pendiente={pending} className="btn btn--tinta self-start">
           Bloquear
         </BotonEnvio>
-      </form>
+      </Formulario>
     </section>
   );
 }

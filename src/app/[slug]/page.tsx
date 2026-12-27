@@ -1,4 +1,4 @@
-import { AtSign, CalendarX, ClipboardList, Clock, MapPin, Phone, Scissors } from "lucide-react";
+import { AtSign, CalendarX, ClipboardList, Clock, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -7,6 +7,7 @@ import { brandStyle } from "@/ui/brand";
 import { formatArPhone, formatDuration, formatPrice } from "@/ui/format";
 import { Icono } from "@/ui/icono";
 import { CATEGORY_LABELS } from "@/ui/labels";
+import { CATEGORY_ICONS } from "@/ui/rubro";
 import { estadoDeHoy, filasHorario } from "@/ui/publica";
 import { BotonesContacto, LogoNegocio, Talon, TalonCerrado } from "@/ui/publica-componentes";
 import { diaDe, diaRelativo, enlaceInstagram, horaDe, hrefReserva, serviciosReservables } from "@/ui/reserva";
@@ -72,7 +73,7 @@ export default async function PaginaNegocio({ params }: PageProps<"/[slug]">) {
           <h1 className="text-heading-lg nombre-negocio">{negocio.name}</h1>
           <p className="meta-negocio">
             <span>
-              <Icono icon={Scissors} small />
+              <Icono icon={CATEGORY_ICONS[negocio.category]} small />
               {CATEGORY_LABELS[negocio.category]}
             </span>
             {negocio.address ? (

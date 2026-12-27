@@ -4,12 +4,12 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * E2E de pantallas (Frontend). Separado del de QA (playwright.config.ts): otro puerto (rango 3110-3119)
- * y la base de desarrollo de Frontend (5435). Con FE_BASE_URL se usa un servidor ya levantado.
+ * y la base de desarrollo del worktree (5433; la 5435 es del Director). Con FE_BASE_URL se usa un servidor ya levantado.
  */
 const PORT = 3111;
 const HOST = "127.0.0.1";
 const BASE_URL = process.env.FE_BASE_URL ?? `http://${HOST}:${PORT}`;
-const DATABASE_URL = process.env.E2E_DATABASE_URL ?? "postgres://beni_app:beni_app_dev_only@localhost:5435/beni";
+const DATABASE_URL = process.env.E2E_DATABASE_URL ?? "postgres://beni_app:beni_app_dev_only@localhost:5433/beni";
 process.env.E2E_DATABASE_URL = DATABASE_URL;
 const HIBP_STUB = pathToFileURL(path.join(process.cwd(), "tests", "e2e", "support", "hibp-stub.mjs")).href;
 

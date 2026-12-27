@@ -10,6 +10,15 @@ const SIN_EFECTO = [
   "panel/business/brand/preview", // calcula y no guarda
   "panel/professionals/[id]/invite", // crea una invitación
   "invitations/[token]/accept", // vincula una cuenta a un profesional
+  // Alta de dueños: pedidos, invitaciones y cuentas; ninguna toca lo que se publica.
+  "access-requests",
+  "admin/access-requests/[id]/discard",
+  "admin/access-requests/[id]/invite",
+  "admin/owner-invitations",
+  "admin/owner-invitations/[id]/cancel",
+  "admin/owner-invitations/[id]/resend",
+  "owner-invitations/[token]/accept",
+  "owner-invitations/[token]/activate",
 ];
 
 describe("caché de la página pública", () => {

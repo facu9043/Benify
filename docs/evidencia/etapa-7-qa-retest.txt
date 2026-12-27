@@ -1,0 +1,129 @@
+Re-test QA etapa 7, 2026-12-26. Rama etapa-7/gestion, codigo de la app en b173ce3 (HEAD cd483c6).
+Base propia beni_qa_r7 (5433, migrada y con seed, borrada al terminar) y beni_test (5434). Sin URLs con tokens en este resumen.
+
+== npm run lint == exit 0
+== npm run typecheck == exit 0
+== npm test ==
+ Test Files  18 passed (18)
+      Tests  260 passed (260)
+== npm run test:db ==
+[medicion] acción -> email encolado y enviado al outbox (ms): {"reservar":211,"reprogramar":319,"cancelar":232}
+ Test Files  18 passed (18)
+      Tests  443 passed (443)
+
+== npm run test:e2e, corrida 1 (app en 3130) ==
+Las 3 fallas fueron de la prueba nueva "con email": filtraba los mensajes por el token de la respuesta de la reserva,
+pero cada email lleva su propio token, asi que contaba tambien la confirmacion (recibidos 2, esperado 1). Se corrigio el filtro por asunto.
+  1) [escritorio] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre 
+  2) [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre 
+  3) [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre 
+  3 failed
+  123 skipped
+  273 passed (10.1m)
+    Error: un solo email con el link nuevo, aun con doble clic
+    Expected length: 1 / Received length: 2
+
+== npm run test:e2e, corrida 2 completa (app en 3130) ==
+  123 skipped
+  276 passed (9.9m)
+  ok  53 [escritorio] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (603ms)
+  ok  54 [escritorio] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.4s)
+  ok  55 [escritorio] › tests\e2e\frontend\gestion.spec.ts:396:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.4s)
+  ok  56 [escritorio] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.0s)
+  ok  57 [escritorio] › tests\e2e\frontend\gestion.spec.ts:497:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (1.8s)
+  ok  58 [escritorio] › tests\e2e\frontend\gestion.spec.ts:535:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.5s)
+  ok  59 [escritorio] › tests\e2e\frontend\gestion.spec.ts:562:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.4s)
+  ok  60 [escritorio] › tests\e2e\frontend\gestion.spec.ts:590:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.0s)
+  ok 104 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:199:1 › EML-01/03/04/05 y GES-01/02/03: reserva, reprogramación y cancelación con sus emails (5.4s)
+  ok 105 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:315:1 › EML-02: recordatorio (se agenda, se omite, sale por cron y se vuelve a verificar al enviar) (2.3s)
+  ok 106 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:356:1 › EML-06 y CL-10: con la bandeja rota la reserva no se pierde, se reintenta y queda 'fallido' (1.8s)
+  ok 107 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:402:1 › CL-09 y confirmación: link destacado sin email, discreto con email (2.5s)
+  ok 108 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:424:1 › GES-02/04, P8/P10/P27, D-55: fuera de plazo, vencido, inválido, realizado, cancelado por el negocio, suspendido y pausado (6.3s)
+  ok 109 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:515:1 › GES-03: hueco ocupado (409 sin cambios), 'cualquiera', otro profesional y sin conexión (3.8s)
+  ok 110 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (1.9s)
+  ok 111 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre (2.0s)
+  ok 112 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:670:1 › accesibilidad: gestión completa solo con teclado (2.7s)
+  ok 113 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:704:1 › DIR-01: dueño suspendido, alta bloqueada en pantalla y en el servidor (667ms)
+  ok 114 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:724:1 › DIR-02: el profesional borra solo sus bloqueos; el dueño, todos; los viejos sin autor, solo el dueño (1.1s)
+  ok 115 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:752:1 › DIR-03: teléfonos extranjeros rechazados en reserva, alta y configuración; no se guarda nada (1.2s)
+  ok 116 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:792:1 › DIR-04: el ícono del rubro en la página pública y en la gestión (2.7s)
+  ok 117 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:807:1 › emails: logo, color de marca con contraste, nombres con emoji, comillas y marcado (CL-19, HU-COL-01) (1.4s)
+  ok 118 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:835:1 › exploratorio: dos pestañas, mismo horario, motivo largo, navegador en Tokio, 360 px y atrás (2.6s)
+  ok 186 [movil-pixel] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (595ms)
+  ok 187 [movil-pixel] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.3s)
+  ok 188 [movil-pixel] › tests\e2e\frontend\gestion.spec.ts:396:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.3s)
+  ok 189 [movil-pixel] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.0s)
+  ok 190 [movil-pixel] › tests\e2e\frontend\gestion.spec.ts:497:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (1.9s)
+  ok 191 [movil-pixel] › tests\e2e\frontend\gestion.spec.ts:535:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.4s)
+  ok 192 [movil-pixel] › tests\e2e\frontend\gestion.spec.ts:562:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.6s)
+  ok 193 [movil-pixel] › tests\e2e\frontend\gestion.spec.ts:590:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.1s)
+  ok 237 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:199:1 › EML-01/03/04/05 y GES-01/02/03: reserva, reprogramación y cancelación con sus emails (5.9s)
+  ok 238 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:315:1 › EML-02: recordatorio (se agenda, se omite, sale por cron y se vuelve a verificar al enviar) (2.5s)
+  ok 239 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:356:1 › EML-06 y CL-10: con la bandeja rota la reserva no se pierde, se reintenta y queda 'fallido' (1.9s)
+  ok 240 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:402:1 › CL-09 y confirmación: link destacado sin email, discreto con email (2.8s)
+  ok 241 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:424:1 › GES-02/04, P8/P10/P27, D-55: fuera de plazo, vencido, inválido, realizado, cancelado por el negocio, suspendido y pausado (6.8s)
+  ok 242 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:515:1 › GES-03: hueco ocupado (409 sin cambios), 'cualquiera', otro profesional y sin conexión (4.3s)
+  ok 243 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (2.0s)
+  ok 244 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre (2.0s)
+  ok 245 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:670:1 › accesibilidad: gestión completa solo con teclado (2.1s)
+  ok 246 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:704:1 › DIR-01: dueño suspendido, alta bloqueada en pantalla y en el servidor (686ms)
+  ok 247 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:724:1 › DIR-02: el profesional borra solo sus bloqueos; el dueño, todos; los viejos sin autor, solo el dueño (1.1s)
+  ok 248 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:752:1 › DIR-03: teléfonos extranjeros rechazados en reserva, alta y configuración; no se guarda nada (1.2s)
+  ok 249 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:792:1 › DIR-04: el ícono del rubro en la página pública y en la gestión (2.4s)
+  ok 250 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:807:1 › emails: logo, color de marca con contraste, nombres con emoji, comillas y marcado (CL-19, HU-COL-01) (1.3s)
+  ok 251 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:835:1 › exploratorio: dos pestañas, mismo horario, motivo largo, navegador en Tokio, 360 px y atrás (2.3s)
+  ok 319 [movil-iphone] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (612ms)
+  ok 320 [movil-iphone] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.7s)
+  ok 321 [movil-iphone] › tests\e2e\frontend\gestion.spec.ts:396:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.3s)
+  ok 322 [movil-iphone] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.1s)
+  ok 323 [movil-iphone] › tests\e2e\frontend\gestion.spec.ts:497:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (2.0s)
+  ok 324 [movil-iphone] › tests\e2e\frontend\gestion.spec.ts:535:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.4s)
+  ok 325 [movil-iphone] › tests\e2e\frontend\gestion.spec.ts:562:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.6s)
+  ok 326 [movil-iphone] › tests\e2e\frontend\gestion.spec.ts:590:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.2s)
+  ok 370 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:199:1 › EML-01/03/04/05 y GES-01/02/03: reserva, reprogramación y cancelación con sus emails (5.3s)
+  ok 371 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:315:1 › EML-02: recordatorio (se agenda, se omite, sale por cron y se vuelve a verificar al enviar) (2.0s)
+  ok 372 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:356:1 › EML-06 y CL-10: con la bandeja rota la reserva no se pierde, se reintenta y queda 'fallido' (1.7s)
+  ok 373 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:402:1 › CL-09 y confirmación: link destacado sin email, discreto con email (2.7s)
+  ok 374 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:424:1 › GES-02/04, P8/P10/P27, D-55: fuera de plazo, vencido, inválido, realizado, cancelado por el negocio, suspendido y pausado (6.3s)
+  ok 375 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:515:1 › GES-03: hueco ocupado (409 sin cambios), 'cualquiera', otro profesional y sin conexión (3.6s)
+  ok 376 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (2.0s)
+  ok 377 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre (2.0s)
+  ok 378 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:670:1 › accesibilidad: gestión completa solo con teclado (2.1s)
+  ok 379 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:704:1 › DIR-01: dueño suspendido, alta bloqueada en pantalla y en el servidor (635ms)
+  ok 380 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:724:1 › DIR-02: el profesional borra solo sus bloqueos; el dueño, todos; los viejos sin autor, solo el dueño (1.0s)
+  ok 381 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:752:1 › DIR-03: teléfonos extranjeros rechazados en reserva, alta y configuración; no se guarda nada (986ms)
+  ok 382 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:792:1 › DIR-04: el ícono del rubro en la página pública y en la gestión (2.2s)
+  ok 383 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:807:1 › emails: logo, color de marca con contraste, nombres con emoji, comillas y marcado (CL-19, HU-COL-01) (1.5s)
+  ok 384 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:835:1 › exploratorio: dos pestañas, mismo horario, motivo largo, navegador en Tokio, 360 px y atrás (2.3s)
+
+== E2E de Frontend (servidor propio en 3131, FE_BASE_URL) ==
+  6 skipped
+  52 passed (3.3m)
+  ok  8 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (530ms)
+  ok  9 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.5s)
+  ok 10 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:396:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.3s)
+  ok 11 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.0s)
+  ok 12 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:497:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (1.8s)
+  ok 13 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:535:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.4s)
+  ok 14 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:562:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.4s)
+  ok 15 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:590:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.0s)
+  ok 37 [movil-375] › tests\e2e\frontend\gestion.spec.ts:219:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (614ms)
+  ok 38 [movil-375] › tests\e2e\frontend\gestion.spec.ts:238:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.3s)
+  ok 39 [movil-375] › tests\e2e\frontend\gestion.spec.ts:396:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.1s)
+  ok 40 [movil-375] › tests\e2e\frontend\gestion.spec.ts:443:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.1s)
+  ok 41 [movil-375] › tests\e2e\frontend\gestion.spec.ts:497:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (1.9s)
+  ok 42 [movil-375] › tests\e2e\frontend\gestion.spec.ts:535:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.4s)
+  ok 43 [movil-375] › tests\e2e\frontend\gestion.spec.ts:562:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.5s)
+  ok 44 [movil-375] › tests\e2e\frontend\gestion.spec.ts:590:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.0s)
+
+== Despues de condicionar las capturas a CAPTURAS=1: playwright test qa-etapa-7.spec.ts -g "GES-03: (dentro|reprogramar a un)" ==
+  ok 1 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (2.2s)
+  ok 2 [escritorio] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre (2.2s)
+  ok 3 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (2.2s)
+  ok 4 [movil-pixel] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre (2.0s)
+  ok 5 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:560:1 › GES-03: reprogramar a un horario dentro del plazo de cancelación confirma el cambio y deja el link (2.2s)
+  ok 6 [movil-iphone] › tests\e2e\qa-etapa-7.spec.ts:611:1 › GES-03: dentro del plazo con email: confirma, avisa del email y el link nuevo abre (2.0s)
+  6 passed (33.2s)
+lint exit 0, typecheck exit 0; las capturas commiteadas no cambiaron (sha1sum -c).
+
+Las lineas "[email] no se pudo enviar ... EEXIST" del log del servidor son la falla provocada a proposito por EML-06.

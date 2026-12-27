@@ -4,7 +4,7 @@ import { Check, Lock } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { businessCategories, updateBusinessSchema, type BusinessDto } from "@/contracts/business";
 import { api, generalMessage } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Icono, MensajeError, MensajeOk } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Cargando, ErrorCarga, Formulario, Icono, MensajeError, MensajeOk } from "@/ui/components";
 import { formatArPhone } from "@/ui/format";
 import { CATEGORY_LABELS } from "@/ui/labels";
 import { useResource } from "@/ui/use-resource";
@@ -129,7 +129,7 @@ function Datos({ business, onSaved }: { business: BusinessDto; onSaved: (b: Busi
 
   return (
     <Seccion id="datos" titulo="Datos del negocio" bajada="Lo que ven tus clientes en tu página.">
-      <form className="mt-5" onSubmit={onSubmit} noValidate>
+      <Formulario className="mt-5" onSubmit={onSubmit}>
         <fieldset disabled={readOnly || pending} className="flex min-w-0 flex-col gap-5">
           <legend className="sr-only">Datos del negocio</legend>
           {general ? (
@@ -191,7 +191,7 @@ function Datos({ business, onSaved }: { business: BusinessDto; onSaved: (b: Busi
             </BotonEnvio>
           )}
         </fieldset>
-      </form>
+      </Formulario>
     </Seccion>
   );
 }
@@ -293,7 +293,7 @@ function Reservas({ business, onSaved }: { business: BusinessDto; onSaved: (b: B
 
   return (
     <Seccion id="reservas" titulo="Reservas" bajada="Cómo y cuándo pueden sacar turno tus clientes.">
-      <form className="mt-5" onSubmit={onSubmit} noValidate>
+      <Formulario className="mt-5" onSubmit={onSubmit}>
         <fieldset disabled={readOnly || pending} className="flex min-w-0 flex-col gap-5">
           <legend className="sr-only">Ajustes de reserva</legend>
           {general ? (
@@ -408,7 +408,7 @@ function Reservas({ business, onSaved }: { business: BusinessDto; onSaved: (b: B
             </BotonEnvio>
           )}
         </fieldset>
-      </form>
+      </Formulario>
     </Seccion>
   );
 }

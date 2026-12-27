@@ -20,6 +20,12 @@ export const unauthenticated = () => new ApiError(401, "UNAUTHENTICATED", "Inici
 export const forbidden = (message = "No tenés permiso para hacer esto.") => new ApiError(403, "FORBIDDEN", message);
 export const notFound = () => new ApiError(404, "NOT_FOUND", "No encontramos lo que buscás.");
 export const noActiveBusiness = () => new ApiError(409, "NO_ACTIVE_BUSINESS", "Elegí un negocio para continuar.");
+export const ownerSuspended = () =>
+  new ApiError(403, "OWNER_SUSPENDED", "Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.");
+export const ownerInvitationRequired = () =>
+  new ApiError(403, "OWNER_INVITATION_REQUIRED", "Para crear un negocio necesitás una invitación.");
+export const twoFactorRequired = () =>
+  new ApiError(403, "TWO_FACTOR_REQUIRED", "Configurá la verificación en dos pasos para continuar.");
 export const readOnly = () =>
   new ApiError(403, "READ_ONLY", "El negocio está suspendido: por ahora el panel es solo de lectura.");
 export const unsupportedMediaType = (message: string) => new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", message);
@@ -37,9 +43,18 @@ export const tooManyFutureAppointments = () =>
     "TOO_MANY_FUTURE_APPOINTMENTS",
     "Ya tenés la cantidad máxima de turnos pendientes. Para sacar otro, comunicate con el negocio.",
   );
+const ACTION_MESSAGES: Record<string, string> = {
+  cancelled: "Este turno está cancelado.",
+  finished: "Este turno ya pasó.",
+  deadline_passed: "Ya pasó el plazo para cambiar este turno. Comunicate con el negocio.",
+  unavailable: "Por ahora no se puede cambiar el horario desde acá. Comunicate con el negocio.",
+};
+export const actionNotAllowed = (reason: keyof typeof ACTION_MESSAGES) =>
+  new ApiError(409, "ACTION_NOT_ALLOWED", ACTION_MESSAGES[reason]!, undefined, undefined, { reason });
+export const invalidLink = () => new ApiError(404, "NOT_FOUND", "Este link no es válido.");
 export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
-export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.") =>
-  new ApiError(400, "VALIDATION_ERROR", message, fields);
+export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.", status = 400) =>
+  new ApiError(status, "VALIDATION_ERROR", message, fields);
 export const rateLimited = (retryAfterSeconds: number) =>
   new ApiError(429, "RATE_LIMITED", "Demasiados intentos, probá de nuevo en un rato.", undefined, {
     "Retry-After": String(retryAfterSeconds),
@@ -51,14 +66,16 @@ export function parseInput<S extends z.ZodType>(schema: S, data: unknown): z.out
   const result = schema.safeParse(data, { error: spanish });
   if (result.success) return result.data;
   const fields: Record<string, string> = {};
+  let status = 400;
   for (const issue of result.error.issues) {
+    if (issue.code === "custom" && issue.params?.foreignPhone) status = 422;
     if (issue.code === "unrecognized_keys") {
       for (const key of issue.keys) fields[key] = "Campo no permitido";
     } else {
       fields[issue.path.join(".") || "body"] ??= issue.message;
     }
   }
-  throw validationError(fields);
+  throw validationError(fields, undefined, status);
 }
 
 /** Error de Postgres debajo de los envoltorios del driver y de Drizzle. */

@@ -8,6 +8,8 @@ export interface EmailMessage {
   html: string;
   text: string;
   replyTo?: string;
+  /** Nombre visible del remitente (la dirección la pone el proveedor). */
+  fromName?: string;
 }
 
 export interface EmailSender {

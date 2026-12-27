@@ -1,0 +1,303 @@
+Invitaciones de duenos, parte Frontend. Rama invitaciones/duenos, 2026-12-26.
+Entorno: Postgres 16 local (beni-wt-db-1, 5433, base beni). Emails al outbox. haveIBeenPwned con el doble sin red (tests/e2e/support/hibp-stub.mjs).
+
+===== npm run lint =====
+> beni@0.1.0 lint
+> eslint
+exit 0
+
+===== npm run typecheck =====
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+Generating route types...
+✓ Types generated successfully
+exit 0
+
+===== npm run test =====
+> beni@0.1.0 test
+> vitest run --project unit
+◇ injected env (17) from .env.local
+◇ injected env (0) from .env.local
+◇ injected env (0) from .env.local
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+ Test Files  18 passed (18)
+      Tests  269 passed (269)
+   Start at  16:06:42
+   Duration  1.21s (import 65%, tests 19%, transform 11%, worker 5%)
+exit 0
+
+===== npm run build =====
+├ ƒ /api/v1/manage/[token]
+├ ƒ /api/v1/manage/[token]/availability
+├ ƒ /api/v1/manage/[token]/cancel
+├ ƒ /api/v1/manage/[token]/reschedule
+├ ƒ /api/v1/owner-invitations/[token]
+├ ƒ /api/v1/owner-invitations/[token]/accept
+├ ƒ /api/v1/owner-invitations/[token]/activate
+├ ƒ /api/v1/panel/active-business
+├ ƒ /api/v1/panel/business
+├ ƒ /api/v1/panel/business/brand
+├ ƒ /api/v1/panel/business/brand/preview
+├ ƒ /api/v1/panel/business/images/[kind]
+├ ƒ /api/v1/panel/business/slug-check
+├ ƒ /api/v1/panel/me
+├ ƒ /api/v1/panel/professionals
+├ ƒ /api/v1/panel/professionals/[id]
+├ ƒ /api/v1/panel/professionals/[id]/invite
+├ ƒ /api/v1/panel/professionals/[id]/photo
+├ ƒ /api/v1/panel/professionals/[id]/schedule
+├ ƒ /api/v1/panel/professionals/[id]/services
+├ ƒ /api/v1/panel/services
+├ ƒ /api/v1/panel/services/[id]
+├ ƒ /api/v1/panel/services/[id]/professionals
+├ ƒ /api/v1/panel/time-off
+├ ƒ /api/v1/panel/time-off/[id]
+├ ƒ /api/v1/public/[slug]
+├ ƒ /api/v1/public/[slug]/appointments
+├ ƒ /api/v1/public/[slug]/availability
+├   /gestion/[token]
+│ └ ◐ /gestion/[token]
+├ ○ /ingresar
+├ ○ /ingresar/restablecer
+├   /invitacion-negocio/[token]
+│ └ ◐ /invitacion-negocio/[token]
+├   /invitacion/[token]
+│ └ ◐ /invitacion/[token]
+├ ƒ /media/[...key]
+├ ○ /panel
+├ ○ /panel/agenda
+├ ○ /panel/alta
+├ ○ /panel/bloqueos
+├ ○ /panel/clientes
+├ ○ /panel/configuracion
+├ ○ /panel/elegir
+├ ○ /panel/equipo
+├   /panel/equipo/[id]
+│ └ ◐ /panel/equipo/[id]
+├ ○ /panel/horarios
+├ ○ /panel/mas
+├ ○ /panel/pagina
+├ ○ /panel/servicios
+├   /panel/servicios/[id]
+│ └ ◐ /panel/servicios/[id]
+├ ○ /panel/servicios/nuevo
+├ ○ /registro
+└ ○ /registro/revisa-tu-email
+ƒ Proxy (Middleware)
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+exit 0
+
+
+===== Cabeceras en next start (127.0.0.1:3111, build de produccion) =====
+--- GET /invitacion-negocio/token-inventado
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+X-Robots-Tag: noindex
+--- GET /registro
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+--- GET /admin
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+--- GET /admin/invitaciones
+HTTP/1.1 200 OK
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: s-maxage=31536000
+
+===== E2E de Frontend nuevas: invitaciones.spec.ts (next start 3111; 1280 y 375; CAPTURAS=1) =====
+Running 16 tests using 1 worker
+  ok  1 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (21.3s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (14.9s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:328:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (7.8s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:511:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (2.1s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:557:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.4s)
+  ok  6 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:583:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (4.5s)
+  ok  7 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:635:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.3s)
+  ok  8 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:684:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (906ms)
+  ok  9 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (22.5s)
+  ok 10 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (15.7s)
+  ok 11 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:328:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (9.3s)
+  ok 12 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:511:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (2.2s)
+  ok 13 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:557:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.6s)
+  ok 14 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:583:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (5.1s)
+  ok 15 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:635:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.4s)
+  ok 16 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:684:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (1.0s)
+  16 passed (2.0m)
+
+===== Resto de las E2E de Frontend (cuenta, decisiones, gestion, pantallas-dueno, recorrido, reserva, siguiente; next start 3111; sin capturas) =====
+  -  30 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:26:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -  31 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:63:1 › restablecer la contraseña desde el link del email
+  -  32 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:93:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  -  56 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:60:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+  -  57 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:74:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+  -  58 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:84:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+  6 skipped
+  52 passed (3.2m)
+
+===== D-64, correcciones de Frontend tras la auditoría (2026-12-26, commit cdb299e y siguiente) =====
+SEG-INV-06: /admin sale con <title>BENi</title> (neutro) y sin texto de la administración en el HTML; quien no es super-admin ve el 404 general
+('No encontramos este negocio', título 'No encontramos este negocio · BENi'). El título de cada sección se pone solo para el super-admin.
+Queda en el JS/flight el nombre del módulo cliente ('Invitaciones', 'Pedidos') y las rutas /api/v1/admin/*: aceptado en SEG-INV-06.
+401 en POST de /admin: adminPost() cierra sesión y va a /ingresar?siguiente=<ruta> (invitar, descartar, reenviar, cancelar).
+/registro: Referrer-Policy no-referrer y Cache-Control no-store (next.config.ts).
+
+--- npm run lint / typecheck / test ---
+ESLint: No issues found
+✓ Types generated successfully (tsc --noEmit sin errores)
+ Test Files  19 passed (19)
+      Tests  278 passed (278)
+
+--- npm run build ---
+✓ Compiled successfully in 1518ms
+├ ○ /admin
+├ ○ /admin/invitaciones
+├ ○ /ingresar
+├ ○ /registro
+└ ○ /registro/revisa-tu-email
+
+--- next start 127.0.0.1:3112 (build de producción) ---
+$ curl -sI '/registro?siguiente=%2Finvitacion%2Ftoken-de-prueba'
+HTTP/1.1 200 OK
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+$ curl -s /admin y /admin/invitaciones, sin <script>: <title>BENi</title>; sin 'Pedidos de acceso', 'Invitaciones' ni 'Administración'
+
+--- Suite E2E de Frontend completa (playwright.frontend.config.ts, next start 3111, 1280 y 375) ---
+  ok 16 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (20.0s)
+  ok 17 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (14.6s)
+  ok 18 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:344:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (7.8s)
+  ok 19 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:549:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (1.9s)
+  ok 20 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:595:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.5s)
+  ok 21 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:621:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (4.2s)
+  ok 22 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:673:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.2s)
+  ok 23 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:722:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (768ms)
+  ok 53 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (19.8s)
+  ok 54 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (15.2s)
+  ok 55 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:344:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (7.6s)
+  ok 56 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:549:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (1.9s)
+  ok 57 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:595:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.4s)
+  ok 58 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:621:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (4.1s)
+  ok 59 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:673:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.1s)
+  ok 60 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:722:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (786ms)
+  6 skipped
+  68 passed (5.2m)
+(Los 6 skipped son cuenta.spec y siguiente.spec en móvil: test.skip por diseño, solo escritorio.)
+Pasos nuevos con axe: 'un dueño que abre /admin ve el 404 general…' (inv-admin-no-encontrado) y
+'una acción con la sesión de admin vencida (401, D-64) lleva a reingresar' (page.route 401 en POST owner-invitations; inv-admin-post-401).
+'registro cerrado' verifica no-referrer y no-store en /registro e /ingresar con ?siguiente=/invitacion/<token>.
+
+--- invitaciones.spec.ts con CAPTURAS=1 ---
+  16 passed (2.2m)
+Capturas actualizadas: docs/design/capturas-app/inv-admin-no-encontrado-{1280,375}.png
+Nota: una primera corrida completa dio 2 fallas (68 → 54 passed, 2 failed, 12 did not run) porque la prueba buscaba "Invitaciones"
+en todo el HTML, incluido el payload de React (nombre del módulo cliente). Se ajustó la prueba al HTML sin <script> más el <title>;
+la segunda corrida completa es la de arriba.
+
+================================================================
+QAI-01 y QAI-02 (Frontend, 2026-12-26). Commits 0581370 (QAI-02) y 52c1131 (QAI-01).
+Base: beni-wt-db-1 en 5433 (base beni). App: next start en 127.0.0.1:3111 (build de produccion, lo levanta y cierra Playwright).
+
+--- lint, typecheck, npm test, build ---
+npm run lint: exit 0 (ESLint: No issues found)
+npm run typecheck: exit 0
+ Test Files  20 passed (20)
+      Tests  283 passed (283)
+✓ Compiled successfully in 1439ms
+
+--- Control negativo de QAI-01 (sin la regla nueva, inyectada con addStyleTag; corrida aparte, ya revertida) ---
+inv-admin-aviso-360: ancho del documento  Expected: <= 360  Received: 498
+
+--- E2E de Frontend completa: npx playwright test -c playwright.frontend.config.ts (1280 y 375) ---
+  ok  1 [escritorio-1280] › tests/e2e/frontend/cuenta.spec.ts:26:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (4.1s)
+  ok  2 [escritorio-1280] › tests/e2e/frontend/cuenta.spec.ts:63:1 › restablecer la contraseña desde el link del email (1.8s)
+  ok  3 [escritorio-1280] › tests/e2e/frontend/cuenta.spec.ts:93:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (2.8s)
+  ok  4 [escritorio-1280] › tests/e2e/frontend/decisiones.spec.ts:92:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mensaje (también ante el 403) (2.7s)
+  ok  5 [escritorio-1280] › tests/e2e/frontend/decisiones.spec.ts:145:1 › DIR-02: la pantalla de bloqueos usa canDelete del servidor (2.4s)
+  ok  6 [escritorio-1280] › tests/e2e/frontend/decisiones.spec.ts:197:1 › DIR-03: teléfonos extranjeros con el mensaje propio en la reserva, el alta y la configuración (3.9s)
+  ok  7 [escritorio-1280] › tests/e2e/frontend/decisiones.spec.ts:287:1 › DIR-04: un ícono por rubro en la página pública y en el talón de la reserva (4.7s)
+  ok  8 [escritorio-1280] › tests/e2e/frontend/formularios.spec.ts:55:1 › cuenta: Solicitar acceso enfoca el primer error, lo asocia y lo anuncia; también un grupo de opciones (890ms)
+  ok  9 [escritorio-1280] › tests/e2e/frontend/formularios.spec.ts:79:1 › cuenta: crear la cuenta desde la invitación anuncia el error que vuelve del servidor (2.1s)
+  ok 10 [escritorio-1280] › tests/e2e/frontend/formularios.spec.ts:112:1 › panel: el alta del negocio enfoca el primer error y lo anuncia (2.6s)
+  ok 11 [escritorio-1280] › tests/e2e/frontend/gestion.spec.ts:220:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (625ms)
+  ok 12 [escritorio-1280] › tests/e2e/frontend/gestion.spec.ts:239:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.3s)
+  ok 13 [escritorio-1280] › tests/e2e/frontend/gestion.spec.ts:397:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.2s)
+  ok 14 [escritorio-1280] › tests/e2e/frontend/gestion.spec.ts:444:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (1.9s)
+  ok 15 [escritorio-1280] › tests/e2e/frontend/gestion.spec.ts:498:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (1.9s)
+  ok 16 [escritorio-1280] › tests/e2e/frontend/gestion.spec.ts:536:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.5s)
+  ok 17 [escritorio-1280] › tests/e2e/frontend/gestion.spec.ts:563:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.4s)
+  ok 18 [escritorio-1280] › tests/e2e/frontend/gestion.spec.ts:591:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (2.9s)
+  ok 19 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (19.9s)
+  ok 20 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (14.7s)
+  ok 21 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:344:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (7.5s)
+  ok 22 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:549:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (1.8s)
+  ok 23 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:595:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.2s)
+  ok 24 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:621:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (4.1s)
+  ok 25 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:673:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.1s)
+  ok 26 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:722:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (813ms)
+  ok 27 [escritorio-1280] › tests/e2e/frontend/invitaciones.spec.ts:752:1 › QAI-01 y QAI-02 en administración: a 360 px el email largo corta, y el error del diálogo se enfoca y se anuncia (1.5s)
+  ok 28 [escritorio-1280] › tests/e2e/frontend/pantallas-dueno.spec.ts:23:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.8s)
+  ok 29 [escritorio-1280] › tests/e2e/frontend/recorrido.spec.ts:75:1 › cada pantalla: axe, responsive, 44px y 16px en celular (27.0s)
+  ok 30 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:156:3 › reserva completa en demo-barberia (3.9s)
+  ok 31 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:156:3 › reserva completa en demo-unas (3.0s)
+  ok 32 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:156:3 › reserva completa en demo-pestanas (3.5s)
+  ok 33 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:245:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok 34 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:306:1 › profesional único: el paso del profesional no aparece (476ms)
+  ok 35 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:321:1 › estados del envío: 422, 429 y error de red con reintento (3.0s)
+  ok 36 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:379:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 37 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:411:1 › reservas pausadas (página) y 423 al confirmar (2.6s)
+  ok 38 [escritorio-1280] › tests/e2e/frontend/reserva.spec.ts:455:1 › slug inexistente: 404 sin color de marca (404ms)
+  ok 39 [escritorio-1280] › tests/e2e/frontend/siguiente.spec.ts:60:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi (2.4s)
+  ok 40 [escritorio-1280] › tests/e2e/frontend/siguiente.spec.ts:74:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación (869ms)
+  ok 41 [escritorio-1280] › tests/e2e/frontend/siguiente.spec.ts:84:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio (943ms)
+  -  42 [movil-375] › tests/e2e/frontend/cuenta.spec.ts:26:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -  43 [movil-375] › tests/e2e/frontend/cuenta.spec.ts:63:1 › restablecer la contraseña desde el link del email
+  -  44 [movil-375] › tests/e2e/frontend/cuenta.spec.ts:93:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  ok 45 [movil-375] › tests/e2e/frontend/decisiones.spec.ts:92:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mensaje (también ante el 403) (2.7s)
+  ok 46 [movil-375] › tests/e2e/frontend/decisiones.spec.ts:145:1 › DIR-02: la pantalla de bloqueos usa canDelete del servidor (2.2s)
+  ok 47 [movil-375] › tests/e2e/frontend/decisiones.spec.ts:197:1 › DIR-03: teléfonos extranjeros con el mensaje propio en la reserva, el alta y la configuración (3.5s)
+  ok 48 [movil-375] › tests/e2e/frontend/decisiones.spec.ts:287:1 › DIR-04: un ícono por rubro en la página pública y en el talón de la reserva (4.8s)
+  ok 49 [movil-375] › tests/e2e/frontend/formularios.spec.ts:55:1 › cuenta: Solicitar acceso enfoca el primer error, lo asocia y lo anuncia; también un grupo de opciones (858ms)
+  ok 50 [movil-375] › tests/e2e/frontend/formularios.spec.ts:79:1 › cuenta: crear la cuenta desde la invitación anuncia el error que vuelve del servidor (2.1s)
+  ok 51 [movil-375] › tests/e2e/frontend/formularios.spec.ts:112:1 › panel: el alta del negocio enfoca el primer error y lo anuncia (2.5s)
+  ok 52 [movil-375] › tests/e2e/frontend/gestion.spec.ts:220:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (526ms)
+  ok 53 [movil-375] › tests/e2e/frontend/gestion.spec.ts:239:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (7.3s)
+  ok 54 [movil-375] › tests/e2e/frontend/gestion.spec.ts:397:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.1s)
+  ok 55 [movil-375] › tests/e2e/frontend/gestion.spec.ts:444:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.1s)
+  ok 56 [movil-375] › tests/e2e/frontend/gestion.spec.ts:498:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (1.9s)
+  ok 57 [movil-375] › tests/e2e/frontend/gestion.spec.ts:536:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.4s)
+  ok 58 [movil-375] › tests/e2e/frontend/gestion.spec.ts:563:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.4s)
+  ok 59 [movil-375] › tests/e2e/frontend/gestion.spec.ts:591:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.1s)
+  ok 60 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (20.2s)
+  ok 61 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (14.7s)
+  ok 62 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:344:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (7.8s)
+  ok 63 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:549:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (1.7s)
+  ok 64 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:595:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.3s)
+  ok 65 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:621:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (4.1s)
+  ok 66 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:673:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.1s)
+  ok 67 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:722:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (736ms)
+  ok 68 [movil-375] › tests/e2e/frontend/invitaciones.spec.ts:752:1 › QAI-01 y QAI-02 en administración: a 360 px el email largo corta, y el error del diálogo se enfoca y se anuncia (1.4s)
+  ok 69 [movil-375] › tests/e2e/frontend/pantallas-dueno.spec.ts:23:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (5.0s)
+  ok 70 [movil-375] › tests/e2e/frontend/recorrido.spec.ts:75:1 › cada pantalla: axe, responsive, 44px y 16px en celular (27.2s)
+  ok 71 [movil-375] › tests/e2e/frontend/reserva.spec.ts:156:3 › reserva completa en demo-barberia (3.9s)
+  ok 72 [movil-375] › tests/e2e/frontend/reserva.spec.ts:156:3 › reserva completa en demo-unas (3.0s)
+  ok 73 [movil-375] › tests/e2e/frontend/reserva.spec.ts:156:3 › reserva completa en demo-pestanas (3.5s)
+  ok 74 [movil-375] › tests/e2e/frontend/reserva.spec.ts:245:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok 75 [movil-375] › tests/e2e/frontend/reserva.spec.ts:306:1 › profesional único: el paso del profesional no aparece (486ms)
+  ok 76 [movil-375] › tests/e2e/frontend/reserva.spec.ts:321:1 › estados del envío: 422, 429 y error de red con reintento (2.9s)
+  ok 77 [movil-375] › tests/e2e/frontend/reserva.spec.ts:379:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 78 [movil-375] › tests/e2e/frontend/reserva.spec.ts:411:1 › reservas pausadas (página) y 423 al confirmar (2.7s)
+  ok 79 [movil-375] › tests/e2e/frontend/reserva.spec.ts:455:1 › slug inexistente: 404 sin color de marca (416ms)
+  -  80 [movil-375] › tests/e2e/frontend/siguiente.spec.ts:60:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+  -  81 [movil-375] › tests/e2e/frontend/siguiente.spec.ts:74:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+  -  82 [movil-375] › tests/e2e/frontend/siguiente.spec.ts:84:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+
+  6 skipped
+  76 passed (5.4m)
+
+Cubre: foco al primer campo invalido, aria-invalid + aria-describedby con el texto del error, region viva "Hay N campos para revisar." y axe sin violaciones serias en Solicitar acceso, crear cuenta (error del servidor: clave filtrada), alta del negocio (panel, con grupo Rubro) y el dialogo Invitar por email (admin); a 360 px el aviso y la lista con un email de 59 caracteres no desbordan.
+No cubre: lector de pantalla real (se verifico el arbol del navegador en Chromium). No se corrio la suite de QA (puerto 3130 es de QA): QAI-01 y QAI-02 de tests/e2e/qa-invitaciones.spec.ts siguen con test.fail y ahora deberian fallar por 'pasar inesperadamente'.

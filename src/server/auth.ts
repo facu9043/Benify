@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
@@ -11,16 +12,30 @@ import { emailSender } from "./email";
 import { accountLockedEmail, existingAccountEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
 import { appOrigin } from "./env";
 import { authLog, describeError } from "./log";
+import { canCreateAccount, isOwnerActivation } from "./signup-gate";
 import { claimLockNotification, clearLoginFailures, reserveLoginAttempt } from "./security/lockout";
 import { failOpenPwnedPasswords } from "./security/pwned-passwords";
 
 const SIGN_IN_PATH = "/sign-in/email";
 const trustedIpHeader = process.env.TRUSTED_IP_HEADER?.trim();
 
+/**
+ * Rechazo único del registro cerrado: no mira si la cuenta existe ni si el email tiene invitación,
+ * así la respuesta es idéntica en todos los casos (CA-01.2, D-62).
+ */
+const invitationRequired = () =>
+  new APIError("FORBIDDEN", { code: "INVITATION_REQUIRED", message: "Para crear una cuenta necesitás una invitación." });
+
+/** Las sesiones que valen para el panel de super-admin: las que crea la verificación del 2FA. */
+const SECOND_FACTOR_PATHS = new Set(["/two-factor/verify-totp", "/two-factor/verify-backup-code"]);
+
 const bodyEmail = (body: unknown) => {
   const email = (body as { email?: unknown } | undefined)?.email;
   return typeof email === "string" ? email : null;
 };
+
+/** Campo del sign-up con el token del enlace. Better Auth no lo guarda: no es un campo del usuario. */
+const signUpToken = (body: unknown) => (body as { invitationToken?: unknown } | undefined)?.invitationToken;
 
 /** Pantalla de Frontend para pedir el enlace de reseteo (bajo el slug reservado "ingresar"). */
 const RESET_PAGE_PATH = "/ingresar/restablecer";
@@ -84,7 +99,10 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     expiresIn: 60 * 60,
-    sendVerificationEmail: async ({ user, url }) => emailSender().send(verificationEmail(user.email, url)),
+    // Quien activa una invitación ya llega verificado: no se le pide otro email (CA-09.1).
+    sendVerificationEmail: async ({ user, url }) => {
+      if (!user.emailVerified) await emailSender().send(verificationEmail(user.email, url));
+    },
   },
   rateLimit: {
     enabled: true,
@@ -106,6 +124,18 @@ export const auth = betterAuth({
       assertNoControlChars(ctx.body);
       assertNoControlChars(ctx.query);
       const body = ctx.body as Record<string, unknown> | undefined;
+      if (ctx.path === "/sign-up/email") {
+        // Antes de que Better Auth busque el email: sin invitación no hay usuario, email ni diferencia.
+        const email = bodyEmail(ctx.body);
+        // Uno mal formado sigue a la validación de Better Auth (400): no puede ser de ninguna cuenta.
+        if (email && z.email().safeParse(email).success && !(await canCreateAccount(email, signUpToken(ctx.body)))) {
+          throw invitationRequired();
+        }
+      }
+      // Sin "confiar en este dispositivo": cada ingreso pide el segundo factor (CA-03.2).
+      if (body && ctx.path.startsWith("/two-factor/verify") && body.trustDevice) {
+        return { context: { body: { ...body, trustDevice: false } } };
+      }
       if (body && (ctx.path === "/sign-up/email" || (ctx.path === "/update-user" && "name" in body))) {
         return { context: { body: { ...body, name: normalizedName(body.name) } } };
       }
@@ -138,8 +168,32 @@ export const auth = betterAuth({
       }
     }),
   },
+  // Última barrera: cubre cualquier otra vía que cree usuarios, no solo el registro.
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, context) => {
+          if (!(await canCreateAccount(user.email, signUpToken(context?.body)))) throw invitationRequired();
+          // La activación ya probó que el email es suyo; la habilitación de dueño la pone su transacción.
+          return isOwnerActivation(user.email) ? { data: { ...user, emailVerified: true } } : undefined;
+        },
+      },
+    },
+    session: {
+      create: {
+        before: async (session, context) =>
+          SECOND_FACTOR_PATHS.has(context?.path ?? "") ? { data: { ...session, twoFactorVerified: true } } : undefined,
+      },
+    },
+  },
   user: {
     additionalFields: {
+      canOwnBusiness: {
+        type: "boolean",
+        required: true,
+        defaultValue: false,
+        input: false,
+      },
       isSuperAdmin: {
         type: "boolean",
         required: true,
@@ -155,7 +209,18 @@ export const auth = betterAuth({
         required: false,
         input: false,
       },
+      twoFactorVerified: {
+        type: "boolean",
+        required: true,
+        defaultValue: false,
+        input: false,
+      },
     },
   },
-  plugins: [twoFactor({ issuer: "BENi" }), failOpenPwnedPasswords(), nextCookies()],
+  plugins: [
+    // CA-03.3: 5 códigos errados seguidos frenan la cuenta 10 minutos, sea cual sea la IP.
+    twoFactor({ issuer: "BENi", accountLockout: { maxFailedAttempts: 5, durationSeconds: 10 * 60 } }),
+    failOpenPwnedPasswords(),
+    nextCookies(),
+  ],
 });

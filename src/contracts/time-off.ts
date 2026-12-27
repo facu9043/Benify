@@ -51,4 +51,6 @@ export interface TimeOffDto {
   endsAt: string;
   kind: z.infer<typeof kind>;
   reason: string | null;
+  /** DIR-02: si quien pide puede quitarlo. No contempla el negocio suspendido (`suspended`). */
+  canDelete: boolean;
 }

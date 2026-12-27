@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { Actor, ipFor, newActor, PASSWORD, registerVerified } from "./support/actor";
 import { openSql, Tracker, type Sql } from "./support/db";
+import { allowSignUp } from "./support/owners";
 import { linkIn, messagesTo, waitForMessage } from "./support/outbox";
 
 const tracker = new Tracker();
@@ -31,9 +32,17 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
     return actor;
   };
 
+  /** El registro exige una invitación de profesional vigente para ese email (D-62). */
+  const invite = async (email: string) => {
+    const { token, businessId, creatorId } = await allowSignUp(sql, email);
+    tracker.businessIds.push(businessId);
+    tracker.userIds.push(creatorId);
+    return token;
+  };
+
   test("registro sin sesion hasta verificar el email; enlace de la bandeja; login; cookie HttpOnly", async ({ browser, baseURL }) => {
     const a = await make(browser, baseURL, "reg");
-    const up = await a.api("POST", "/api/auth/sign-up/email", { body: { name: "  QA Prueba  ", email: a.email, password: PASSWORD } });
+    const up = await a.api("POST", "/api/auth/sign-up/email", { body: { name: "  QA Prueba  ", email: a.email, password: PASSWORD, invitationToken: await invite(a.email) } });
     expect(up.status).toBe(200);
     expect(up.json.token).toBeNull();
     expect(up.json.user.emailVerified).toBe(false);
@@ -76,7 +85,8 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
 
   test("el enlace de verificacion es de un solo uso y uno alterado no verifica", async ({ browser, baseURL }) => {
     const a = await make(browser, baseURL, "reuse");
-    const up = await a.api("POST", "/api/auth/sign-up/email", { body: { name: "QA", email: a.email, password: PASSWORD } });
+    const up = await a.api("POST", "/api/auth/sign-up/email", { body: { name: "QA", email: a.email, password: PASSWORD, invitationToken: await invite(a.email) } });
+    expect(up.status, JSON.stringify(up.json)).toBe(200);
     a.userId = up.json.user.id;
     tracker.userIds.push(a.userId);
     const mail = await waitForMessage(a.email, "Confirmá tu email");
@@ -97,7 +107,7 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
     await registerVerified(a, tracker);
     await a.post("/api/auth/sign-out");
     const nueva = await a.api("POST", "/api/auth/sign-up/email", {
-      body: { name: "Otra Persona", email: a.email, password: "otra-clave-de-prueba-77" },
+      body: { name: "Otra Persona", email: a.email, password: "otra-clave-de-prueba-77", invitationToken: await invite(a.email) },
     });
     expect(nueva.status).toBe(200);
     expect(nueva.json.token).toBeNull();
@@ -114,13 +124,19 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
 
   test("validaciones: contrasena corta, email invalido, nombre vacio o de 81 caracteres, credenciales malas", async ({ browser, baseURL }) => {
     const a = await make(browser, baseURL, "val");
-    const email = () => `qa-val-${randomUUID().slice(0, 8)}@example.com`;
-    expect((await a.api("POST", "/api/auth/sign-up/email", { body: { name: "QA", email: email(), password: "corta" }, headers: ipHeader("val", 0) })).status).toBe(400);
+    const intento = async (n: number, name: string, password: string) => {
+      const email = `qa-val-${randomUUID().slice(0, 8)}@example.com`;
+      return a.api("POST", "/api/auth/sign-up/email", {
+        body: { name, email, password, invitationToken: await invite(email) },
+        headers: ipHeader("val", n),
+      });
+    };
+    expect((await intento(0, "QA", "corta")).status).toBe(400);
     expect((await a.api("POST", "/api/auth/sign-up/email", { body: { name: "QA", email: "no-es-email", password: PASSWORD }, headers: ipHeader("val", 1) })).status).toBe(400);
-    const vacio = await a.api("POST", "/api/auth/sign-up/email", { body: { name: "   ", email: email(), password: PASSWORD }, headers: ipHeader("val", 2) });
+    const vacio = await intento(2, "   ", PASSWORD);
     expect(vacio.status).toBe(400);
     expect(vacio.json.code).toBe("INVALID_NAME");
-    const largo = await a.api("POST", "/api/auth/sign-up/email", { body: { name: "x".repeat(81), email: email(), password: PASSWORD }, headers: ipHeader("val", 3) });
+    const largo = await intento(3, "x".repeat(81), PASSWORD);
     expect(largo.status).toBe(400);
     expect(largo.json.code).toBe("INVALID_NAME");
     const mal = await a.signIn();
@@ -131,7 +147,7 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
   test("isSuperAdmin no se puede fijar desde el registro", async ({ browser, baseURL }) => {
     const a = await make(browser, baseURL, "adm");
     const r = await a.api("POST", "/api/auth/sign-up/email", {
-      body: { name: "QA", email: a.email, password: PASSWORD, isSuperAdmin: true },
+      body: { name: "QA", email: a.email, password: PASSWORD, isSuperAdmin: true, invitationToken: await invite(a.email) },
     });
     if (r.json?.user?.id) {
       a.userId = r.json.user.id;
@@ -144,8 +160,9 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
 
   test("RNF-SEG-12: contrasena filtrada rechazada; servicio caido deja pasar y deja aviso; solo sale el prefijo de 5 caracteres", async ({ browser, baseURL }) => {
     const a = await make(browser, baseURL, "pwn");
+    const invitationToken = await invite(a.email);
     const filtrada = await a.api("POST", "/api/auth/sign-up/email", {
-      body: { name: "QA", email: a.email, password: "clave-filtrada-qa-0001" },
+      body: { name: "QA", email: a.email, password: "clave-filtrada-qa-0001", invitationToken },
     });
     expect(filtrada.status).toBe(400);
     expect(filtrada.json.code).toBe("PASSWORD_COMPROMISED");
@@ -154,7 +171,7 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
     expect(n).toBe(0);
 
     const caido = await a.api("POST", "/api/auth/sign-up/email", {
-      body: { name: "QA", email: a.email, password: "servicio-caido-qa-0001" },
+      body: { name: "QA", email: a.email, password: "servicio-caido-qa-0001", invitationToken },
     });
     expect(caido.status).toBe(200);
     a.userId = caido.json.user.id;
@@ -212,11 +229,14 @@ test.describe("autenticacion por navegador (etapa 4: verificacion, limites, have
 
   test("limite de registro 3/min por IP; X-Forwarded-For no lo saltea; cambiar la IP confiable si", async ({ browser, baseURL }) => {
     const a = await make(browser, baseURL, "lim-up");
-    const intento = (headers: Record<string, string> = {}) =>
-      a.api("POST", "/api/auth/sign-up/email", {
-        body: { name: "QA", email: `qa-lim-${randomUUID().slice(0, 8)}@example.com`, password: PASSWORD },
+    const intento = async (headers: Record<string, string> = {}) => {
+      const email = `qa-lim-${randomUUID().slice(0, 8)}@example.com`;
+      const invitationToken = await invite(email);
+      return a.api("POST", "/api/auth/sign-up/email", {
+        body: { name: "QA", email, password: PASSWORD, invitationToken },
         headers,
       });
+    };
     const hechos: string[] = [];
     for (let i = 0; i < 3; i += 1) {
       const r = await intento();

@@ -1,0 +1,160 @@
+# Seguridad, etapa 7: pruebas dinámicas (2026-12-26)
+Entorno: rama etapa-7/gestion (HEAD 6352751), next build + next start en 127.0.0.1:3120,
+BETTER_AUTH_URL=http://127.0.0.1:3120, TRUSTED_IP_HEADER=x-real-ip, base propia beni_seg_e7 en beni-wt-db-1 (5433),
+migrada y con seed demo. Cada pedido lleva un x-real-ip distinto salvo donde se indica. Tokens reemplazados por <token>.
+Scripts: docs/evidencia/etapa-7-seg-scripts.txt. La base beni_seg_e7 se borró al terminar.
+
+## Parte 1 (poc.mjs)
+=== 1. Emision del token y reintento idempotente (D-51, D-52)
+reserva status: 201
+manageUrl formato: {"url":"/gestion/<43 chars>","len":43,"matches":true}
+reintento idempotente: {"status":201,"manageUrl":null,"sameAppointment":true}
+=== 2. GET con token valido: datos expuestos
+status: 200
+claves appointment: ["status","clientFirstName","hasEmail","service","professional","professionalAuto","startsAt","endsAt","cancelDeadline"]
+contiene telefono del cliente: false
+contiene email del cliente: false
+contiene appointmentId: false
+cabeceras API: {"cache":"no-store","referrer":"strict-origin-when-cross-origin"}
+=== 3. Mismo 404 para todos los tokens invalidos y tiempos
+inexistente: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+aleatorio: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+corto: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+largo: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+mayusculas: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+traversal: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+inyeccion: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+TOKEN_T1=<token>
+APPT1=50614620-da4f-43f8-92fe-a7676ac7b505
+=== 4. Honeypot
+honeypot status: 201
+honeypot manageUrl formato: true
+honeypot claves: ["appointmentId","startsAt","endsAt","service","professional","business","emailSent","manageUrl"]
+real claves: ["appointmentId","startsAt","endsAt","service","professional","business","emailSent","manageUrl"]
+GET del manageUrl del honeypot: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+honeypot repetido (mismo cuerpo): {"status":201,"manageUrlNull":false}
+=== 5. CSRF: Origin y Content-Type en acciones
+sinOrigin: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+originAjeno: {"status":403,"body":"{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"Origen no permitido.\"}}"}
+textPlain: {"status":415,"body":"{\"error\":{\"code\":\"UNSUPPORTED_MEDIA_TYPE\",\"message\":\"El pedido tiene que ser application/json.\"}}"}
+formUrlencoded: {"status":415,"body":"{\"error\":{\"code\":\"UNSUPPORTED_MEDIA_TYPE\",\"message\":\"El pedido tiene que ser application/json.\"}}"}
+=== 6. IDOR: otro profesional, otro negocio, campos extra
+profesional de otro negocio: {"status":422,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"professionalId\":\"No se puede cambiar de profesional desde el link\"}}}"}
+availability con serviceId extra: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"serviceId\":\"Campo no permitido\"}}}"}
+reschedule con appointmentId extra: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"appointmentId\":\"Campo no permitido\"}}}"}
+cancel con businessId extra: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"businessId\":\"Campo no permitido\"}}}"}
+=== 7. B9/F10: el link usado sigue valido despues de reprogramar
+reschedule con T1: {"status":200,"emailSent":true,"newStarts":"2026-12-28T12:00:00.000-03:00"}
+TOKEN_T2=<token>
+T1 despues de reprogramar: 200
+T2 (nuevo): 200
+reschedule con T2: {"status":200}
+TOKEN_T3=<token>
+T1 despues de reprogramar con T2: 404
+T2 (usado) despues: 200
+T3 (nuevo): 200
+mismo horario (no-op) con T2: {"status":200,"manageUrlEsT2":true}
+=== 8. Limite por turno (D-57) con la cadena de tokens y IP distinta en cada pedido
+acciones encadenadas (cada una con el link nuevo): ["200","200","200","200","429(Retry-After=3597)","429(Retry-After=3597)","429(Retry-After=3596)","429(Retry-After=3596)","429(Retry-After=3596)","429(Retry-After=3596)","429(Retry-After=3596)","429(Retry-After=3595)"]
+TOKEN_CHAIN=<token>
+=== 9. Limite por link (10/h) con IPs distintas
+APPT2=fe3d1409-f441-4ba2-a467-3dd477e04a4d
+no-op repetidos con el mismo link: [200,200,200,200,200,200,200,200,200,200,429,429]
+=== 10. Limite por IP en acciones (30/min) con tokens invalidos
+misma IP, 32 acciones: 404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,404,429,429
+=== 11. Limite por IP en lecturas (60/min)
+misma IP, 62 GET: {"first60":[404],"rest":[429,429],"retryAfter":"58"}
+
+## Verificación en la base: hash de 32 bytes y ningún token en claro (pg_dump --data-only, 500 líneas)
+manage_token.token_hash: bytea, CHECK octet_length = 32; UNIQUE manage_token_hash_uk
+T1, T2, T3 y el último de la cadena buscados en el volcado: 0 apariciones cada uno.
+Tokens vigentes del turno 1 después de la cadena: 3 (el usado en el último pedido, el nuevo de la respuesta y el del email de reprogramación); 11 revocados.
+
+## Tiempos de respuesta del 404 (timing.mjs, 40 muestras por caso, intercaladas, IP distinta por pedido)
+'vencido' = token real no revocado con expires_at en el pasado; 'revocado' = T1 revocado por una reprogramación.
+inexistente  n=40 status=404 cuerpos_distintos=1 p25=34.4ms mediana=34.7ms p75=35.1ms
+mal_formado  n=40 status=404 cuerpos_distintos=1 p25=31.6ms mediana=31.9ms p75=32.5ms
+revocado     n=40 status=404 cuerpos_distintos=1 p25=34.6ms mediana=34.9ms p75=35.1ms
+vencido      n=40 status=404 cuerpos_distintos=1 p25=31.6ms mediana=32.0ms p75=32.4ms
+cuerpo: {"error":{"code":"NOT_FOUND","message":"Este link no es válido."}}
+
+## Parte 2 (poc2.mjs)
+=== 12. DIR-03 y caracteres de control en la reserva publica
+telefono +1 202 555 0123: {"status":422,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"client.phone\":\"Por ahora solo aceptamos teléfonos de Argentina.\"}}}"}
+telefono 0034 600 000 000: {"status":422,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"client.phone\":\"Por ahora solo aceptamos teléfonos de Argentina.\"}}}"}
+telefono +54 9 11 0000-8999: {"status":201,"body":"creado"}
+nombre con CRLF: {"status":400,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"client.name\":\"El texto tiene caracteres no permitidos\"}}}"}
+=== 13. Inyeccion HTML en emails (nombre, comentario, motivo)
+reserva con HTML: 201
+cancelar con motivo HTML: {"status":200,"reason":"cancelled","clientFirstName":"<img"}
+APPT_HTML=d7ef5911-a59c-463c-8ef3-da66829a44a4
+=== 14. Cancelacion: idempotente, link de solo lectura, sin reprogramar
+segunda cancelacion: {"status":200,"reason":"cancelled"}
+GET despues de cancelar: {"status":200,"reason":"cancelled","actions":{"cancel":false,"reschedule":false}}
+reprogramar un cancelado: {"status":409,"body":"{\"reason\":\"cancelled\",\"error\":{\"code\":\"ACTION_NOT_ALLOWED\",\"message\":\"Este turno está cancelado.\"}}"}
+availability de un cancelado: {"status":409,"body":"{\"reason\":\"cancelled\",\"error\":{\"code\":\"ACTION_NOT_ALLOWED\",\"message\":\"Este turno está cancelado.\"}}"}
+=== 15. Carrera: 6 cancelaciones simultaneas con el mismo link
+APPT_CARRERA_CANCEL=9fc314c8-649c-43fb-b487-c8fca211ca8f
+estados: [200,200,200,200,200,200]
+=== 16. Carrera: reprogramar al hueco X contra una reserva al mismo hueco X (mismo profesional), 5 rondas
+ronda 1: {"reprogramar":409,"reservar":201,"turnoOriginalIntacto":true}
+ronda 2: {"reprogramar":409,"reservar":201,"turnoOriginalIntacto":true}
+ronda 3: {"reprogramar":409,"reservar":201,"turnoOriginalIntacto":true}
+ronda 4: {"reprogramar":409,"reservar":201,"turnoOriginalIntacto":true}
+ronda 5: {"reprogramar":409,"reservar":201,"turnoOriginalIntacto":true}
+=== 17. Carrera: cancelar con un link y reprogramar con otro, a la vez, 5 rondas
+ronda 1: {"cancelar":200,"reprogramar":409,"estadoFinal":"cancelado_por_cliente"}
+ronda 2: {"cancelar":200,"reprogramar":409,"estadoFinal":"cancelado_por_cliente"}
+ronda 3: {"cancelar":200,"reprogramar":409,"estadoFinal":"cancelado_por_cliente"}
+ronda 4: {"cancelar":200,"reprogramar":409,"estadoFinal":"cancelado_por_cliente"}
+ronda 5: {"cancelar":200,"reprogramar":409,"estadoFinal":"cancelado_por_cliente"}
+=== 18. Tope de avisos al negocio por turno (D-57): 1 alta + 10 reprogramaciones
+APPT_TOPE_TURNO=85c6a942-596b-4904-95ca-94d0b17fe3a0
+reprogramaciones: [200,200,200,200,200,200,200,200,200,200]
+=== 19. Tope por destinatario (D-54): reservas nuevas con seg-e7-cliente1@example.com
+reservas: [{"status":201,"emailSent":true},{"status":201,"emailSent":true},{"status":201,"emailSent":true},{"status":201,"emailSent":false}]
+=== 20. Cron
+sinCabecera: {"status":401,"body":"{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Iniciá sesión para continuar.\"}}"}
+secretoIncorrecto: {"status":401,"body":"{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Iniciá sesión para continuar.\"}}"}
+sinBearer: {"status":401,"body":"{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Iniciá sesión para continuar.\"}}"}
+correcto: {"status":200,"body":"{\"processed\":0,\"sent\":0,\"failed\":0,\"skipped\":0}"}
+GET al cron: 405
+IDS=c1399fc6-a580-4e21-8fa7-c12d72a26e73,d7ef5911-a59c-463c-8ef3-da66829a44a4,9fc314c8-649c-43fb-b487-c8fca211ca8f,4951a202-7d6e-4072-9e00-d31c26b6034d,419ae862-2856-4fe6-b987-9e4f8fb9ac9e,c23949e5-fcc0-4300-870e-f21985962515,39525b52-895a-47bb-9091-a272777abccc,e754b854-5e92-4700-8514-7daccaeee2e0,95e4dccb-3c0e-44bf-8c08-12c0b3fcd8b8,53720c58-6c3a-49d5-aecf-9239e3be4f53,59a99662-54c7-4ebd-9dfd-9d24ac9e2e75,cb8a5b74-d9ae-4c2b-9bb3-9ecfdada021f,a00006ef-afdc-423f-b8e8-bb5c38060cd2,2d99a3d2-754f-49eb-9c8e-fee93dc93494,3fdf763d-5f24-42ac-9555-3d8fdcfb5c14,7de3410b-7c91-4fa7-b82f-292f68a3547f,257b56c6-0ae4-4de9-9c3b-6da3d6323e96,5fc064d0-9551-4ff0-a69c-3857bde1ded9,85c6a942-596b-4904-95ca-94d0b17fe3a0,0fa20332-34f5-48bd-9ac1-4f0c001ae44c,201681fb-accf-4388-9666-e78fa9e48fee,64145976-dda2-4c21-939f-fe855dff5bd4,8f705f5c-8e77-4f25-95d2-21de5a83dfc0
+
+### Base después de la parte 2
+Turno 85c6a942 (tope por turno D-57): aviso_negocio_nueva enviado 1, aviso_negocio_reprogramacion enviado 9, cancelado/tope_turno 1.
+Turno 9fc314c8 (6 cancelaciones simultáneas): cancelacion enviado 1, aviso_negocio_cancelacion enviado 1 (sin duplicados).
+seg-e7-cliente1@example.com (D-54): confirmacion enviado 4, reprogramacion enviado 6 (= 10 en 24 h), confirmacion cancelado/tope_destinatario 1; la 4.a reserva de la parte 2 respondió emailSent=false.
+Turnos confirmados solapados del mismo profesional: 0.
+
+## Carrera reprogramar contra reservar el mismo hueco (race.mjs)
+### Pasada 1: la reserva sale 0 a 44 ms después
+control: reprogramar solo a un hueco libre -> 200
+ronda 1 (reserva +0 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 2 (reserva +4 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 3 (reserva +8 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 4 (reserva +12 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 5 (reserva +16 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 6 (reserva +20 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 7 (reserva +24 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 8 (reserva +28 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 9 (reserva +32 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 10 (reserva +36 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 11 (reserva +40 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 12 (reserva +44 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+resumen {"reprogramar=409 reservar=201":12}
+### Pasada 2: la reserva sale 40 a 370 ms después
+control: reprogramar solo a un hueco libre -> 200
+ronda 1 (reserva +40 ms): reprogramar=409/SLOT_TAKEN reservar=201 exactamente_uno=true turno_coherente=true
+ronda 2 (reserva +70 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 3 (reserva +100 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 4 (reserva +130 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 5 (reserva +160 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 6 (reserva +190 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 7 (reserva +220 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 8 (reserva +250 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 9 (reserva +280 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 10 (reserva +310 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 11 (reserva +340 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+ronda 12 (reserva +370 ms): reprogramar=200 reservar=409/SLOT_TAKEN exactamente_uno=true turno_coherente=true
+resumen {"reprogramar=409 reservar=201":1,"reprogramar=200 reservar=409":11}

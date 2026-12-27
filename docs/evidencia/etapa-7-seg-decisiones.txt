@@ -1,0 +1,38 @@
+# Seguridad, etapa 7: decisiones DIR-01..04 (2026-12-26)
+
+## DIR-01 y DIR-03 en ejecución (dir01.mjs, dir01b.mjs; next start 127.0.0.1:3120, base beni_seg_e7)
+Alta de cuenta por API de Better Auth, verificación con el link del outbox, ingreso y alta del primer negocio:
+alta de cuenta: 200
+verificacion: 302
+ingreso: 200
+crear primer negocio: {"status":201}
+BUSINESS_ID=b4c83e57-b081-4c0c-8309-c6ba314685bc
+USER_EMAIL=seg-e7-dueno-<n>@example.com
+### Con el negocio en prueba
+me.canCreateBusiness: true
+crear (normal): {"status":201,"body":"(negocio creado, 201)"}
+crear (telefonoExtranjero): {"status":422,"body":"{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Revisá los datos ingresados.\",\"fields\":{\"phone\":\"Por ahora solo aceptamos teléfonos de Argentina.\"}}}"}
+### UPDATE subscription SET status='suspendida' del primer negocio (solo ese id)
+me.canCreateBusiness: false
+crear (normal): {"status":403,"body":"{\"error\":{\"code\":\"OWNER_SUSPENDED\",\"message\":\"Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.\"}}"}
+crear (telefonoExtranjero): {"status":403,"body":"{\"error\":{\"code\":\"OWNER_SUSPENDED\",\"message\":\"Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.\"}}"}
+
+## Pruebas de integración de Backend sobre beni-wt-db-test-1 (5434)
+npx vitest run --project db tests/integration/decisiones.test.ts tests/integration/gestion.test.ts -> Test Files 2 passed, Tests 49 passed (92 s)
+Detalle de decisiones.test.ts (--reporter=verbose):
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-01: dueño con un negocio suspendido > con su negocio en estado prueba puede crear otro 641ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-01: dueño con un negocio suspendido > con su negocio en estado activa puede crear otro 533ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-01: dueño con un negocio suspendido > suspendido: 403 OWNER_SUSPENDED y no se crea nada 491ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-01: dueño con un negocio suspendido > con dos negocios alcanza con que uno esté suspendido, aunque el activo sea el otro 582ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-01: dueño con un negocio suspendido > el profesional de un negocio suspendido sí puede crear el suyo 1289ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-01: dueño con un negocio suspendido > sin negocios se puede crear 363ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-02: quién puede quitar un bloqueo > el profesional solo los que cargó él; el dueño todos, también los viejos sin autor 1532ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-03: solo teléfonos de Argentina > +1 212 555 0000 se rechaza con 422 en negocio, WhatsApp y reserva 1168ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-03: solo teléfonos de Argentina > +34 600 000 000 se rechaza con 422 en negocio, WhatsApp y reserva 866ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-03: solo teléfonos de Argentina > 0034 600000000 se rechaza con 422 en negocio, WhatsApp y reserva 964ms
+ ✓ |db| tests/integration/decisiones.test.ts > DIR-03: solo teléfonos de Argentina > +598 99 123 456 se rechaza con 422 en negocio, WhatsApp y reserva 999ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+
+## DIR-04
+Íconos de lucide-react empaquetados en la app (src/ui/rubro.ts). En el navegador, /gestion solo pidió recursos a 127.0.0.1:3120 (etapa-7-seg-navegador-cabeceras.txt).

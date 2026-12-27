@@ -1,0 +1,136 @@
+Etapa 7, decisiones DIR-01..04 (Frontend). Rama etapa-7/decisiones, worktree BENi-wt-backend.
+Servidor: next start (build de produccion) en 127.0.0.1:3111, BETTER_AUTH_URL=http://127.0.0.1:3111, base de desarrollo del worktree (beni-wt, 5433).
+E2E: FE_BASE_URL=http://127.0.0.1:3111 E2E_DATABASE_URL=postgres://beni_app:...@localhost:5433/beni npx playwright test -c playwright.frontend.config.ts
+Navegador real: Chromium de Playwright, proyectos escritorio-1280 y movil-375. axe (wcag2a/aa, 21a/aa, 22aa) sin violaciones serias o criticas
++ texto rojo sobre paper + sin scroll horizontal + 44 px en movil, en cada pantalla revisada.
+
+Que cubre tests/e2e/frontend/decisiones.spec.ts:
+- DIR-01: con el negocio activo, 'Crear otro negocio' visible y formulario de alta. Se suspende el negocio entre cargar el formulario y enviarlo:
+  POST 403 OWNER_SUSPENDED -> el mensaje reemplaza al formulario, sin 'Algo salio mal'. Con canCreateBusiness=false: /panel/alta, /panel/mas
+  y /panel/elegir muestran el mensaje y no el link.
+- DIR-02: profesional real (invitacion aceptada). Su bloqueo: boton Quitar. El que cargo el duenio en su agenda: 'Lo cargo el negocio', sin boton
+  (con el calculo anterior de la pantalla ese boton aparecia: la prueba distingue). Duenio: boton en los dos. Suspendido: ni botones ni texto.
+- DIR-03: reserva en demo-unas con +34, 0034 y +1 -> 'Por ahora solo aceptamos telefonos de Argentina.', aria-invalid, 0 POST enviados;
+  un numero local incompleto sigue con el mensaje de codigo de area. Alta (WhatsApp +598 y telefono +34) y Configuracion (telefono +1).
+- DIR-04: los 6 rubros (3 demos + estetica, peluqueria y otro creados en la prueba) muestran svg lucide-<icono> distinto en la pagina publica;
+  el talon de la confirmacion de una reserva en peluqueria lleva lucide-mirror-round y no la tijera. Capturas con CAPTURAS=1.
+No cubre: Safari/Firefox reales; la pagina de gestion (etapa 7, todavia no existe).
+
+== decisiones.spec.ts, ambos proyectos, con CAPTURAS=1 ==
+  ok 1 [escritorio-1280] DIR-01 (2.9s) | ok 2 DIR-02 (2.7s) | ok 3 DIR-03 (3.8s) | ok 4 DIR-04 (6.6s)
+  ok 5 [movil-375] DIR-01 (2.9s) | ok 6 DIR-02 (2.7s) | ok 7 DIR-03 (3.7s) | ok 8 DIR-04 (8.9s)
+  8 passed (36.9s)
+
+== Suite completa de Frontend (playwright.frontend.config.ts), despues de actualizar recorrido.spec.ts ==
+recorrido.spec.ts esperaba un solo 'Lo cargo el negocio' para el profesional; con DIR-02 el bloqueo que el duenio cargo en su agenda
+tambien es del negocio: ahora espera 2 y ningun boton Quitar.
+  ok  1 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (2.5s)
+  ok  2 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email (1.8s)
+  ok  3 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (3.3s)
+  ok  4 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:91:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mensaje (también ante el 403) (2.7s)
+  ok  5 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:144:1 › DIR-02: la pantalla de bloqueos usa canDelete del servidor (2.6s)
+  ok  6 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:196:1 › DIR-03: teléfonos extranjeros con el mensaje propio en la reserva, el alta y la configuración (3.8s)
+  ok  7 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:286:1 › DIR-04: un ícono por rubro en la página pública y en el talón de la reserva (4.9s)
+  ok  8 [escritorio-1280] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.8s)
+  ok  9 [escritorio-1280] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (27.5s)
+  ok 10 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (3.9s)
+  ok 11 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (2.9s)
+  ok 12 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.4s)
+  ok 13 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:242:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok 14 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:303:1 › profesional único: el paso del profesional no aparece (466ms)
+  ok 15 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:318:1 › estados del envío: 422, 429 y error de red con reintento (3.0s)
+  ok 16 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:376:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 17 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:408:1 › reservas pausadas (página) y 423 al confirmar (3.1s)
+  ok 18 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:452:1 › slug inexistente: 404 sin color de marca (403ms)
+  ok 19 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi (2.7s)
+  ok 20 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación (1.2s)
+  ok 21 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio (1.1s)
+  -  22 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:25:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -  23 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:62:1 › restablecer la contraseña desde el link del email
+  -  24 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:92:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  ok 25 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:91:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mensaje (también ante el 403) (2.9s)
+  ok 26 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:144:1 › DIR-02: la pantalla de bloqueos usa canDelete del servidor (2.8s)
+  ok 27 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:196:1 › DIR-03: teléfonos extranjeros con el mensaje propio en la reserva, el alta y la configuración (3.9s)
+  ok 28 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:286:1 › DIR-04: un ícono por rubro en la página pública y en el talón de la reserva (4.8s)
+  ok 29 [movil-375] › tests\e2e\frontend\pantallas-dueno.spec.ts:22:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (4.8s)
+  ok 30 [movil-375] › tests\e2e\frontend\recorrido.spec.ts:74:1 › cada pantalla: axe, responsive, 44px y 16px en celular (27.7s)
+  ok 31 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-barberia (3.9s)
+  ok 32 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-unas (2.9s)
+  ok 33 [movil-375] › tests\e2e\frontend\reserva.spec.ts:155:3 › reserva completa en demo-pestanas (3.4s)
+  ok 34 [movil-375] › tests\e2e\frontend\reserva.spec.ts:242:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok 35 [movil-375] › tests\e2e\frontend\reserva.spec.ts:303:1 › profesional único: el paso del profesional no aparece (464ms)
+  ok 36 [movil-375] › tests\e2e\frontend\reserva.spec.ts:318:1 › estados del envío: 422, 429 y error de red con reintento (2.8s)
+  ok 37 [movil-375] › tests\e2e\frontend\reserva.spec.ts:376:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok 38 [movil-375] › tests\e2e\frontend\reserva.spec.ts:408:1 › reservas pausadas (página) y 423 al confirmar (2.9s)
+  ok 39 [movil-375] › tests\e2e\frontend\reserva.spec.ts:452:1 › slug inexistente: 404 sin color de marca (395ms)
+  -  40 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:59:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+  -  41 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:73:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+  -  42 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:83:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+  6 skipped
+  36 passed (2.5m)
+(los 6 omitidos son cuenta.spec y siguiente.spec en movil: test.skip propio de esos archivos, previo a este cambio)
+
+== npm run lint ==
+> beni@0.1.0 lint
+> eslint
+exit 0
+== npm run typecheck ==
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+Generating route types...
+✓ Types generated successfully
+exit 0
+== npm test ==
+> beni@0.1.0 test
+> vitest run --project unit
+◇ injected env (17) from .env.local
+◇ injected env (0) from .env.local
+◇ injected env (0) from .env.local
+ RUN  v5.1.2 C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend
+ Test Files  17 passed (17)
+      Tests  259 passed (259)
+   Start at  11:27:18
+   Duration  1.21s (import 69%, tests 16%, transform 11%, worker 4%)
+exit 0
+== npm run build ==
+> beni@0.1.0 build
+> next build
+▲ Next.js 16.5.3 (Turbopack)
+- Environments: .env.local, .env
+✓ Running next.config.ts took 52ms
+- Cache Components enabled
+- Partial Prefetching enabled
+- Experiments (use with caution):
+  · instantInsights
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.3s
+  Running TypeScript ...
+  Finished TypeScript in 3.8s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/36) ...
+  Generating static pages using 11 workers (9/36) 
+  Generating static pages using 11 workers (18/36) 
+  Generating static pages using 11 workers (27/36) 
+✓ Generating static pages using 11 workers (36/36) in 721ms
+  Finalizing page optimization ...
+Route (app)
+┌ ○ /
+ƒ Proxy (Middleware)
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+exit 0
+
+== npm test (despues de sumar src/ui/rubro.test.ts) ==
+ Test Files  18 passed (18)
+      Tests  260 passed (260)
+exit 0
+
+== Iconos verificados en el paquete instalado ==
+lucide-react 1.96.0
+Scissors object
+PaintbrushVertical object
+Eye object
+Flower2 object
+MirrorRound object
+Store object

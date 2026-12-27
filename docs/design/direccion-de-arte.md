@@ -105,6 +105,19 @@ Precios en formato argentino con espacio duro (`$ 16.000`) para que no se partan
 - Verificado en npm (2026-12-26): `lucide-react` 1.96.0, licencia ISC (`npm view lucide-react version license`).
 - Para las maquetas se usó `lucide-static` 1.96.0 (ISC), instalado solo en el scratchpad. Los SVG van copiados dentro de cada HTML. Ambos están en `docs/ASSETS.md`. En la app se instalaría `lucide-react` cuando la apruebe el Líder.
 
+**Ícono por rubro (DIR-04).** Reemplaza a la tijera fija. Vive en un solo módulo, `src/ui/rubro.ts` (`CATEGORY_ICONS`), y se usa al lado del rubro en la página pública, en el dato "Servicio" del talón de la reserva y, desde la etapa 7, en el talón de gestión. Va siempre junto a la palabra del rubro o del servicio; nunca solo. Todos verificados en `node_modules/lucide-react` 1.96.0 (exportados por el paquete instalado).
+
+| Rubro (`category`) | Ícono Lucide | Por qué |
+|---|---|---|
+| `barberia` | `scissors` | La herramienta del oficio; conserva la tijera que ya tenía la demo |
+| `unas` | `paintbrush-vertical` | El pincel del esmalte |
+| `pestanas_cejas` | `eye` | La zona que se trabaja; se lee igual a 16 px |
+| `estetica` | `flower-2` | Cuidado y bienestar, sin caer en `sparkles` (gastado en interfaces genéricas) |
+| `peluqueria` | `mirror-round` | El espejo de salón; distinto de la tijera de barbería para que los dos rubros no se confundan |
+| `otro` | `store` | Neutro: un local, sin suponer el oficio |
+
+Capturas a 375 y 1280 px: `docs/design/capturas-app/rubro-*.png`.
+
 ## 5. Componentes clave (ver `componentes.html`)
 
 | Componente | Especificación |

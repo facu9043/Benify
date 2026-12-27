@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { AvailabilityProfessional } from "@/domain/availability";
 import { db } from "../db/client";
 import {
@@ -79,6 +79,8 @@ export async function loadAgendas(
   from: Date,
   to: Date,
   executor: Executor = db,
+  /** Al reprogramar, el propio turno no ocupa lugar. */
+  excludeAppointmentId?: string,
 ): Promise<AvailabilityProfessional[]> {
   if (professionals.length === 0) return [];
   const ids = professionals.map((pro) => pro.id);
@@ -110,6 +112,7 @@ export async function loadAgendas(
         eq(appointment.businessId, businessId),
         inArray(appointment.professionalId, ids),
         eq(appointment.status, "confirmado"),
+        excludeAppointmentId ? ne(appointment.id, excludeAppointmentId) : undefined,
         lt(appointment.startsAt, to),
         gt(appointment.occupiedUntil, from),
       ),

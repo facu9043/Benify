@@ -20,6 +20,7 @@ import * as serviceProfessionals from "@/app/api/v1/panel/services/[id]/professi
 import * as timeOff from "@/app/api/v1/panel/time-off/route";
 import * as timeOffItem from "@/app/api/v1/panel/time-off/[id]/route";
 import * as accept from "@/app/api/v1/invitations/[token]/accept/route";
+import * as acceptOwner from "@/app/api/v1/owner-invitations/[token]/accept/route";
 import { openSql, type Sql } from "../db/helpers";
 import { createPopulated, createStaff, newSlug, snapshot } from "./fixtures";
 import { call, ensurePlan, resetLimits, type CallOptions } from "./helpers";
@@ -127,12 +128,31 @@ const SESSION_ROUTES = [
   "GET me",
   "PUT active-business",
   "POST invitations/[token]/accept",
+  "POST owner-invitations/[token]/accept",
 ];
-const SESSION_HANDLERS = [business.POST, slugCheck.GET, me.GET, activeBusiness.PUT, accept.POST];
+const SESSION_HANDLERS = [business.POST, slugCheck.GET, me.GET, activeBusiness.PUT, accept.POST, acceptOwner.POST];
+
+/** Super-admin con 2FA: sin negocio; el guard y sus 404 se prueban en duenos.test.ts. */
+const ADMIN_ROUTES = [
+  "GET admin/access-requests",
+  "POST admin/access-requests/[id]/invite",
+  "POST admin/access-requests/[id]/discard",
+  "GET admin/owner-invitations",
+  "POST admin/owner-invitations",
+  "POST admin/owner-invitations/[id]/resend",
+  "POST admin/owner-invitations/[id]/cancel",
+];
 
 /** Sin sesión: el negocio sale del slug (publico.test.ts) o del token (invitacion.test.ts). */
 const PUBLIC_ROUTES = [
+  "POST access-requests",
+  "GET owner-invitations/[token]",
+  "POST owner-invitations/[token]/activate",
   "GET invitations/[token]",
+  "GET manage/[token]",
+  "GET manage/[token]/availability",
+  "POST manage/[token]/cancel",
+  "POST manage/[token]/reschedule",
   "GET public/[slug]",
   "GET public/[slug]/availability",
   "POST public/[slug]/appointments",
@@ -150,7 +170,7 @@ function declaredRoutes(): string[] {
 }
 
 it("todas las rutas de /api/v1 están cubiertas acá", () => {
-  expect(declaredRoutes().sort()).toEqual([...ROUTES.map((r) => r.id), ...SESSION_ROUTES, ...PUBLIC_ROUTES].sort());
+  expect(declaredRoutes().sort()).toEqual([...ROUTES.map((r) => r.id), ...SESSION_ROUTES, ...ADMIN_ROUTES, ...PUBLIC_ROUTES].sort());
   expect(SESSION_HANDLERS).toHaveLength(SESSION_ROUTES.length);
 });
 
@@ -358,16 +378,20 @@ describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
     expect((await call(services.GET, { cookie: sStaff.cookie })).status).toBe(200);
   });
 
-  it("el usuario puede cambiar de negocio y dar de alta otro", async () => {
+  it("el usuario puede cambiar de negocio, pero no dar de alta otro (DIR-01)", async () => {
     const chosen = await call(activeBusiness.PUT, { method: "PUT", cookie: s.cookie, body: { businessId: s.businessId } });
     expect(chosen.status).toBe(200);
-    const created = await call(business.POST, {
-      method: "POST",
-      cookie: s.cookie,
-      body: { name: "Otro negocio", slug: newSlug(), category: "otro", phone: "11 5555-0000" },
-    });
-    expect(created.status).toBe(201);
-    // El nuevo queda activo y no hereda la suspensión.
+    const create = () =>
+      call(business.POST, {
+        method: "POST",
+        cookie: s.cookie,
+        body: { name: "Otro negocio", slug: newSlug(), category: "otro", phone: "11 5555-0000" },
+      });
+    expect((await create()).json.error.code).toBe("OWNER_SUSPENDED");
+    // Uno creado antes de la suspensión no la hereda.
+    await setStatus("activa");
+    expect((await create()).status).toBe(201);
+    await setStatus("suspendida");
     expect((await run(writes[0]!, s.cookie, s)).status).toBe(200);
     await call(activeBusiness.PUT, { method: "PUT", cookie: s.cookie, body: { businessId: s.businessId } });
   });

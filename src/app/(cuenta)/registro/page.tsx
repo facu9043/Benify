@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Cargando } from "@/ui/components";
-import { RegistroForm } from "./registro-form";
+import { Registro } from "./registro";
 
-export const metadata: Metadata = { title: "Crear tu cuenta · BENi" };
+export const metadata: Metadata = { title: "Solicitar acceso · BENi" };
 
 export default function RegistroPage() {
   return (
     <Suspense fallback={<Cargando />}>
-      <RegistroForm />
+      <Registro />
     </Suspense>
   );
 }

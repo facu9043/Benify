@@ -103,7 +103,7 @@ test.describe("decision K: negocio suspendido = panel en solo lectura; la prueba
     expect(await counts()).toBe(antes);
   });
 
-  test("suspendida: las lecturas y la vista previa de color siguen; alta de otro negocio y cambio de activo no se ven afectados", async () => {
+  test("suspendida: las lecturas y la vista previa de color siguen; crear otro negocio responde 403 OWNER_SUSPENDED (DIR-01)", async () => {
     for (const path of [
       "/api/v1/panel/business",
       "/api/v1/panel/services",
@@ -124,12 +124,14 @@ test.describe("decision K: negocio suspendido = panel en solo lectura; la prueba
     const [{ color }] = await sql<{ color: string }[]>`select brand_color as color from business where id = ${ids.business}`;
     expect(color).toBe("#0a0a0a");
 
+    // DIR-01 (cambia el comportamiento aprobado antes): un dueño con un negocio suspendido no puede crear otro.
+    expect((await owner.get("/api/v1/panel/me")).json.canCreateBusiness).toBe(false);
     const otro = await owner.post("/api/v1/panel/business", { name: "Negocio K2", slug: `qa-${RUN}-k2`, category: "otro", whatsapp: "11 3333-0001" });
-    expect(otro.status, "crear otro negocio no esta bloqueado").toBe(201);
-    tracker.businessIds.push(otro.json.id);
-    expect((await owner.patch("/api/v1/panel/business", { name: "Se puede en el nuevo" })).status).toBe(200);
-    const vuelve = await owner.put("/api/v1/panel/active-business", { businessId: ids.business });
-    expect(vuelve.status).toBe(200);
+    expect(otro.status, JSON.stringify(otro.json)).toBe(403);
+    expect(otro.json.error.code).toBe("OWNER_SUSPENDED");
+    expect(otro.json.error.message).toBe("Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.");
+    const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from business where slug = ${`qa-${RUN}-k2`}`;
+    expect(n, "no se crea nada").toBe(0);
     const aun = await owner.patch("/api/v1/panel/business", { name: "Sigue bloqueado" });
     expect(aun.status).toBe(403);
     expect(aun.json.error.code).toBe("READ_ONLY");
@@ -155,6 +157,7 @@ test.describe("decision K: negocio suspendido = panel en solo lectura; la prueba
     expect(await puedeMutar("suspendida")).toBe(403);
     await setStatus("prueba", new Date(Date.now() + 30 * 86_400_000).toISOString());
     expect(await puedeMutar("prueba restaurada")).toBe(200);
+    expect((await owner.get("/api/v1/panel/me")).json.canCreateBusiness, "al levantar la suspensión vuelve a poder crear").toBe(true);
     const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from subscription where business_id = ${ids.business} and status = 'prueba'`;
     expect(n).toBe(1);
   });

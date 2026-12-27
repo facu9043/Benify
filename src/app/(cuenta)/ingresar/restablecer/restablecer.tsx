@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ApiError, generalMessage } from "@/ui/api";
 import { authApi, passwordProblem, rateLimitMessage } from "@/ui/auth";
-import { Aviso, BotonEnvio, Campo, Icono } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Formulario, Icono } from "@/ui/components";
 import { PasswordInput } from "@/ui/password-input";
 
 export function Restablecer() {
@@ -63,7 +63,7 @@ function PedirLink({ linkInvalido }: { linkInvalido: boolean }) {
     <>
       <h1 className="text-heading-sm">Restablecé tu contraseña</h1>
       <p className="t-muted mt-1">Te mandamos un link para elegir una nueva.</p>
-      <form className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
         {linkInvalido ? (
           <Aviso tipo="error" role="alert" titulo="Ese link ya no sirve">
             Puede que haya vencido o que ya lo hayas usado. Pedí uno nuevo acá abajo.
@@ -87,7 +87,7 @@ function PedirLink({ linkInvalido }: { linkInvalido: boolean }) {
         <BotonEnvio pendiente={pending} textoPendiente="Mandando…" className="btn btn--tinta btn--grande">
           Mandarme el link
         </BotonEnvio>
-      </form>
+      </Formulario>
       <p className="mt-5 text-center">
         <Link className="enlace" href="/ingresar">
           Volver a ingresar
@@ -133,7 +133,7 @@ function NuevaContrasena({ token }: { token: string }) {
     <>
       <h1 className="text-heading-sm">Elegí una contraseña nueva</h1>
       <p className="t-muted mt-1">Al guardarla se cierran las sesiones abiertas en otros dispositivos.</p>
-      <form className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
         {general ? (
           <Aviso tipo="error" role="alert">
             {general}
@@ -148,7 +148,7 @@ function NuevaContrasena({ token }: { token: string }) {
         <BotonEnvio pendiente={pending} className="btn btn--tinta btn--grande">
           Guardar contraseña
         </BotonEnvio>
-      </form>
+      </Formulario>
     </>
   );
 }

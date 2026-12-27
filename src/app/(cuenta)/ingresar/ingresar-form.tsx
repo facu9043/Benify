@@ -2,10 +2,17 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, generalMessage } from "@/ui/api";
-import { authApi, rateLimitMessage, verificationCallback } from "@/ui/auth";
-import { Aviso, BotonEnvio, Campo, MensajeOk } from "@/ui/components";
+import {
+  authApi,
+  destinationAfterSignIn,
+  professionalInvitationToken,
+  rateLimitMessage,
+  twoFactorProblem,
+  verificationCallback,
+} from "@/ui/auth";
+import { Aviso, BotonEnvio, Campo, Formulario, MensajeOk } from "@/ui/components";
 import { safeNextPath } from "@/ui/format";
 import { PasswordInput } from "@/ui/password-input";
 
@@ -29,6 +36,12 @@ export function IngresarForm() {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, setPending] = useState(false);
   const [resend, setResend] = useState<"idle" | "sending" | "sent">("idle");
+  const [twoFactor, setTwoFactor] = useState(false);
+  const [expired, setExpired] = useState<string | null>(null);
+
+  async function enter() {
+    router.replace(await destinationAfterSignIn(siguiente));
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -38,9 +51,16 @@ export function IngresarForm() {
     }
     setPending(true);
     setProblem(null);
+    setExpired(null);
     try {
-      await authApi.signIn({ email: email.trim(), password });
-      router.replace(siguiente ?? "/panel");
+      const result = await authApi.signIn({ email: email.trim(), password });
+      if (result?.twoFactorRedirect) {
+        setPending(false);
+        setPassword("");
+        setTwoFactor(true);
+        return;
+      }
+      await enter();
     } catch (error) {
       setPending(false);
       if (error instanceof ApiError) {
@@ -68,13 +88,31 @@ export function IngresarForm() {
     }
   }
 
+  if (twoFactor) {
+    return (
+      <SegundoPaso
+        onDone={enter}
+        onExpired={(message) => {
+          setTwoFactor(false);
+          setExpired(message);
+        }}
+      />
+    );
+  }
+
   const restablecerHref = "/ingresar/restablecer";
-  const registroHref = siguiente ? `/registro?siguiente=${encodeURIComponent(siguiente)}` : "/registro";
+  const proToken = professionalInvitationToken(siguiente);
+  const ownerInvitation = siguiente?.startsWith("/invitacion-negocio/") ?? false;
 
   return (
     <>
       <h1 className="text-heading-sm">Ingresá a tu panel</h1>
       <div className="mt-4 flex flex-col gap-3 empty:hidden">
+        {ownerInvitation ? (
+          <Aviso tipo="info" role="note">
+            Ya tenés una cuenta con este email. Ingresá para aceptar la invitación.
+          </Aviso>
+        ) : null}
         {verificado ? <MensajeOk>Tu email quedó confirmado. Ya podés ingresar.</MensajeOk> : null}
         {restablecida ? <MensajeOk>Listo, cambiaste tu contraseña. Ingresá con la nueva.</MensajeOk> : null}
         {linkError ? (
@@ -83,8 +121,13 @@ export function IngresarForm() {
             mandamos uno nuevo.
           </Aviso>
         ) : null}
+        {expired ? (
+          <Aviso tipo="error" role="alert">
+            {expired}
+          </Aviso>
+        ) : null}
       </div>
-      <form className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <Formulario className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
         {problem?.kind === "credenciales" ? (
           <Aviso tipo="error" role="alert">
             El email o la contraseña no coinciden. Revisalos y probá de nuevo.
@@ -148,13 +191,107 @@ export function IngresarForm() {
         <BotonEnvio pendiente={pending} textoPendiente="Ingresando…" className="btn btn--tinta btn--grande">
           Ingresar
         </BotonEnvio>
-      </form>
-      <p className="mt-5 text-center">
-        ¿No tenés cuenta?{" "}
-        <Link className="enlace" href={registroHref}>
-          Creala acá
-        </Link>
+      </Formulario>
+      {ownerInvitation && siguiente ? (
+        <p className="mt-5 text-center">
+          <Link className="enlace" href={siguiente.split("?")[0]!}>
+            Volver a la invitación
+          </Link>
+        </p>
+      ) : proToken && siguiente ? (
+        <p className="mt-5 text-center">
+          ¿No tenés cuenta?{" "}
+          <Link className="enlace" href={`/registro?siguiente=${encodeURIComponent(siguiente)}`}>
+            Creala acá
+          </Link>
+        </p>
+      ) : (
+        <p className="mt-5 text-center">
+          ¿No tenés cuenta?{" "}
+          <Link className="enlace" href="/registro">
+            Solicitar acceso
+          </Link>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** HU-INV-03: código de la app de autenticación o un código de respaldo (CA-03.6). */
+function SegundoPaso({ onDone, onExpired }: { onDone: () => Promise<void>; onExpired: (message: string) => void }) {
+  const [backup, setBackup] = useState(false);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const value = backup ? code.trim() : code.replace(/\s/g, "");
+    if (!backup && !/^\d{6}$/.test(value)) return setError("Escribí los 6 números que muestra tu app.");
+    if (backup && value.length < 4) return setError("Escribí uno de tus códigos de respaldo.");
+    setError(null);
+    setPending(true);
+    try {
+      if (backup) await authApi.verifyBackupCode(value);
+      else await authApi.verifyTotp(value);
+      await onDone();
+    } catch (failure) {
+      setPending(false);
+      const problem = twoFactorProblem(failure);
+      if (problem.expired) return onExpired(problem.message);
+      setError(problem.message);
+    }
+  }
+
+  return (
+    <>
+      <h1 ref={heading} tabIndex={-1} className="text-heading-sm outline-none">
+        Verificación en dos pasos
+      </h1>
+      <p className="t-muted mt-1">
+        {backup
+          ? "Escribí uno de los códigos de respaldo que guardaste. Cada uno sirve una sola vez."
+          : "Abrí tu app de autenticación y escribí el código de 6 números que muestra para BENi."}
       </p>
+      <Formulario className="tarjeta mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
+        <Campo label={backup ? "Código de respaldo" : "Código de 6 números"} error={error}>
+          {(f) => (
+            <input
+              {...f}
+              key={backup ? "respaldo" : "totp"}
+              className="control num"
+              name="code"
+              autoComplete={backup ? "off" : "one-time-code"}
+              inputMode={backup ? "text" : "numeric"}
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={backup ? 40 : 7}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              required
+            />
+          )}
+        </Campo>
+        <BotonEnvio pendiente={pending} textoPendiente="Verificando…" className="btn btn--tinta btn--grande">
+          Verificar
+        </BotonEnvio>
+        <button
+          type="button"
+          className="btn btn--sec"
+          onClick={() => {
+            setBackup((value) => !value);
+            setCode("");
+            setError(null);
+          }}
+        >
+          {backup ? "Usar el código de la app" : "Usar un código de respaldo"}
+        </button>
+      </Formulario>
     </>
   );
 }

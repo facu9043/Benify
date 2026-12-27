@@ -16,8 +16,8 @@ SaaS de turnos para negocios (barberias, unas, pestanas, etc.). Documentacion de
 3. Levantar Postgres 16 (puerto 5433): `npm run db:up`
 4. Aplicar migraciones: `npm run db:migrate` (usa `DATABASE_URL_OWNER`)
 5. Cargar datos de demo (negocios `demo-barberia`, `demo-unas` y `demo-pestanas`, datos ficticios; atienden de lunes a sabado, así que siempre hay turnos en los próximos 14 días): `npm run db:seed`
-   - Para crear un super-admin de demo, definir `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` (min. 10 caracteres) en `.env.local` antes del seed. Sin esas variables no se crea.
-6. Arrancar la app en el puerto 3100: `npm run dev`
+   - El seed no crea cuentas. El super-admin se crea con `npm run admin:crear` (interactivo; uno solo). El registro está cerrado: las demás cuentas entran por invitación.
+6. Arrancar la app: `npm run dev` y abrir http://127.0.0.1:3100 (no `localhost`: tiene que coincidir con `BETTER_AUTH_URL`)
 7. Apagar la base: `npm run db:down` (conserva los datos en el volumen `beni_pgdata`)
 
 ## Roles de base
@@ -34,7 +34,7 @@ En local alcanza con `TRUSTED_IP_HEADER=x-real-ip` en `.env.local`. `npm run bui
 
 ## Emails, imagenes y mantenimiento en local
 
-- Los emails (verificacion, reseteo, invitaciones) quedan en `.data/outbox/`, un JSON por mensaje.
+- Los emails (verificacion, reseteo, invitaciones) quedan en `.data/outbox/`, un JSON por mensaje. `npm run ultimo-link` imprime el link del email mas reciente; con `npm run ultimo-link -- amigo@example.com`, el del ultimo email a esa direccion.
 - Las imagenes subidas quedan en `.data/uploads/` y se sirven por `/media/`.
 - Purga de IP y user-agent: `POST /api/cron/maintenance` con `Authorization: Bearer $CRON_SECRET`.
 
@@ -60,6 +60,7 @@ Sin definirlos son 5433 (dev) y 5434 (test). Docker Compose los lee de `.env` o 
 | `npm run db:test:up` y `npm run test:db` | Pruebas de integracion contra Postgres en 5434 (recrea la base `beni_test` en cada corrida) |
 | `npm run db:generate` | Generar migracion desde `src/server/db/schema/` |
 | `npm run db:migrate` / `db:seed` | Aplicar migraciones / cargar demo |
+| `npm run ultimo-link -- [email]` | Link del email mas reciente de la bandeja local |
 | `npm run db:up` / `db:down` | Postgres local en Docker |
 
 ## Base de datos

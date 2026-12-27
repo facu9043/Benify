@@ -5,15 +5,10 @@ import {
   CalendarPlus,
   CalendarX,
   Check,
-  ChevronLeft,
-  ChevronRight,
   CircleCheck,
   CircleX,
-  Clock,
-  Info,
   MapPin,
   RotateCw,
-  Scissors,
   Timer,
   User,
   Users,
@@ -22,12 +17,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AvailabilityDto, PublicAppointmentDto, PublicBusinessDto, SlotTakenBody } from "@/contracts/public";
-import { normalizeArPhone, PHONE_MESSAGE } from "@/domain/phone";
+import { phoneErrorMessage } from "@/domain/phone";
 import { toZonedIso, zonedTime } from "@/domain/time";
 import { api, ApiError, waitText } from "@/ui/api";
-import { Aviso, BotonEnvio, Campo, Icono } from "@/ui/components";
+import { Aviso, BotonEnvio, Campo, Formulario, Icono } from "@/ui/components";
 import { formatDuration, formatPrice, TIME_ZONE } from "@/ui/format";
 import { BotonesContacto, LogoNegocio, Talon, TalonCerrado } from "@/ui/publica-componentes";
+import { diaMostrado, Horas, SelectorHorario, type CargaHorarios } from "@/ui/horarios";
+import { LinkParaGuardar } from "@/ui/link-gestion";
+import { CATEGORY_ICONS } from "@/ui/rubro";
 import {
   CAMPOS_SERVIDOR,
   conPasoProfesional,
@@ -35,26 +33,20 @@ import {
   diaDe,
   diaLargo,
   diaSemanaCorto,
-  franjas,
   generarIcs,
   horaDe,
   hrefReserva,
   inicioVentana,
   leerParams,
-  lugaresTexto,
   mensajeReserva,
-  mesDe,
-  proximoConLugar,
   resolverPaso,
   serviciosReservables,
-  sumarDias,
   VENTANA,
   type EstadoReserva,
   type ParamsReserva,
 } from "@/ui/reserva";
 
 type Negocio = PublicBusinessDto;
-type Dia = AvailabilityDto["days"][number];
 
 interface Datos {
   nombre: string;
@@ -67,7 +59,7 @@ interface Datos {
 type CampoDatos = "nombre" | "telefono" | "email" | "comentario" | "privacidad";
 type Errores = Partial<Record<CampoDatos, string>>;
 
-type Carga = { estado: "ok"; datos: AvailabilityDto } | { estado: "error"; error: ApiError };
+type Carga = CargaHorarios;
 
 interface Tomado {
   dia: string;
@@ -96,8 +88,8 @@ function validar(datos: Datos): Errores {
   const nombre = datos.nombre.trim();
   if (nombre.length < 2) errores.nombre = "Escribí tu nombre (al menos 2 letras).";
   else if (nombre.length > 80) errores.nombre = "El nombre puede tener hasta 80 caracteres.";
-  if (!datos.telefono.trim()) errores.telefono = "Escribí tu teléfono para que podamos avisarte del turno.";
-  else if (!normalizeArPhone(datos.telefono)) errores.telefono = PHONE_MESSAGE;
+  const telefono = datos.telefono.trim() ? phoneErrorMessage(datos.telefono) : "Escribí tu teléfono para que podamos avisarte del turno.";
+  if (telefono) errores.telefono = telefono;
   if (datos.email.trim() && !EMAIL.test(datos.email.trim())) errores.email = "Revisá el email: parece incompleto.";
   if (datos.comentario.length > 300) errores.comentario = "El comentario puede tener hasta 300 caracteres.";
   if (!datos.privacidad) errores.privacidad = "Para reservar tenés que aceptar el uso de tus datos.";
@@ -437,7 +429,7 @@ function PasoServicio({
     <>
       <Titulo tituloRef={tituloRef}>¿Qué te querés hacer?</Titulo>
       <p className="paso__bajada">Elegí un servicio. Después vemos día y hora.</p>
-      <form onSubmit={enviar} noValidate>
+      <Formulario onSubmit={enviar}>
         <fieldset className="opciones" aria-describedby={error ? "servicio-error" : undefined}>
           <legend className="sr-only">Servicio</legend>
           {servicios.map((servicio) => (
@@ -480,7 +472,7 @@ function PasoServicio({
             Seguir
           </button>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -513,8 +505,7 @@ function PasoProfesional({
       <Volver onClick={() => irA(hrefReserva(negocio.slug, {}))}>Servicio</Volver>
       <Titulo tituloRef={tituloRef}>¿Con quién?</Titulo>
       <p className="paso__bajada">Si te da igual, te mostramos todos los horarios libres.</p>
-      <form
-        noValidate
+      <Formulario
         onSubmit={(event) => {
           event.preventDefault();
           if (!elegido) setError(true);
@@ -575,7 +566,7 @@ function PasoProfesional({
             Seguir
           </button>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -585,132 +576,6 @@ function PasoProfesional({
 function nombreProfesional(estado: EstadoReserva): string | null {
   if (!estado.profesional || estado.profesional === "any" || estado.profesionales.length < 2) return null;
   return estado.profesionales.find((p) => p.id === estado.profesional)?.displayName ?? null;
-}
-
-function SelectorDias({
-  dias,
-  elegido,
-  onDia,
-}: {
-  dias: Dia[];
-  elegido: string | null;
-  onDia: (dia: string) => void;
-}) {
-  return (
-    <fieldset className="border-0 m-0 p-0 min-w-0">
-      <legend className="sr-only">Día</legend>
-      <div className="dias">
-        {dias.map((dia) => {
-          const nota = dia.status === "closed" ? "cerrado" : dia.status === "full" ? "sin lugar" : lugaresTexto(dia.freeCount);
-          return (
-            <label className="dia" key={dia.date}>
-              <input
-                type="radio"
-                name="dia"
-                value={dia.date}
-                checked={elegido === dia.date}
-                disabled={dia.status === "closed"}
-                onChange={() => onDia(dia.date)}
-                aria-label={`${diaLargo(dia.date)}, ${nota}`}
-              />
-              <span className="dia__caja" aria-hidden="true">
-                <span className="dia__sem">{diaSemanaCorto(dia.date)}</span>
-                <span className="dia__num">{Number(dia.date.slice(8))}</span>
-                <span className="dia__nota">{nota}</span>
-              </span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
-function Horas({
-  dia,
-  horarios,
-  elegida,
-  onHora,
-  nombre,
-  titulo,
-}: {
-  dia: string;
-  horarios: Dia["slots"];
-  elegida: string | null;
-  onHora: (hora: string) => void;
-  nombre: string;
-  titulo?: string;
-}) {
-  return (
-    <>
-      {titulo ? <h2 className="text-body-lg font-medium mb-3">{titulo}</h2> : null}
-      {franjas(horarios).map((franja) => (
-        <fieldset className="franja" key={franja.nombre}>
-          <legend className="franja__titulo t-caption">
-            <Icono icon={Clock} small />
-            {franja.nombre} · {diaLargo(dia)}
-          </legend>
-          <div className="horas">
-            {franja.horarios.map((slot) => {
-              const hora = horaDe(slot.startsAt);
-              return (
-                <label className="hora" key={slot.startsAt}>
-                  <input type="radio" name={nombre} value={hora} checked={elegida === hora} onChange={() => onHora(hora)} />
-                  <span className="hora__caja">
-                    <Icono icon={Check} small />
-                    {hora}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-      ))}
-      <p className="leyenda-hora">
-        <Icono icon={Info} small />
-        Horarios en hora de Argentina.
-      </p>
-    </>
-  );
-}
-
-function BuscandoHorarios() {
-  return (
-    <div className="tarjeta pila mt-4" aria-busy="true">
-      <p className="fila t-muted" role="status">
-        <Icono icon={Clock} />
-        Buscando horarios libres…
-      </p>
-      <div className="horas horas--esqueleto" aria-hidden="true">
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="esqueleto" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ErrorHorarios({ error, onReintentar }: { error: ApiError; onReintentar: () => void }) {
-  const espera = error.code === "RATE_LIMITED";
-  return (
-    <div className="mt-4">
-      <Aviso
-        tipo="error"
-        role="alert"
-        titulo={espera ? "Muchas consultas seguidas" : "No pudimos traer los horarios"}
-        accion={
-          <button type="button" className="btn btn--borde" onClick={onReintentar}>
-            <Icono icon={RotateCw} />
-            Reintentar
-          </button>
-        }
-      >
-        {espera
-          ? `Esperá ${waitText(error.retryAfter ?? 60)} y probá de nuevo.`
-          : "Puede ser la conexión. Probá de nuevo en unos segundos."}
-      </Aviso>
-    </div>
-  );
 }
 
 function PasoHorario({
@@ -736,10 +601,8 @@ function PasoHorario({
 }) {
   const [hora, setHora] = useState<string | null>(null);
   const [falta, setFalta] = useState(false);
-  const disponibilidad = carga?.estado === "ok" ? carga.datos : null;
-  const primeroAbierto = disponibilidad?.days.find((d) => d.status === "open")?.date ?? null;
-  const dia = estado.dia ?? primeroAbierto;
-  const diaElegido = disponibilidad?.days.find((d) => d.date === dia) ?? null;
+  const primeroAbierto = diaMostrado(carga, null);
+  const dia = diaMostrado(carga, estado.dia);
   const pro = nombreProfesional(estado);
   const multiples = estado.profesionales.length > 1;
   const volverA = multiples ? "Profesional" : "Servicio";
@@ -756,159 +619,54 @@ function PasoHorario({
     onDia(nuevo);
   };
 
-  const anterior = desde > hoy ? sumarDias(desde, -VENTANA) : null;
-  const finVentana = sumarDias(desde, VENTANA - 1);
-  const masAdelante =
-    disponibilidad &&
-    ((disponibilidad.nextAvailableDate && disponibilidad.nextAvailableDate > finVentana) ||
-      disponibilidad.days.at(-1)?.status !== "closed");
-
-  let cuerpo: ReactNode;
-  if (!carga) cuerpo = <BuscandoHorarios />;
-  else if (carga.estado === "error") cuerpo = <ErrorHorarios error={carga.error} onReintentar={onReintentar} />;
-  else if (!diaElegido || !dia) {
-    const siguiente = disponibilidad!.nextAvailableDate;
-    cuerpo = (
-      <SinHorarios
-        titulo={pro ? `${pro} no tiene lugar en estos días` : "No quedan horarios en estos días"}
-        siguiente={siguiente}
-        onVer={siguiente ? () => elegirDia(siguiente) : null}
-        onOtro={multiples && estado.profesional !== "any" ? () => irA(hrefReserva(negocio.slug, { servicio: estado.servicio!.id })) : null}
-        negocio={negocio}
-      />
-    );
-  } else if (diaElegido.status !== "open") {
-    const siguiente = proximoConLugar(disponibilidad!, dia);
-    const titulo =
-      diaElegido.status === "closed"
-        ? `El ${diaLargo(dia)} no se atiende`
-        : pro
-          ? `${pro} no tiene lugar el ${diaLargo(dia)}`
-          : `No quedan horarios el ${diaLargo(dia)}`;
-    cuerpo = (
-      <SinHorarios
-        titulo={titulo}
-        siguiente={siguiente}
-        desdeHora={siguiente ? (disponibilidad!.days.find((d) => d.date === siguiente)?.slots[0]?.startsAt ?? null) : null}
-        onVer={siguiente ? () => elegirDia(siguiente) : null}
-        onOtro={multiples && estado.profesional !== "any" ? () => irA(hrefReserva(negocio.slug, { servicio: estado.servicio!.id })) : null}
-        negocio={negocio}
-      />
-    );
-  } else {
-    cuerpo = (
-      <>
-        <Horas
-          dia={dia}
-          horarios={diaElegido.slots}
-          elegida={hora}
-          nombre="hora"
-          onHora={(h) => {
-            setHora(h);
-            setFalta(false);
-          }}
-        />
-        {falta ? (
-          <p id="hora-error" className="msj-error mt-3" role="alert">
-            <Icono icon={CircleX} />
-            <span>Elegí un horario para seguir.</span>
-          </p>
-        ) : null}
-        <div className="acciones-paso">
-          <button
-            type="submit"
-            className="btn btn--marca btn--grande btn--bloque"
-            aria-describedby={falta ? "hora-error" : undefined}
-          >
-            {hora ? `Seguir con el ${diaLargo(dia)} a las ${hora}` : "Seguir"}
-          </button>
-        </div>
-      </>
-    );
-  }
-
   return (
     <>
       <Volver onClick={() => irA(hrefReserva(negocio.slug, multiples ? { servicio: estado.servicio!.id } : {}))}>{volverA}</Volver>
       <Titulo tituloRef={tituloRef}>¿Qué día te queda bien?</Titulo>
-      <form
-        noValidate
+      <Formulario
         onSubmit={(event) => {
           event.preventDefault();
           if (!dia || !hora) setFalta(true);
           else onSeguir(dia, hora);
         }}
       >
-        <div className="ventana">
-          <p className="t-muted">{mesDe(dia ?? desde)}</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn btn--borde btn--icono"
-              aria-label="Días anteriores"
-              disabled={!anterior}
-              onClick={() => anterior && elegirDia(anterior)}
-            >
-              <Icono icon={ChevronLeft} />
-            </button>
-            <button
-              type="button"
-              className="btn btn--borde btn--icono"
-              aria-label="Días siguientes"
-              disabled={!masAdelante}
-              onClick={() => elegirDia(sumarDias(desde, VENTANA))}
-            >
-              <Icono icon={ChevronRight} />
-            </button>
-          </div>
-        </div>
-        {disponibilidad ? <SelectorDias dias={disponibilidad.days} elegido={dia} onDia={elegirDia} /> : null}
-        {cuerpo}
-      </form>
+        <SelectorHorario
+          carga={carga}
+          hoy={hoy}
+          desde={desde}
+          dia={dia}
+          hora={hora}
+          onDia={elegirDia}
+          onHora={(h) => {
+            setHora(h);
+            setFalta(false);
+          }}
+          onReintentar={onReintentar}
+          negocio={negocio}
+          profesional={pro}
+          onOtro={multiples && estado.profesional !== "any" ? () => irA(hrefReserva(negocio.slug, { servicio: estado.servicio!.id })) : null}
+          pie={
+            <>
+              {falta ? (
+                <p id="hora-error" className="msj-error mt-3" role="alert">
+                  <Icono icon={CircleX} />
+                  <span>Elegí un horario para seguir.</span>
+                </p>
+              ) : null}
+              <div className="acciones-paso">
+                <button
+                  type="submit"
+                  className="btn btn--marca btn--grande btn--bloque"
+                  aria-describedby={falta ? "hora-error" : undefined}
+                >
+                  {hora && dia ? `Seguir con el ${diaLargo(dia)} a las ${hora}` : "Seguir"}
+                </button>
+              </div>
+            </>
+          }
+        />
+      </Formulario>
     </>
-  );
-}
-
-function SinHorarios({
-  titulo,
-  siguiente,
-  desdeHora = null,
-  onVer,
-  onOtro,
-  negocio,
-}: {
-  titulo: string;
-  siguiente: string | null;
-  desdeHora?: string | null;
-  onVer: (() => void) | null;
-  onOtro: (() => void) | null;
-  negocio: Negocio;
-}) {
-  return (
-    <div className="tarjeta estado mt-4" role="status">
-      <div className="estado__icono">
-        <Icono icon={CalendarX} />
-      </div>
-      <h2 className="text-subheading font-medium">{titulo}</h2>
-      <p>
-        {siguiente
-          ? `El próximo día con horarios es el ${diaLargo(siguiente)}${desdeHora ? `, desde las ${horaDe(desdeHora)}` : ""}.`
-          : "Por ahora no hay horarios libres más adelante."}
-      </p>
-      <div className="pila mt-5">
-        {siguiente && onVer ? (
-          <button type="button" className="btn btn--marca btn--bloque" onClick={onVer}>
-            Ver el {diaLargo(siguiente)}
-          </button>
-        ) : null}
-        {onOtro ? (
-          <button type="button" className="btn btn--sec btn--bloque" onClick={onOtro}>
-            Probar con otra persona del equipo
-          </button>
-        ) : null}
-        {!siguiente ? <BotonesContacto negocio={negocio} /> : null}
-      </div>
-    </div>
   );
 }
 
@@ -1111,20 +869,11 @@ function PasoDatos({
   const dia = estado.dia!;
   const hora = estado.hora!;
   const [errores, setErrores] = useState<Errores>({});
-  const formRef = useRef<HTMLFormElement>(null);
-  const envio = useEnvio({ negocio, onTomado, onCerrado, onListo, onCampos: (e) => enfocarErrores(e) });
+  const envio = useEnvio({ negocio, onTomado, onCerrado, onListo, onCampos: setErrores });
 
   const disponibilidad = carga?.estado === "ok" ? carga.datos : null;
   const slot = disponibilidad?.days.find((d) => d.date === dia)?.slots.find((s) => horaDe(s.startsAt) === hora) ?? null;
   const yaNoEsta = disponibilidad !== null && slot === null;
-
-  function enfocarErrores(nuevos: Errores) {
-    setErrores(nuevos);
-    const primero = (["nombre", "telefono", "email", "comentario", "privacidad"] as const).find((c) => nuevos[c]);
-    if (primero) {
-      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${primero}"]`)?.focus());
-    }
-  }
 
   const cambiar = (campo: keyof Datos) => (valor: string | boolean) => {
     setDatos((previos) => ({ ...previos, [campo]: valor }));
@@ -1135,10 +884,10 @@ function PasoDatos({
     event?.preventDefault();
     const nuevos = validar(datos);
     if (Object.keys(nuevos).length > 0) {
-      enfocarErrores(nuevos);
+      setErrores(nuevos);
       return;
     }
-    void envio.enviar(cuerpoReserva(estado, dia, hora, datos, slot?.startsAt), dia, hora);
+    return envio.enviar(cuerpoReserva(estado, dia, hora, datos, slot?.startsAt), dia, hora);
   };
 
   const pro = nombreProfesional(estado);
@@ -1177,7 +926,7 @@ function PasoDatos({
         </div>
       ) : null}
 
-      <form ref={formRef} className="flex flex-col gap-4" noValidate onSubmit={enviar}>
+      <Formulario className="flex flex-col gap-4" onSubmit={enviar}>
         <Campo label="Nombre y apellido" error={errores.nombre}>
           {(props) => (
             <input
@@ -1288,7 +1037,7 @@ function PasoDatos({
             Si se ocupa el horario mientras confirmás, te avisamos y no perdés lo que escribiste.
           </p>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -1342,9 +1091,8 @@ function PasoTomado({
           Alguien reservó el {diaLargo(tomado.dia)} a las {tomado.hora} hace un momento. Elegí otro: tus datos quedaron guardados.
         </p>
       </Aviso>
-      <form
+      <Formulario
         className="mt-5"
-        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (!slot) {
@@ -1405,7 +1153,7 @@ function PasoTomado({
             Elegir otro día
           </button>
         </div>
-      </form>
+      </Formulario>
     </>
   );
 }
@@ -1476,7 +1224,7 @@ function Confirmacion({
         abajo={
           <ul>
             <li className="dato">
-              <Icono icon={Scissors} />
+              <Icono icon={CATEGORY_ICONS[negocio.category]} />
               <div>
                 <p className="dato__et">Servicio</p>
                 <p className="dato__val">
@@ -1505,7 +1253,14 @@ function Confirmacion({
         }
       />
 
+      <LinkDeGestion turno={turno} email={email} />
+
       <div className="pila mt-5">
+        {turno.manageUrl && !destacarLink(turno, email) ? (
+          <a className="btn btn--borde btn--bloque" href={turno.manageUrl}>
+            Ver, cancelar o reprogramar tu turno
+          </a>
+        ) : null}
         <button type="button" className="btn btn--borde btn--bloque" onClick={descargar}>
           <Icono icon={CalendarPlus} />
           Agregar a mi calendario
@@ -1515,5 +1270,20 @@ function Confirmacion({
         </Link>
       </div>
     </>
+  );
+}
+
+/** F13: el link se destaca para copiarlo si no hay email o si el email no salió (HU-EML-06). */
+const destacarLink = (turno: PublicAppointmentDto, email: string | null) => !email || !turno.emailSent;
+
+function LinkDeGestion({ turno, email }: { turno: PublicAppointmentDto; email: string | null }) {
+  if (!turno.manageUrl) {
+    return <p className="t-muted mt-5">Tu turno está confirmado. Si dejaste tu email, ahí tenés el link para gestionarlo.</p>;
+  }
+  if (!destacarLink(turno, email)) return null;
+  return (
+    <div className="mt-5">
+      <LinkParaGuardar manageUrl={turno.manageUrl} titulo="Guardá este link: con él podés cambiar o cancelar tu turno." />
+    </div>
   );
 }

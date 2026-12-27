@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isArMobile, normalizeArPhone, phoneKey } from "./phone";
+import {
+  FOREIGN_PHONE_MESSAGE,
+  isArMobile,
+  normalizeArPhone,
+  PHONE_MESSAGE,
+  phoneErrorMessage,
+  phoneKey,
+} from "./phone";
 
 describe("normalizeArPhone", () => {
   it.each([
@@ -72,5 +79,28 @@ describe("phoneKey (D-39)", () => {
   it("números distintos dan claves distintas", () => {
     expect(phoneKey("+54 351 555-0000")).toBe("3515550000");
     expect(phoneKey("+54 9 11 5555 0001")).not.toBe(phoneKey("+54 9 11 5555 0000"));
+  });
+});
+
+describe("solo teléfonos de Argentina (CA-TEL-12, DIR-03)", () => {
+  it.each(["+1 212 555 0000", "+34 600 000 000", "0034 600000000", "+598 99 123 456", "00 1 212 555 0000"])(
+    "%s es extranjero",
+    (raw) => {
+      expect(normalizeArPhone(raw)).toBeNull();
+      expect(phoneErrorMessage(raw)).toBe(FOREIGN_PHONE_MESSAGE);
+    },
+  );
+
+  it.each(["+54 9 11 5555 0000", "+(54) 9 11 5555 0000", "+ 54 11 4555-1234", "0054 9 11 5555 0000", "11 5555-0000"])(
+    "%s sigue valiendo",
+    (raw) => {
+      expect(phoneErrorMessage(raw)).toBeNull();
+    },
+  );
+
+  it("un número mal escrito que no es extranjero pide el código de área", () => {
+    expect(phoneErrorMessage("5555-0000")).toBe(PHONE_MESSAGE);
+    expect(phoneErrorMessage("+54 11")).toBe(PHONE_MESSAGE);
+    expect(phoneErrorMessage("abc")).toBe(PHONE_MESSAGE);
   });
 });

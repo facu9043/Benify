@@ -1,0 +1,98 @@
+# Seguridad, etapa 7: navegador, cabeceras, logs y contenido de los emails (2026-12-26)
+Mismo entorno que etapa-7-seg-dinamico.txt (next build + next start en 127.0.0.1:3120).
+
+## Navegador real: Chromium de Playwright 1.66 (browser.mjs), turno sin email
+APPT_BROWSER=11b28111-2dae-4272-9747-f48572a4e3ff
+titulo: Tu turno · BENi
+meta referrer: no-referrer
+meta robots: noindex, nofollow
+cabeceras del documento /gestion: {"status":200,"referrer-policy":"no-referrer","cache-control":"no-store","x-robots-tag":"noindex"}
+reprogramar: {"status":200,"urlCambio":true,"urlEsManageUrlNuevo":true}
+link nuevo visible para copiar (sin email): 1
+token en localStorage/sessionStorage: false
+cookies: []
+history.length: 2
+navegacion a la pagina del negocio desde /gestion: {"referer":null}
+hosts pedidos: ["127.0.0.1:3120"]
+pedidos con Referer que contiene /gestion/: []
+total pedidos: 25
+pedidos a la API de gestion: ["GET /api/v1/manage/<token>","GET /api/v1/manage/<token>/availability","POST /api/v1/manage/<token>/reschedule"]
+link invalido en el navegador: {"status":200,"texto":"Este link no es válido"}
+
+## Cabeceras con next start (curl -D -)
+### GET /gestion/<token>
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Cache-Control: no-store
+X-Robots-Tag: noindex
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+x-nextjs-cache: HIT
+x-nextjs-prerender: 1
+x-nextjs-prerender: 1
+link: </_next/static/media/Geist_Variable-s.p.268jyhz2b6sa1.woff2>; rel=preload; as="font"; crossorigin=""; type="font/woff2"
+x-nextjs-stale-time: 300
+ETag: "mg2rtidzra2e2"
+Content-Type: text/html; charset=utf-8
+Content-Length: 3104
+Date: Sat, 26 Dec 2026 15:56:09 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+--- API
+### GET /api/v1/manage/<token> (404)
+HTTP/1.1 404 Not Found
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+cache-control: no-store
+content-type: application/json
+Date: Sat, 26 Dec 2026 15:56:09 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+
+El HTML de /gestion/<token> es la cáscara prerenderizada (x-nextjs-cache: HIT) y no contiene el token (grep: 0).
+En .next no quedó ninguna página ni segmento por token: solo [token].html/.meta/.segments genéricos.
+
+## Log completo del servidor (stdout+stderr de next start, toda la sesión)
+▲ Next.js 16.5.3
+- Local:         http://127.0.0.1:3120
+- Network:       http://127.0.0.1:3120
+✓ Ready in 241ms
+✓ Running next.config.ts took 45ms
+[reserva] honeypot completado: no se creó nada
+[reserva] honeypot completado: no se creó nada
+Conteos sobre ese log: cadenas de 43 caracteres base64url 0; '@' 0; 'gestion/' o 'manage/' 0.
+
+## Contenido de los emails (outbox local, D-27)
+### Aviso al negocio de una reserva con nombre y comentario con HTML (HTML escapado)
+subject: "Nueva reserva: Corte, jueves, 31 de diciembre de 2026, 11:00" | fromName: "Barberia Demo por BENi"
+<p>Cliente: &lt;img src=x onerror=alert(1)&gt;Juan (+54 9 11 0000-8001)</p>
+<p>Comentario: &lt;script&gt;alert(1)&lt;/script&gt;
+&lt;a href=&quot;http://evil.example&quot;&gt;pagá acá&lt;/a&gt;</p>
+TEXT: Cliente: <img src=x onerror=alert(1)>Juan (+54 9 11 0000-8001) | Comentario: <script>alert(1)</script> | <a href="http://evil.example">pagá acá</a>
+### Aviso al negocio de la cancelación con motivo con HTML
+subject: "Turno cancelado: Corte, jueves, 31 de diciembre de 2026, 11:00"
+<p>Motivo: &lt;/p&gt;&lt;a href=&quot;http://evil.example&quot;&gt;click&lt;/a&gt;</p>
+TEXT: Motivo: </p><a href="http://evil.example">click</a>
+### Emails al cliente de ese mismo turno (versión texto, token reemplazado): no llevan nada escrito por quien reservó
+--- Tu turno en Barberia Demo | replyTo= demo-barberia@example.com
+Tu turno en Barberia Demo quedó confirmado. / Servicio: Corte (30 min) / Profesional: Profesional Demo Uno /
+Fecha y hora: jueves, 31 de diciembre de 2026, 11:00 (hora de Argentina) / Precio: $ 8.000 /
+Dirección: Calle Ficticia 100, Ciudad Demo / Teléfono del negocio: +54 9 11 0000-0001 /
+Podés cancelar o cambiar el turno desde el link hasta 12 horas antes. /
+Ver, cancelar o reprogramar tu turno: http://127.0.0.1:3120/gestion/<token> / Enviado por BENi
+--- Turno cancelado en Barberia Demo | replyTo= demo-barberia@example.com
+Cancelaste tu turno en Barberia Demo. / (mismos datos del turno) / Reservar otro turno: http://127.0.0.1:3120/demo-barberia / Enviado por BENi
+La base del link sale de BETTER_AUTH_URL (appOrigin()), no de la cabecera Host.
+Nombre con CRLF en la reserva: 400 'El texto tiene caracteres no permitidos' (ver dinámico §12).

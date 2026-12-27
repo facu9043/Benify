@@ -1,0 +1,744 @@
+# Seguridad, invitaciones de dueños: scripts de prueba usados (solo local, datos de prueba)
+
+===== lib.mjs
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend";
+const nm = (p) => import(pathToFileURL(`${WT}/node_modules/${p}`).href);
+const postgres = (await nm("postgres/src/index.js")).default;
+const { hashPassword } = await nm("better-auth/dist/crypto/index.mjs");
+export const BASE = "http://127.0.0.1:3120";
+export const sql = postgres("postgres://beni:beni_dev_only@localhost:5433/beni_seg_inv", { max: 4, onnotice: () => {} });
+export const PASS = "seg-inv-clave-de-prueba-77";
+export const OUTBOX = `${WT}/.data/outbox`;
+let ipSeq = Math.floor(Math.random() * 200) * 250;
+export const nextIp = () => `10.88.${Math.floor(ipSeq / 250) % 250}.${(ipSeq++ % 250) + 1}`;
+export const out = (label, value) => console.log(`${label}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+export const redactTok = (s) => String(s).replace(/(invitacion-negocio\/|owner-invitations\/|invitacion\/)[A-Za-z0-9_-]{20,}/g, "$1<token>");
+
+export class Actor {
+  constructor(email) { this.email = email; this.cookies = new Map(); this.ip = nextIp(); }
+  cookieHeader() { return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "); }
+  absorb(res) {
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(";"); const i = pair.indexOf("=");
+      const k = pair.slice(0, i), v = pair.slice(i + 1);
+      if (/max-age=0/i.test(c) || v === "") this.cookies.delete(k); else this.cookies.set(k, v);
+    }
+  }
+  async api(method, path, { body, origin = BASE, type = "application/json", headers = {}, ip = this.ip, raw = false } = {}) {
+    const h = { "x-real-ip": ip, ...headers };
+    if (this.cookies.size) h.cookie = this.cookieHeader();
+    if (origin) h.origin = origin;
+    if (body !== undefined) h["content-type"] = type;
+    const t0 = performance.now();
+    const r = await fetch(BASE + path, { method, headers: h, redirect: "manual", body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+    const ms = Math.round(performance.now() - t0);
+    this.absorb(r);
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch {}
+    return { status: r.status, json, text, ms, headers: r.headers };
+  }
+  signIn(password = PASS) { return this.api("POST", "/api/auth/sign-in/email", { body: { email: this.email, password } }); }
+}
+
+export async function createAccount({ email, name = "Seg Prueba", password = PASS, canOwnBusiness = true, emailVerified = true, isSuperAdmin = false }) {
+  const id = `seg-inv-${randomUUID()}`;
+  const hash = await hashPassword(password);
+  await sql`insert into "user" (id, name, email, email_verified, can_own_business, is_super_admin)
+    values (${id}, ${name}, ${email.toLowerCase()}, ${emailVerified}, ${canOwnBusiness}, ${isSuperAdmin})`;
+  await sql`insert into account (id, account_id, provider_id, user_id, password, updated_at)
+    values (${randomUUID()}, ${id}, 'credential', ${id}, ${hash}, now())`;
+  return id;
+}
+
+export function totpFromUri(totpURI, atMs = Date.now()) {
+  const secret = new URL(totpURI).searchParams.get("secret");
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(atMs / 30000)));
+  const d = createHmac("sha1", key).update(counter).digest(); const o = d.at(-1) & 0x0f;
+  return String((d.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, "0");
+}
+
+export async function createSuperAdmin(actor) {
+  actor.userId = await createAccount({ email: actor.email, canOwnBusiness: false, isSuperAdmin: true });
+  const s = await actor.signIn(); if (s.status !== 200) throw new Error("signin " + s.text);
+  const en = await actor.api("POST", "/api/auth/two-factor/enable", { body: { password: PASS } });
+  if (en.status !== 200) throw new Error("enable " + en.text);
+  const v = await actor.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: totpFromUri(en.json.totpURI) } });
+  if (v.status !== 200) throw new Error("verify " + v.text);
+  return { totpURI: en.json.totpURI, backupCodes: en.json.backupCodes };
+}
+
+export const sha256 = (t) => createHash("sha256").update(t).digest("hex");
+export const randTok = () => randomBytes(32).toString("base64url");
+
+/** Emails del outbox escritos despues de `since` para `to`. */
+export function outboxFor(to, since) {
+  return readdirSync(OUTBOX).filter((f) => f > since).map((f) => ({ f, m: JSON.parse(readFileSync(`${OUTBOX}/${f}`, "utf8")) }))
+    .filter(({ m }) => JSON.stringify(m.to ?? m).toLowerCase().includes(to.toLowerCase()));
+}
+export const outboxStamp = () => new Date().toISOString().replace(/[:.]/g, "-");
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+===== t1-registro.mjs
+import { Actor, BASE, sql, out, createAccount, sha256, randTok, outboxFor, outboxStamp, sleep, PASS } from "./lib.mjs";
+const since = outboxStamp();
+const anon = () => new Actor("x@example.com");
+const signUp = (body) => anon().api("POST", "/api/auth/sign-up/email", { body: { name: "Seg Reg", password: PASS, ...body } });
+const show = (r) => ({ status: r.status, body: r.text, ms: r.ms });
+
+console.log("=== 1.1 Sign-up directo sin invitacion: email nuevo / existente / existente en mayusculas / campos extra");
+const cases = {
+  nuevo: { email: "seg-inv-nuevo@example.com" },
+  existenteDueno: { email: "seg-bf-dueno@example.com" },
+  existenteMayus: { email: "SEG-BF-DUENO@Example.com" },
+  existenteSinVerificar: { email: "seg-bf-sinverif@example.com" },
+  extras: { email: "seg-inv-extra@example.com", isSuperAdmin: true, canOwnBusiness: true, can_own_business: true, emailVerified: true, role: "admin", twoFactorEnabled: true },
+  extrasExistente: { email: "seg-bf-libre@example.com", isSuperAdmin: true, canOwnBusiness: true, emailVerified: true },
+  tokenBasura: { email: "seg-inv-nuevo2@example.com", invitationToken: "A".repeat(43) },
+  tokenNoString: { email: "seg-inv-nuevo3@example.com", invitationToken: { $ne: null } },
+};
+for (const [k, b] of Object.entries(cases)) out(k, show(await signUp(b)));
+out("usuarios creados con esos emails", await sql`select email from "user" where email in ('seg-inv-nuevo@example.com','seg-inv-extra@example.com','seg-inv-nuevo2@example.com','seg-inv-nuevo3@example.com')`);
+
+console.log("=== 1.2 Email mal formado / no string (sigue a la validacion de Better Auth)");
+out("malformado", show(await signUp({ email: "no-es-email" })));
+out("numero", show(await signUp({ email: 12345 })));
+out("array", show(await signUp({ email: ["seg-bf-dueno@example.com"] })));
+out("con espacios", show(await signUp({ email: " seg-bf-dueno@example.com " })));
+
+console.log("=== 1.3 Profesional (B12): token propio, ajeno, vencido, aceptado; sin token con email invitado");
+const ownerId = await createAccount({ email: "seg-inv-pro-dueno@example.com" });
+const [biz] = await sql`insert into business (slug,name,category) values ('seg-inv-pro','Seg Pro','barberia') returning id`;
+await sql`insert into membership (business_id,user_id,role) values (${biz.id},${ownerId},'dueno')`;
+const mkInv = async (email, interval, accepted = false) => {
+  const [p] = await sql`insert into professional (business_id, display_name) values (${biz.id}, 'Inv') returning id`;
+  const t = randTok();
+  await sql`insert into invitation (business_id, professional_id, email, token_hash, expires_at, created_by, accepted_at)
+    values (${biz.id}, ${p.id}, ${email}, ${sha256(t)}, now() + ${interval}::interval, ${ownerId}, ${accepted ? sql`now()` : null})`;
+  return t;
+};
+const tA = await mkInv("seg-inv-pro-a@example.com", "7 days");
+const tB = await mkInv("seg-inv-pro-b@example.com", "7 days");
+const tV = await mkInv("seg-inv-pro-v@example.com", "-1 minute");
+const tU = await mkInv("seg-inv-pro-u@example.com", "7 days", true);
+out("sin token, email invitado", show(await signUp({ email: "seg-inv-pro-a@example.com" })));
+out("token ajeno (de B) con email A", show(await signUp({ email: "seg-inv-pro-a@example.com", invitationToken: tB })));
+out("token de A con email no invitado", show(await signUp({ email: "seg-inv-intruso@example.com", invitationToken: tA })));
+out("token de A con email existente", show(await signUp({ email: "seg-bf-dueno@example.com", invitationToken: tA })));
+out("token vencido", show(await signUp({ email: "seg-inv-pro-v@example.com", invitationToken: tV })));
+out("token aceptado", show(await signUp({ email: "seg-inv-pro-u@example.com", invitationToken: tU })));
+const okA = await signUp({ email: "SEG-INV-PRO-A@example.com", invitationToken: tA, isSuperAdmin: true, canOwnBusiness: true, emailVerified: true });
+out("token propio (email en mayusculas + campos extra)", { status: okA.status, body: okA.text.replace(/"id":"[^"]+"/, '"id":"<id>"') });
+out("cuenta A en la base", await sql`select email, email_verified, can_own_business, is_super_admin from "user" where email='seg-inv-pro-a@example.com'`);
+const sA = await new Actor("seg-inv-pro-a@example.com").signIn();
+out("A puede ingresar sin verificar", { status: sA.status, body: sA.text });
+out("token propio otra vez (cuenta ya creada)", show(await signUp({ email: "seg-inv-pro-a@example.com", invitationToken: tA })));
+
+console.log("=== 1.4 Rate limit de sign-up (3/min por IP): misma IP 5 veces");
+const same = new Actor("y@example.com");
+const seq = [];
+for (let i = 0; i < 5; i++) seq.push((await same.api("POST", "/api/auth/sign-up/email", { body: { name: "x", email: `seg-inv-rl${i}@example.com`, password: PASS } })).status);
+out("estados", seq);
+
+await sleep(1500);
+const mails = (await Promise.all([])).length;
+const all = ["seg-inv-nuevo","seg-bf-dueno","seg-bf-sinverif","seg-inv-extra","seg-bf-libre","seg-inv-pro-a","seg-inv-pro-b","seg-inv-pro-v","seg-inv-pro-u","seg-inv-intruso"]
+  .map((p) => ({ p, n: outboxFor(p, since).map(({ m }) => m.subject) }));
+out("emails en el outbox desde el inicio de la prueba", all.filter((x) => x.n.length));
+await sql.end();
+
+===== t2-vias.mjs
+import { Actor, sql, out, createAccount, PASS } from "./lib.mjs";
+const show = (r) => ({ status: r.status, body: r.text.slice(0, 300) });
+console.log("=== 1.5 Otras vias de crear cuentas o cambiar email/permisos (Better Auth 1.7.31)");
+const a = new Actor("x@example.com");
+out("sign-in/social google", show(await a.api("POST", "/api/auth/sign-in/social", { body: { provider: "google", callbackURL: "/panel" } })));
+out("sign-in/social con idToken", show(await a.api("POST", "/api/auth/sign-in/social", { body: { provider: "google", idToken: { token: "x" } } })));
+out("callback/google", show(await a.api("GET", "/api/auth/callback/google?code=x&state=y")));
+for (const p of ["/sign-in/magic-link", "/sign-in/anonymous", "/email-otp/send-verification-otp", "/sign-in/email-otp", "/admin/create-user", "/sign-up/phone-number", "/phone-number/send-otp"]) {
+  out(`POST ${p}`, show(await a.api("POST", "/api/auth" + p, { body: { email: "seg-inv-via@example.com" } })));
+}
+const uid = await createAccount({ email: "seg-inv-vias@example.com", canOwnBusiness: false });
+const u = new Actor("seg-inv-vias@example.com");
+out("login", (await u.signIn()).status);
+out("change-email", show(await u.api("POST", "/api/auth/change-email", { body: { newEmail: "seg-inv-otro@example.com" } })));
+out("update-user email", show(await u.api("POST", "/api/auth/update-user", { body: { email: "seg-inv-otro@example.com" } })));
+for (const f of ["isSuperAdmin", "canOwnBusiness", "emailVerified", "twoFactorEnabled"]) {
+  out(`update-user ${f}=true`, show(await u.api("POST", "/api/auth/update-user", { body: { name: "Seg", [f]: true } })));
+}
+out("update-user snake can_own_business", show(await u.api("POST", "/api/auth/update-user", { body: { name: "Seg", can_own_business: true, is_super_admin: true } })));
+out("update-session twoFactorVerified", show(await u.api("POST", "/api/auth/update-session", { body: { twoFactorVerified: true } })));
+out("update-session activeBusinessId", show(await u.api("POST", "/api/auth/update-session", { body: { activeBusinessId: "00000000-0000-4000-8000-00000000b001" } })));
+out("update-session two_factor_verified", show(await u.api("POST", "/api/auth/update-session", { body: { two_factor_verified: true } })));
+out("link-social", show(await u.api("POST", "/api/auth/link-social", { body: { provider: "google" } })));
+out("estado final de la cuenta", await sql`select email, email_verified, can_own_business, is_super_admin, two_factor_enabled from "user" where id=${uid}`);
+out("sesiones con two_factor_verified", await sql`select count(*)::int n from session where user_id=${uid} and two_factor_verified`);
+out("alta de negocio sin habilitacion", show(await u.api("POST", "/api/v1/panel/business", { body: { name: "Seg Neg", slug: "seg-inv-neg-x", category: "barberia" } })));
+out("me", show(await u.api("GET", "/api/v1/panel/me")));
+await sql.end();
+
+===== t2b.mjs
+import { Actor, sql, out } from "./lib.mjs";
+const u = new Actor("seg-inv-vias@example.com");
+await u.signIn();
+const r = await u.api("POST", "/api/auth/update-user", { body: { emailVerified: false } });
+out("update-user emailVerified=false", { status: r.status, body: r.text });
+out("email_verified en la base despues", await sql`select email_verified from "user" where email='seg-inv-vias@example.com'`);
+await sql.end();
+
+===== t3-invit.mjs
+import { Actor, sql, out, createAccount, createSuperAdmin, sha256, randTok, outboxFor, outboxStamp, sleep, PASS, redactTok } from "./lib.mjs";
+const show = (r) => ({ status: r.status, body: redactTok(r.text.slice(0, 400)) });
+const admin = new Actor("seg-inv-admin@example.com");
+await createSuperAdmin(admin);
+const lastToken = async (email, since) => {
+  await sleep(300);
+  const ms = outboxFor(email, since);
+  const m = ms.at(-1).m;
+  return { token: (m.text ?? m.html).match(/invitacion-negocio\/([A-Za-z0-9_-]+)/)[1], mail: m };
+};
+const invite = async (email, name) => {
+  const since = outboxStamp();
+  const r = await admin.api("POST", "/api/v1/admin/owner-invitations", { body: name ? { email, name } : { email } });
+  if (r.status !== 201) return { r };
+  return { r, ...(await lastToken(email, since)) };
+};
+const anon = () => new Actor("anon@example.com");
+
+console.log("=== 3.1 Token: formato, entropia, hash en la base, email");
+const i1 = await invite("Seg-Inv-Own1@Example.com", "Juan <b>Seg</b>");
+out("alta", show(i1.r));
+out("token: largo y alfabeto", { len: i1.token.length, base64url: /^[A-Za-z0-9_-]{43}$/.test(i1.token), bytes: Buffer.from(i1.token, "base64url").length });
+const [row1] = await sql`select * from owner_invitation where id=${i1.r.json.id}`;
+out("fila: email normalizado, hash = sha256(token), token en claro en alguna columna", { email: row1.email, hashOk: row1.token_hash === sha256(i1.token), tokenEnClaro: JSON.stringify(row1).includes(i1.token), expiraEnHoras: (row1.expires_at - row1.last_sent_at) / 3.6e6 });
+const tokensDistintos = new Set();
+for (let i = 0; i < 5; i++) { const x = await invite(`seg-inv-ent${i}@example.com`); tokensDistintos.add(x.token); }
+out("5 tokens nuevos distintos", tokensDistintos.size);
+out("email: asunto y link", { subject: i1.mail.subject, html: redactTok(i1.mail.html.match(/<a[^>]+invitacion-negocio[^>]+>/)?.[0] ?? ""), nombreEscapado: i1.mail.html.includes("Juan &lt;b&gt;Seg&lt;/b&gt;") || !i1.mail.html.includes("<b>Seg</b>") });
+
+console.log("=== 3.2 Preview (no consume) y 404 uniforme");
+const p1 = await anon().api("GET", `/api/v1/owner-invitations/${i1.token}`);
+out("preview vigente", { status: p1.status, body: p1.text, cache: p1.headers.get("cache-control"), referrer: p1.headers.get("referrer-policy") });
+for (let i = 0; i < 10; i++) await anon().api("GET", `/api/v1/owner-invitations/${i1.token}`);
+out("tras 10 aperturas sigue pendiente", (await sql`select status from owner_invitation where id=${row1.id}`)[0].status);
+const variants = { inexistente: randTok(), corto: "abc", largo: i1.token + "x", mayus: i1.token.toUpperCase(), traversal: "..%2F..%2Fapi%2Fv1%2Fpanel%2Fme", inyeccion: "'%20OR%201=1--", hashComoToken: row1.token_hash };
+for (const [k, v] of Object.entries(variants)) { const r = await anon().api("GET", `/api/v1/owner-invitations/${v}`); out(k, { status: r.status, body: r.text, ms: r.ms }); }
+
+console.log("=== 3.3 Activar: email inyectado en el body, campos extra");
+const act = await anon().api("POST", `/api/v1/owner-invitations/${i1.token}/activate`, { body: { name: "Juan", password: PASS, email: "seg-inv-intruso2@example.com", isSuperAdmin: true, canOwnBusiness: true } });
+out("activate", { status: act.status, body: act.text, setCookie: act.headers.getSetCookie().map((c) => c.split("=")[0] + "; " + c.split(";").slice(1).map((s) => s.trim()).join("; ")) });
+out("cuentas", await sql`select email, email_verified, can_own_business, is_super_admin from "user" where email in ('seg-inv-own1@example.com','seg-inv-intruso2@example.com')`);
+out("invitacion", await sql`select status, accepted_user_id is not null as con_usuario from owner_invitation where id=${row1.id}`);
+out("link reutilizado: preview", show(await anon().api("GET", `/api/v1/owner-invitations/${i1.token}`)));
+out("link reutilizado: activate", show(await anon().api("POST", `/api/v1/owner-invitations/${i1.token}/activate`, { body: { name: "X", password: PASS } })));
+const own1 = new Actor("seg-inv-own1@example.com"); await own1.signIn();
+out("link reutilizado: accept con la sesion del mismo email", show(await own1.api("POST", `/api/v1/owner-invitations/${i1.token}/accept`)));
+out("emails de verificacion al activado (esperado 0)", outboxFor("seg-inv-own1@example.com", "2000").filter(({ m }) => /Confirm/.test(m.subject)).length);
+
+console.log("=== 3.4 Borde de 24 h");
+const b1 = await invite("seg-inv-borde1@example.com"); const b2 = await invite("seg-inv-borde2@example.com");
+await sql`update owner_invitation set last_sent_at = now() - interval '23 hours 59 minutes', expires_at = now() + interval '1 minute' where email='seg-inv-borde1@example.com'`;
+await sql`update owner_invitation set last_sent_at = now() - interval '24 hours 1 minute', expires_at = now() - interval '1 minute' where email='seg-inv-borde2@example.com'`;
+out("23h59m: preview", (await anon().api("GET", `/api/v1/owner-invitations/${b1.token}`)).status);
+out("24h01m: preview", (await anon().api("GET", `/api/v1/owner-invitations/${b2.token}`)).status);
+out("24h01m: activate", show(await anon().api("POST", `/api/v1/owner-invitations/${b2.token}/activate`, { body: { name: "X", password: PASS } })));
+out("23h59m: activate", show(await anon().api("POST", `/api/v1/owner-invitations/${b1.token}/activate`, { body: { name: "X", password: PASS } })));
+
+console.log("=== 3.5 Cancelada y reemplazada por reenvio");
+const c1 = await invite("seg-inv-cancel@example.com");
+out("cancelar", (await admin.api("POST", `/api/v1/admin/owner-invitations/${c1.r.json.id}/cancel`, { body: { reason: "prueba de seguridad" } })).status);
+out("cancelada: preview", (await anon().api("GET", `/api/v1/owner-invitations/${c1.token}`)).status);
+out("cancelada: activate", (await anon().api("POST", `/api/v1/owner-invitations/${c1.token}/activate`, { body: { name: "X", password: PASS } })).status);
+const r1 = await invite("seg-inv-reenvio@example.com");
+const since = outboxStamp();
+out("reenviar", show(await admin.api("POST", `/api/v1/admin/owner-invitations/${r1.r.json.id}/resend`)));
+const r2 = await lastToken("seg-inv-reenvio@example.com", since);
+out("token viejo tras reenvio", (await anon().api("GET", `/api/v1/owner-invitations/${r1.token}`)).status);
+out("token nuevo", (await anon().api("GET", `/api/v1/owner-invitations/${r2.token}`)).status);
+const rr = [];
+for (let i = 0; i < 4; i++) rr.push((await admin.api("POST", `/api/v1/admin/owner-invitations/${r1.r.json.id}/resend`)).status);
+out("3 reenvios mas (tope 3/h)", rr);
+
+console.log("=== 3.6 Doble activacion simultanea (10 en paralelo, IPs distintas)");
+const d = await invite("seg-inv-doble@example.com");
+const par = await Promise.all(Array.from({ length: 10 }, (_, i) => anon().api("POST", `/api/v1/owner-invitations/${d.token}/activate`, { body: { name: `P${i}`, password: PASS } })));
+out("estados", par.map((r) => r.status).sort());
+out("cuentas creadas", (await sql`select count(*)::int n from "user" where email='seg-inv-doble@example.com'`)[0].n);
+out("auditoria accept", (await sql`select count(*)::int n from admin_audit_log where action='owner_invitation.accept' and target_id=${d.r.json.id}`)[0].n);
+
+console.log("=== 3.7 Accept: otra sesion, mismo email, super-admin, cuenta sin verificar, CSRF");
+const accEmail = "seg-inv-acc@example.com";
+await createAccount({ email: accEmail, canOwnBusiness: false });
+const other = new Actor("seg-inv-otra@example.com"); await createAccount({ email: other.email, canOwnBusiness: false }); await other.signIn();
+const a1 = await invite(accEmail);
+out("preview hasAccount", (await anon().api("GET", `/api/v1/owner-invitations/${a1.token}`)).json);
+out("activate con cuenta existente", show(await anon().api("POST", `/api/v1/owner-invitations/${a1.token}/activate`, { body: { name: "X", password: "otra-clave-larga-123" } })));
+out("accept sin sesion", show(await anon().api("POST", `/api/v1/owner-invitations/${a1.token}/accept`)));
+out("accept con otra sesion", show(await other.api("POST", `/api/v1/owner-invitations/${a1.token}/accept`)));
+out("otra cuenta sigue sin habilitar", (await sql`select can_own_business from "user" where email=${other.email}`)[0]);
+out("accept del super-admin", show(await admin.api("POST", `/api/v1/owner-invitations/${a1.token}/accept`)));
+const acc = new Actor(accEmail); await acc.signIn();
+out("accept sin Origin", show(await acc.api("POST", `/api/v1/owner-invitations/${a1.token}/accept`, { origin: null })));
+out("accept Origin ajeno", show(await acc.api("POST", `/api/v1/owner-invitations/${a1.token}/accept`, { origin: "https://evil.example" })));
+out("accept con body text/plain", show(await acc.api("POST", `/api/v1/owner-invitations/${a1.token}/accept`, { body: "x", type: "text/plain" })));
+out("accept mismo email", show(await acc.api("POST", `/api/v1/owner-invitations/${a1.token}/accept`)));
+out("cuenta habilitada", (await sql`select can_own_business, email_verified from "user" where email=${accEmail}`)[0]);
+out("activate sin Origin", show(await anon().api("POST", `/api/v1/owner-invitations/${randTok()}/activate`, { origin: null, body: { name: "X", password: PASS } })));
+out("activate Origin ajeno", show(await anon().api("POST", `/api/v1/owner-invitations/${randTok()}/activate`, { origin: "https://evil.example", body: { name: "X", password: PASS } })));
+
+console.log("=== 3.8 Cuenta existente sin verificar (creada por invitacion de profesional, seg-inv-pro-a)");
+const u1 = await invite("seg-inv-pro-a@example.com");
+out("preview hasAccount", (await anon().api("GET", `/api/v1/owner-invitations/${u1.token}`)).json?.hasAccount);
+out("activate", show(await anon().api("POST", `/api/v1/owner-invitations/${u1.token}/activate`, { body: { name: "X", password: "clave-del-atacante-77" } })));
+const ua = new Actor("seg-inv-pro-a@example.com");
+out("login sin verificar", show(await ua.signIn()));
+out("accept sin sesion", (await ua.api("POST", `/api/v1/owner-invitations/${u1.token}/accept`)).status);
+out("invitacion sigue pendiente", (await sql`select status from owner_invitation where id=${u1.r.json.id}`)[0].status);
+
+console.log("=== 3.9 Contrasena corta / filtrada / nombre con control en activate");
+const w = await invite("seg-inv-weak@example.com");
+out("corta", show(await anon().api("POST", `/api/v1/owner-invitations/${w.token}/activate`, { body: { name: "X", password: "corta" } })));
+out("filtrada", show(await anon().api("POST", `/api/v1/owner-invitations/${w.token}/activate`, { body: { name: "X", password: "password1234" } })));
+out("nombre con control", show(await anon().api("POST", `/api/v1/owner-invitations/${w.token}/activate`, { body: { name: "X\u0007Y", password: PASS } })));
+out("sigue pendiente", (await sql`select status from owner_invitation where id=${w.r.json.id}`)[0].status);
+
+console.log("=== 3.10 Rate limit de activate (10/15 min por IP)");
+const one = anon(); const st = [];
+for (let i = 0; i < 12; i++) st.push((await one.api("POST", `/api/v1/owner-invitations/${randTok()}/activate`, { body: { name: "X", password: PASS } })).status);
+out("estados", st);
+await sql.end();
+
+===== t4-admin.mjs
+import { Actor, sql, out, createAccount, createSuperAdmin, totpFromUri, randTok, sleep, PASS } from "./lib.mjs";
+const show = (r) => ({ status: r.status, body: r.text.slice(0, 250) });
+const ADMIN_EPS = [["GET", "/api/v1/admin/access-requests"], ["GET", "/api/v1/admin/owner-invitations"], ["POST", "/api/v1/admin/owner-invitations", { email: "seg-inv-x@example.com" }]];
+const probe = async (actor, label) => {
+  for (const [m, p, b] of ADMIN_EPS) out(`${label} ${m} ${p}`, show(await actor.api(m, p, b ? { body: b } : {})));
+};
+console.log("=== 5.1 requireSuperAdmin");
+await probe(new Actor("anon@example.com"), "sin sesion");
+const owner = new Actor("seg-inv-g-dueno@example.com"); await createAccount({ email: owner.email }); await owner.signIn();
+await probe(owner, "dueno");
+const pro = new Actor("seg-inv-g-pro@example.com"); await createAccount({ email: pro.email, canOwnBusiness: false }); await pro.signIn();
+await probe(pro, "profesional");
+const sa = new Actor("seg-inv-g-admin@example.com");
+sa.userId = await createAccount({ email: sa.email, canOwnBusiness: false, isSuperAdmin: true });
+out("login super-admin sin 2FA", (await sa.signIn()).json);
+await probe(sa, "super-admin sin 2FA");
+const s0 = new Actor(sa.email); s0.cookies = new Map(sa.cookies); s0.ip = "10.99.0.9";
+console.log("-- enrolamiento (enable + verify-totp) en la sesion de sa; s0 = copia de la sesion previa, solo contrasena");
+const en = await sa.api("POST", "/api/auth/two-factor/enable", { body: { password: PASS } });
+out("enable", { status: en.status, backupCodes: en.json?.backupCodes?.length });
+await probe(sa, "super-admin con 2FA habilitado y aun sin verificar codigo");
+const v = await sa.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: totpFromUri(en.json.totpURI), trustDevice: true } });
+out("verify-totp (con trustDevice:true)", { status: v.status, cookies: v.headers.getSetCookie().map((c) => c.split("=")[0]) });
+await probe(sa, "super-admin con sesion del 2FA");
+await probe(s0, "sesion previa solo con contrasena (s0)");
+out("s0 sigue sirviendo para /me", (await s0.api("GET", "/api/v1/panel/me")).status);
+out("s0 intenta update-session", show(await s0.api("POST", "/api/auth/update-session", { body: { twoFactorVerified: true } })));
+out("s0 intenta disable sin contrasena", show(await s0.api("POST", "/api/auth/two-factor/disable", { body: {} })));
+
+console.log("=== 5.2 Nuevo ingreso: pide 2FA (trustDevice ignorado)");
+const sb = new Actor(sa.email); sb.ip = "10.99.0.10";
+out("sign-in", show(await sb.signIn()));
+out("admin con la cookie del desafio", (await sb.api("GET", "/api/v1/admin/access-requests")).status);
+console.log("=== 5.3 Cinco codigos errados (IPs distintas, espaciados por el limite 3/10s) y luego el correcto");
+const fails = [];
+for (let i = 0; i < 6; i++) { sb.ip = `10.99.1.${i + 1}`; fails.push(show(await sb.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: "000000" } }))); }
+out("intentos errados", fails.map((f) => f.status + " " + (JSON.parse(f.body).code ?? "")));
+sb.ip = "10.99.1.50";
+const ok = await sb.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: totpFromUri(en.json.totpURI) } });
+out("codigo correcto tras 5 fallos", show(ok));
+out("bloqueo tambien para un desafio nuevo (otra sesion de ingreso)", await (async () => {
+  const sc = new Actor(sa.email); sc.ip = "10.99.1.60"; await sc.signIn();
+  return show(await sc.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: totpFromUri(en.json.totpURI) } }));
+})());
+out("estado de bloqueo en la base", await sql`select column_name from information_schema.columns where table_name='two_factor'`);
+await sql`update two_factor set failed_attempts = 0, locked_until = null where user_id = ${sa.userId}`.catch((e) => out("reset bloqueo", e.message));
+
+console.log("=== 5.4 Codigos de respaldo: uno sirve una vez");
+const sd = new Actor(sa.email); sd.ip = "10.99.2.1"; await sd.signIn();
+const bc = en.json.backupCodes[0];
+const b1 = await sd.api("POST", "/api/auth/two-factor/verify-backup-code", { body: { code: bc } });
+out("respaldo 1ra vez", { status: b1.status });
+out("sesion del respaldo vale para admin", (await sd.api("GET", "/api/v1/admin/access-requests")).status);
+const se = new Actor(sa.email); se.ip = "10.99.2.2"; await se.signIn();
+out("mismo respaldo 2da vez", show(await se.api("POST", "/api/auth/two-factor/verify-backup-code", { body: { code: bc } })));
+out("trust-device cookie en algun momento", [...sa.cookies.keys(), ...sd.cookies.keys()].filter((k) => /trust/i.test(k)));
+
+console.log("=== 5.5 Sesiones marcadas two_factor_verified de esta cuenta");
+out("sesiones", await sql`select two_factor_verified, count(*)::int n from session where user_id=${sa.userId} group by 1`);
+
+console.log("=== 5.6 IDOR / ids en acciones de super-admin");
+const fake = "00000000-0000-4000-8000-000000000000";
+for (const p of [`/api/v1/admin/owner-invitations/${fake}/resend`, `/api/v1/admin/owner-invitations/not-a-uuid/resend`, `/api/v1/admin/access-requests/${fake}/invite`]) {
+  out(`super-admin ${p}`, show(await sa.api("POST", p)));
+}
+const [realInv] = await sql`select id from owner_invitation where status='pendiente' limit 1`;
+out("dueno cancela invitacion real", show(await owner.api("POST", `/api/v1/admin/owner-invitations/${realInv.id}/cancel`, { body: { reason: "intento de dueno" } })));
+out("profesional reenvia invitacion real", show(await pro.api("POST", `/api/v1/admin/owner-invitations/${realInv.id}/resend`)));
+out("s0 (sin 2FA) reenvia invitacion real", show(await s0.api("POST", `/api/v1/admin/owner-invitations/${realInv.id}/resend`)));
+out("invitacion real sigue pendiente", (await sql`select status from owner_invitation where id=${realInv.id}`)[0].status);
+
+console.log("=== 5.7 CSRF/Origin en acciones de super-admin");
+out("POST admin sin Origin", show(await sa.api("POST", "/api/v1/admin/owner-invitations", { origin: null, body: { email: "seg-inv-csrf@example.com" } })));
+out("POST admin Origin ajeno", show(await sa.api("POST", "/api/v1/admin/owner-invitations", { origin: "https://evil.example", body: { email: "seg-inv-csrf@example.com" } })));
+out("POST admin text/plain", show(await sa.api("POST", "/api/v1/admin/owner-invitations", { type: "text/plain", body: JSON.stringify({ email: "seg-inv-csrf@example.com" }) })));
+out("POST admin form", show(await sa.api("POST", "/api/v1/admin/owner-invitations", { type: "application/x-www-form-urlencoded", body: "email=seg-inv-csrf@example.com" })));
+out("cookie de sesion SameSite", sa.cookies.size);
+
+console.log("=== 5.8 Auditoria de rechazos (tope 20/h por IP)");
+const n0 = (await sql`select count(*)::int n from admin_audit_log where action='admin.access_denied' and ip='10.99.9.9'`)[0].n;
+const x = new Actor("anon@example.com"); x.ip = "10.99.9.9";
+for (let i = 0; i < 25; i++) await x.api("GET", "/api/v1/admin/access-requests");
+out("rechazos registrados para la IP tras 25 intentos", (await sql`select count(*)::int n from admin_audit_log where action='admin.access_denied' and ip='10.99.9.9'`)[0].n - n0);
+out("ejemplo", await sql`select actor_user_id, action, target_table, target_id, ip from admin_audit_log where action='admin.access_denied' order by created_at desc limit 2`);
+await sql.end();
+
+===== t4b-backup.mjs
+import { Actor, sql, out, createSuperAdmin, totpFromUri } from "./lib.mjs";
+const show = (r) => ({ status: r.status, body: r.text.slice(0, 200) });
+console.log("=== 5.4 (repetida con una cuenta nueva) Codigos de respaldo: uno sirve una vez");
+const a = new Actor("seg-inv-g-admin2@example.com");
+const { backupCodes, totpURI } = await createSuperAdmin(a);
+const sd = new Actor(a.email); sd.ip = "10.99.3.1"; out("sign-in", (await sd.signIn()).json);
+const b1 = await sd.api("POST", "/api/auth/two-factor/verify-backup-code", { body: { code: backupCodes[0] } });
+out("respaldo 1ra vez", { status: b1.status });
+out("sesion del respaldo vale para admin", (await sd.api("GET", "/api/v1/admin/access-requests")).status);
+const se = new Actor(a.email); se.ip = "10.99.3.2"; await se.signIn();
+out("mismo respaldo 2da vez", show(await se.api("POST", "/api/auth/two-factor/verify-backup-code", { body: { code: backupCodes[0] } })));
+out("verify-otp (metodo no configurado)", show(await se.api("POST", "/api/auth/two-factor/verify-otp", { body: { code: "123456" } })));
+out("send-otp (metodo no configurado)", show(await se.api("POST", "/api/auth/two-factor/send-otp", { body: {} })));
+out("verify-totp correcto con trustDevice:true", { status: (await se.api("POST", "/api/auth/two-factor/verify-totp", { body: { code: totpFromUri(totpURI), trustDevice: true } })).status, cookies: [...se.cookies.keys()] });
+const sf = new Actor(a.email); sf.ip = "10.99.3.3"; sf.cookies = new Map([...se.cookies].filter(([k]) => /trust/i.test(k)));
+out("nuevo ingreso con las cookies de trust (si hubiera)", (await sf.signIn()).json);
+out("backup codes en la base (cifrados?)", (await sql`select left(backup_codes, 12) as inicio, length(backup_codes) as largo, left(secret, 6) as s from two_factor where user_id=${a.userId}`)[0]);
+await sql.end();
+
+===== t5-pedidos.mjs
+import { Actor, sql, out, createAccount, sleep, outboxFor, outboxStamp } from "./lib.mjs";
+const since = outboxStamp();
+const resetGlobal = () => sql`delete from app_rate_limit where key = 'access-request-global'`;
+const send = (body, ip) => { const a = new Actor("anon@example.com"); if (ip) a.ip = ip; return a.api("POST", "/api/v1/access-requests", { body }); };
+const req = (email, extra = {}) => ({ name: "Seg Pedido", email, businessName: "Seg Negocio", category: "barberia", website: "", ...extra });
+const ownerEmail = "seg-inv-pedido-dueno@example.com";
+const oid = await createAccount({ email: ownerEmail });
+const [biz] = await sql`insert into business (slug,name,category) values ('seg-inv-pedido','Seg Pedido','barberia') returning id`;
+await sql`insert into membership (business_id,user_id,role) values (${biz.id},${oid},'dueno')`;
+const stats = (xs) => { const s = [...xs].sort((a, b) => a - b); const avg = s.reduce((a, b) => a + b, 0) / s.length; return { n: s.length, min: s[0], p50: s[Math.floor(s.length / 2)], p90: s[Math.floor(s.length * 0.9)], max: s.at(-1), avg: Math.round(avg) }; };
+
+console.log("=== 4.1 Respuesta identica: nuevo, repetido, de un dueno, trampa (y headers)");
+await resetGlobal();
+const r = {
+  nuevo: await send(req("seg-inv-ped-1@example.com")),
+  repetido: await send(req("seg-inv-ped-1@example.com", { name: "Otro Nombre" })),
+  dueno: await send(req(ownerEmail)),
+  trampa: await send(req("seg-inv-ped-trampa@example.com", { website: "http://spam.example" })),
+};
+for (const [k, v] of Object.entries(r)) out(k, { status: v.status, body: v.text, len: v.headers.get("content-length"), headers: [...v.headers.keys()].filter((h) => h !== "date").sort().join(",") });
+out("guardados", await sql`select email, name from access_request where email like 'seg-inv-ped-%' or email=${ownerEmail} order by created_at`);
+
+console.log("=== 4.2 Tiempos (15 por caso, IP distinta cada uno, contador global reiniciado entre tandas)");
+const T = { nuevo: [], repetido: [], dueno: [], trampa: [] };
+for (let round = 0; round < 3; round++) {
+  await resetGlobal();
+  for (let i = 0; i < 5; i++) {
+    const n = round * 5 + i;
+    T.nuevo.push((await send(req(`seg-inv-tim-${n}@example.com`))).ms);
+    T.repetido.push((await send(req("seg-inv-ped-1@example.com"))).ms);
+    T.dueno.push((await send(req(ownerEmail))).ms);
+    T.trampa.push((await send(req(`seg-inv-tt-${n}@example.com`, { website: "x" }))).ms);
+  }
+}
+for (const [k, v] of Object.entries(T)) out(k, stats(v));
+await resetGlobal();
+
+console.log("=== 4.3 Limite por IP (5/h): 7 desde la misma IP");
+const ipSt = [];
+for (let i = 0; i < 7; i++) { const x = await send(req(`seg-inv-ip-${i}@example.com`), "10.66.6.6"); ipSt.push(`${x.status}${x.headers.get("retry-after") ? "(RA=" + x.headers.get("retry-after") + ")" : ""}`); }
+out("estados", ipSt);
+const noHdr = new Actor("anon@example.com");
+out("sin x-real-ip (todos comparten 'desconocida')", (await noHdr.api("POST", "/api/v1/access-requests", { body: req("seg-inv-nohdr@example.com"), ip: "no-es-ip" })).status);
+await resetGlobal();
+
+console.log("=== 4.4 100 pedidos simultaneos, IP distinta cada uno");
+await sql`delete from access_request where email like 'seg-inv-masa-%'`;
+const res = await Promise.all(Array.from({ length: 100 }, (_, i) => send(req(`seg-inv-masa-${i}@example.com`))));
+const by = {}; for (const x of res) by[x.status] = (by[x.status] ?? 0) + 1;
+out("estados", by);
+out("guardados", (await sql`select count(*)::int n from access_request where email like 'seg-inv-masa-%'`)[0].n);
+out("cuerpo 429", res.find((x) => x.status === 429)?.text);
+console.log("--- Abuso del tope: con el tope lleno, un pedido legitimo desde otra IP");
+const leg = await send(req("seg-inv-legitimo@example.com"), "10.55.5.5");
+out("legitimo", { status: leg.status, retryAfter: leg.headers.get("retry-after"), body: leg.text });
+console.log("--- Cuantas IPs hacen falta para llenarlo: 6 IPs x 5 pedidos (desde cero)");
+await resetGlobal();
+let accepted = 0;
+for (let ip = 0; ip < 6; ip++) for (let i = 0; i < 5; i++) if ((await send(req(`seg-inv-dos-${ip}-${i}@example.com`), `10.44.0.${ip + 1}`)).status === 202) accepted++;
+out("aceptados", accepted);
+out("legitimo despues", (await send(req("seg-inv-legitimo2@example.com"), "10.55.5.6")).status);
+console.log("--- Con la trampa (no se guarda nada) tambien se llena: 30 pedidos con website");
+await resetGlobal();
+for (let i = 0; i < 30; i++) await send(req(`seg-inv-trampa-${i}@example.com`, { website: "bot" }), `10.43.${Math.floor(i / 5)}.${(i % 5) + 1}`);
+out("legitimo despues de 30 trampas", (await send(req("seg-inv-legitimo3@example.com"), "10.55.5.7")).status);
+await resetGlobal();
+
+console.log("=== 4.5 Validacion, CSRF y emails");
+const v = (b, o) => new Actor("a@example.com").api("POST", "/api/v1/access-requests", { body: b, ...o });
+out("campo extra", (await v({ ...req("seg-inv-x1@example.com"), status: "invitado" })).text);
+out("control chars", (await v(req("seg-inv-x2@example.com", { name: "Seg\u0000X" }))).text);
+out("sin Origin", (await v(req("seg-inv-x3@example.com"), { origin: null })).status);
+out("Origin ajeno", (await v(req("seg-inv-x3@example.com"), { origin: "https://evil.example" })).status);
+out("text/plain", (await v(JSON.stringify(req("seg-inv-x3@example.com")), { type: "text/plain" })).status);
+await sleep(500);
+out("emails enviados a direcciones de pedidos durante la prueba", outboxFor("seg-inv-", since).filter(({ m }) => !/admin|own|reenvio|borde|cancel|doble|acc@|weak|ent\d|pro-|otra|g-/.test(m.to)).map(({ m }) => m.to + " | " + m.subject));
+await sql.end();
+
+===== t6-cache.mjs
+import { Actor, sql, out, createSuperAdmin, randTok, BASE } from "./lib.mjs";
+import { createHash } from "node:crypto";
+const h = (t) => createHash("sha256").update(t).digest("hex").slice(0, 16);
+const admin = new Actor("seg-inv-cache-admin@example.com"); await createSuperAdmin(admin);
+const anon = new Actor("anon@example.com");
+for (const p of ["/admin", "/admin/invitaciones", "/registro"]) {
+  for (const rsc of [false, true]) {
+    const hdr = rsc ? { rsc: "1" } : {};
+    const a = await anon.api("GET", p, { headers: hdr, origin: null }); const b = await admin.api("GET", p, { headers: hdr, origin: null });
+    out(`${p}${rsc ? " (RSC)" : ""}`, { anon: [a.status, a.headers.get("cache-control"), h(a.text)], admin: [b.status, b.headers.get("cache-control"), h(b.text)], identicos: a.text === b.text,
+      adminContieneEmail: b.text.includes("seg-inv-cache-admin"), adminContieneDatos: /seg-inv-ped|seg-inv-masa/.test(b.text) });
+  }
+}
+const t = randTok();
+const pg = await anon.api("GET", `/invitacion-negocio/${t}`, { origin: null });
+out("pagina de invitacion: recursos externos", [...new Set(pg.text.match(/(?:src|href)="https?:\/\/[^"]+/g) ?? [])]);
+out("pagina de invitacion: token en el HTML", pg.text.includes(t));
+out("pagina /admin: recursos externos", [...new Set((await anon.api("GET", "/admin", { origin: null })).text.match(/(?:src|href)="https?:\/\/[^"]+/g) ?? [])]);
+await sql.end();
+
+===== t9-regresion.mjs
+import { Actor, sql, out, createAccount, sha256, randTok, outboxFor, outboxStamp, sleep, PASS, redactTok, createSuperAdmin } from "./lib.mjs";
+const show = (r) => ({ status: r.status, body: redactTok(r.text.slice(0, 220)), ms: r.ms });
+const since = outboxStamp(); const R = Date.now().toString(36);
+console.log("=== 7.1 Ingreso de cuenta existente (backfill) y alta de negocio");
+const libre = new Actor("seg-bf-libre@example.com");
+await sql`insert into account (id, account_id, provider_id, user_id, password, updated_at) select gen_random_uuid()::text, 'seg-bf-libre', 'credential', 'seg-bf-libre', (select password from account where user_id like 'seg-inv-%' limit 1), now() where not exists (select 1 from account where user_id='seg-bf-libre')`;
+out("login cuenta previa habilitada", (await libre.signIn()).status);
+out("alta de negocio", show(await libre.api("POST", "/api/v1/panel/business", { body: { name: "Seg Libre", slug: `seg-inv-libre-${R}`, category: "barberia", phone: "+54 9 11 0000-6100" } })));
+const proOnly = new Actor("seg-bf-pro@example.com");
+await sql`insert into account (id, account_id, provider_id, user_id, password, updated_at) select gen_random_uuid()::text, 'seg-bf-pro', 'credential', 'seg-bf-pro', (select password from account where user_id like 'seg-inv-%' limit 1), now() where not exists (select 1 from account where user_id='seg-bf-pro')`;
+out("login cuenta previa solo profesional", (await proOnly.signIn()).status);
+out("alta de negocio (solo profesional, sin habilitacion)", show(await proOnly.api("POST", "/api/v1/panel/business", { body: { name: "Seg Pro", slug: "seg-inv-pro2", category: "barberia", phone: "+54 9 11 0000-6100" } })));
+
+console.log("=== 7.2 Recuperacion de contrasena: existente / invitado sin aceptar / inexistente (CA-14.4)");
+const admin = new Actor(`seg-inv-reg-admin-${R}@example.com`); await createSuperAdmin(admin);
+await admin.api("POST", "/api/v1/admin/owner-invitations", { body: { email: `seg-inv-reset-inv-${R}@example.com` } });
+for (const [k, e] of [["existente", "seg-bf-libre@example.com"], ["invitado sin aceptar", `seg-inv-reset-inv-${R}@example.com`], ["inexistente", "seg-inv-reset-nadie@example.com"]]) {
+  out(k, show(await new Actor(e).api("POST", "/api/auth/request-password-reset", { body: { email: e } })));
+}
+out("cuenta creada para el invitado por el reseteo", (await sql`select count(*)::int n from "user" where email=${`seg-inv-reset-inv-${R}@example.com`}`)[0].n);
+
+console.log("=== 7.3 Invitacion de profesional de punta a punta (dueno invita por API)");
+const own = new Actor("seg-bf-libre@example.com"); await own.signIn();
+const me = await own.api("GET", "/api/v1/panel/me");
+const bizId = me.json.memberships.find((m) => m.role === "dueno")?.businessId;
+await own.api("PUT", "/api/v1/panel/active-business", { body: { businessId: bizId } });
+const pr = await own.api("POST", "/api/v1/panel/professionals", { body: { displayName: "Pro Seg" } });
+out("crear profesional", pr.status);
+const proId = pr.json?.id ?? pr.json?.professional?.id; if (!proId) out("pr", pr.text);
+const s2 = outboxStamp();
+out("invitar", show(await own.api("POST", `/api/v1/panel/professionals/${proId}/invite`, { body: { email: `seg-inv-pro-e2e-${R}@example.com` } })));
+await sleep(400);
+const invMail = outboxFor(`seg-inv-pro-e2e-${R}@example.com`, s2).at(-1)?.m;
+const ptok = (invMail?.text ?? invMail?.html ?? "").match(/invitacion\/([A-Za-z0-9_-]{43})/)?.[1];
+out("token en email", Boolean(ptok));
+const p = new Actor(`seg-inv-pro-e2e-${R}@example.com`);
+out("preview", (await p.api("GET", `/api/v1/invitations/${ptok}`)).status);
+out("sign-up con token", (await p.api("POST", "/api/auth/sign-up/email", { body: { name: "Pro E2E", email: p.email, password: PASS, invitationToken: ptok, callbackURL: `/invitacion/${ptok}` } })).status);
+await sleep(400);
+const ver = outboxFor(p.email, s2).map(({ m }) => m).find((m) => /Confirm/.test(m.subject));
+const verUrl = (ver?.text ?? "").match(/https?:\/\/\S+verify-email\S+/)?.[0];
+out("email de verificacion", Boolean(verUrl));
+const vr = await p.api("GET", new URL(verUrl).pathname + new URL(verUrl).search, { origin: null });
+out("verificar", vr.status);
+out("login", (await p.signIn()).status);
+out("aceptar invitacion de profesional", show(await p.api("POST", `/api/v1/invitations/${ptok}/accept`)));
+out("habilitacion de dueno del profesional (debe ser false)", (await sql`select can_own_business from "user" where email=${p.email}`)[0]);
+
+console.log("=== 7.4 Reserva publica y gestion por link (demo-barberia)");
+const anon = new Actor("anon@example.com");
+const pub = await anon.api("GET", "/api/v1/public/demo-barberia");
+const service = pub.json.services[0];
+const from = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+const av = await anon.api("GET", `/api/v1/public/demo-barberia/availability?serviceId=${service.id}&professionalId=any&from=${from}&days=14`);
+const slot = av.json.days.flatMap((d) => d.slots.map((s) => s.startsAt))[2];
+const bk = await anon.api("POST", "/api/v1/public/demo-barberia/appointments", { origin: null, body: { serviceId: service.id, professionalId: "any", startsAt: slot, client: { name: "Cliente Seg Inv", phone: "+54 9 11 0000-6102", email: "seg-inv-cliente@example.com" }, comment: null, acceptPrivacy: true } });
+out("reserva", bk.status);
+const mt = bk.json?.manageUrl?.split("/").pop();
+out("gestion GET", (await anon.api("GET", `/api/v1/manage/${mt}`)).status);
+out("gestion cancelar", show(await anon.api("POST", `/api/v1/manage/${mt}/cancel`, { body: {} })));
+await sql.end();
+
+===== t10-navegador.mjs
+import { pathToFileURL } from "node:url";
+import { Actor, sql, out, createAccount, createSuperAdmin, totpFromUri, outboxFor, outboxStamp, sleep, PASS, BASE, redactTok } from "./lib.mjs";
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend";
+const { chromium } = await import(pathToFileURL(`${WT}/node_modules/playwright/index.mjs`).href);
+const R = Date.now().toString(36);
+await sql`delete from app_rate_limit where key = 'access-request-global'`;
+const browser = await chromium.launch();
+const XSS_NAME = `Seg <img src=x onerror="window.__xss='nombre'"> ${R}`;
+const XSS_BIZ = `"><svg onload="window.__xss='negocio'"> ${R}`;
+const email = `seg-inv-nav-${R}@example.com`;
+
+console.log("=== B1 Solicitar acceso por pantalla con datos maliciosos");
+const pub = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "10.33.0.1" } });
+const p1 = await pub.newPage();
+await p1.goto(`${BASE}/registro`);
+await p1.getByLabel("Nombre y apellido").fill(XSS_NAME);
+await p1.getByLabel("Email").fill(email);
+await p1.getByLabel("Nombre del negocio").fill(XSS_BIZ);
+await p1.getByRole("radio", { name: "Barbería" }).check();
+await p1.getByRole("button", { name: "Enviar pedido" }).click();
+await p1.waitForTimeout(1500);
+out("texto tras enviar", (await p1.locator("main").innerText()).slice(0, 160).replace(/\n+/g, " | "));
+out("guardado tal cual", await sql`select name, business_name from access_request where email=${email}`);
+
+console.log("=== B2 Super-admin ingresa por pantalla con TOTP y ve el pedido");
+const adminEmail = `seg-inv-nav-admin-${R}@example.com`;
+const api = new Actor(adminEmail); const { totpURI } = await createSuperAdmin(api);
+const ac = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "10.33.0.2" } });
+const pa = await ac.newPage();
+const dialogs = []; pa.on("dialog", (d) => { dialogs.push(d.message()); d.dismiss(); });
+await pa.goto(`${BASE}/ingresar?siguiente=%2Fadmin`);
+await pa.getByLabel("Email").fill(adminEmail);
+await pa.getByLabel("Contraseña", { exact: true }).fill(PASS);
+await pa.getByRole("button", { name: "Ingresar", exact: true }).click();
+await pa.getByLabel("Código de 6 números").fill(totpFromUri(totpURI));
+await pa.getByRole("button", { name: "Verificar" }).click();
+await pa.getByRole("heading", { name: "Pedidos de acceso", level: 1 }).waitFor();
+await pa.waitForTimeout(1000);
+const fila = pa.getByRole("listitem").filter({ hasText: email });
+out("fila visible", await fila.count());
+out("texto de la fila", (await fila.first().innerText()).replace(/\n+/g, " | ").slice(0, 300));
+out("img/svg inyectados en el DOM", await pa.evaluate(() => document.querySelectorAll('img[src="x"], svg[onload]').length));
+out("window.__xss", await pa.evaluate(() => window.__xss ?? null));
+out("dialogos", dialogs);
+const since = outboxStamp();
+await fila.first().getByRole("button", { name: /^Invitar/ }).click();
+await pa.getByRole("dialog", { name: "Invitar a BENi" }).getByRole("button", { name: "Enviar invitación" }).click();
+await pa.waitForTimeout(1500);
+const mail = outboxFor(email, since).at(-1)?.m;
+out("email: saludo (texto)", mail?.text.split("\n")[0]);
+out("email: html, primer parrafo", mail?.html.split("\n")[0]); out("email: html con etiqueta cruda del atacante", /<img|<svg/i.test(mail?.html ?? ""));
+const link = new URL(mail.text.match(/https?:\/\/\S+invitacion-negocio\/\S+/)[0]);
+
+console.log("=== B3 El invitado abre el link y activa (referer y almacenamiento)");
+const ic = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "10.33.0.3" } });
+const pi = await ic.newPage();
+const refs = [];
+pi.on("request", (r) => { const ref = r.headers()["referer"]; if (ref) refs.push(`${r.method()} ${redactTok(new URL(r.url()).pathname)} <- referer ${redactTok(ref)}`); });
+await pi.goto(BASE + link.pathname);
+await pi.getByRole("heading", { name: "Te invitaron a BENi", level: 1 }).waitFor();
+out("meta referrer", await pi.evaluate(() => document.querySelector('meta[name="referrer"]')?.content ?? null));
+await pi.getByRole("button", { name: "Continuar" }).click();
+await pi.getByLabel("Elegí una contraseña").fill(PASS);
+await pi.getByLabel("Repetí la contraseña").fill(PASS);
+await pi.getByRole("button", { name: "Activar mi cuenta" }).click();
+await pi.waitForURL(/\/panel\/alta/, { timeout: 15000 });
+out("llego a", new URL(pi.url()).pathname);
+out("document.referrer en /panel/alta", await pi.evaluate(() => document.referrer));
+out("pedidos con referer que contenga el token", refs.filter((r) => r.includes("invitacion-negocio/") && !r.includes("<token>") ? false : r.includes("referer") && /invitacion-negocio\/<token>/.test(r.split("<- referer")[1] ?? "")));
+out("storage con el token o la contrasena", await pi.evaluate(([t, pw]) => {
+  const all = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+  return { token: all.includes(t), password: all.includes(pw) };
+}, [link.pathname.split("/").pop(), PASS]));
+const ck = (await ic.cookies()).map((c) => ({ name: c.name, httpOnly: c.httpOnly, sameSite: c.sameSite, secure: c.secure }));
+out("cookies", ck);
+out("historial: link visto otra vez", await (async () => { await pi.goto(BASE + link.pathname); await pi.waitForTimeout(1500); return (await pi.locator("h1").innerText()); })());
+
+console.log("=== B4 Dueno sin permiso en /admin (pantalla)");
+const ownEmail = `seg-inv-nav-dueno-${R}@example.com`; await createAccount({ email: ownEmail });
+const oc = await browser.newContext({ extraHTTPHeaders: { "x-real-ip": "10.33.0.4" } });
+const po = await oc.newPage();
+await po.goto(`${BASE}/ingresar`);
+await po.getByLabel("Email").fill(ownEmail);
+await po.getByLabel("Contraseña", { exact: true }).fill(PASS);
+await po.getByRole("button", { name: "Ingresar", exact: true }).click();
+await po.waitForURL(/\/panel/);
+await po.goto(`${BASE}/admin`); await po.waitForTimeout(1500);
+out("titulo del documento y h1", { title: await po.title(), h1: await po.locator("h1").first().innerText() });
+const apiStatus = await po.evaluate(async () => (await fetch("/api/v1/admin/access-requests")).status);
+out("fetch a la API de admin desde la sesion del dueno", apiStatus);
+await browser.close();
+await sql.end();
+
+===== t11-sinverif.mjs
+import { Actor, sql, out, outboxFor, outboxStamp, sleep, PASS } from "./lib.mjs";
+console.log("=== 3.11 Cuenta sin verificar con contrasena de un tercero (seg-inv-pro-a, clave PASS) y el camino de la victima");
+const e = "seg-inv-pro-a@example.com";
+const since = outboxStamp();
+const v = new Actor(e);
+out("reenviar verificacion (B15)", (await v.api("POST", "/api/auth/send-verification-email", { body: { email: e, callbackURL: "/ingresar" } })).status);
+await sleep(500);
+const m = outboxFor(e, since).map(({ m }) => m).find((m) => /Confirm/.test(m.subject));
+const u = new URL(m.text.match(/https?:\/\/\S+verify-email\S+/)[0]);
+out("la victima abre el link de verificacion", (await v.api("GET", u.pathname + u.search, { origin: null })).status);
+out("email_verified", (await sql`select email_verified, can_own_business from "user" where email=${e}`)[0]);
+const atk = new Actor(e); atk.ip = "10.77.7.7";
+const s = await atk.signIn(PASS);
+out("el tercero ingresa con la contrasena que eligio al crear la cuenta", { status: s.status });
+out("el tercero ve /me", (await atk.api("GET", "/api/v1/panel/me")).json?.user?.email === e);
+await sql.end();
+
+===== t13-carreras.mjs
+import { Actor, sql, out, createSuperAdmin, outboxFor, outboxStamp, sleep, PASS } from "./lib.mjs";
+const R = Date.now().toString(36);
+const admin = new Actor(`seg-inv-race-admin-${R}@example.com`); await createSuperAdmin(admin);
+const invite = async (email) => {
+  const since = outboxStamp();
+  const r = await admin.api("POST", "/api/v1/admin/owner-invitations", { body: { email } });
+  await sleep(300);
+  const m = outboxFor(email, since).at(-1).m;
+  return { id: r.json.id, token: m.text.match(/invitacion-negocio\/([A-Za-z0-9_-]{43})/)[1] };
+};
+console.log("=== 3.12 Activar y cancelar a la vez (6 rondas)");
+const rows = [];
+for (let i = 0; i < 6; i++) {
+  const email = `seg-inv-race-${R}-${i}@example.com`;
+  const { id, token } = await invite(email);
+  const [a, c] = await Promise.all([
+    new Actor("x@example.com").api("POST", `/api/v1/owner-invitations/${token}/activate`, { body: { name: "Race", password: PASS } }),
+    admin.api("POST", `/api/v1/admin/owner-invitations/${id}/cancel`, { body: { reason: "carrera de prueba" } }),
+  ]);
+  const [inv] = await sql`select status from owner_invitation where id=${id}`;
+  const [u] = await sql`select can_own_business from "user" where email=${email}`;
+  rows.push({ activate: a.status, cancel: c.status, invitacion: inv.status, cuenta: u ? (u.can_own_business ? "habilitada" : "sin habilitar") : "no" });
+}
+for (const r of rows) out("ronda", r);
+console.log("=== 3.13 Activar y reenviar a la vez (3 rondas)");
+for (let i = 0; i < 3; i++) {
+  const email = `seg-inv-race2-${R}-${i}@example.com`;
+  const { id, token } = await invite(email);
+  const [a, rs] = await Promise.all([
+    new Actor("x@example.com").api("POST", `/api/v1/owner-invitations/${token}/activate`, { body: { name: "Race", password: PASS } }),
+    admin.api("POST", `/api/v1/admin/owner-invitations/${id}/resend`),
+  ]);
+  const [inv] = await sql`select status from owner_invitation where id=${id}`;
+  const [u] = await sql`select count(*)::int n from "user" where email=${email}`;
+  out("ronda", { activate: a.status, resend: rs.status, invitacion: inv.status, cuentas: u.n });
+}
+console.log("=== 3.14 Invitacion al email del propio super-admin y accept");
+const since = outboxStamp();
+const own = await admin.api("POST", "/api/v1/admin/owner-invitations", { body: { email: admin.email } });
+out("crear", { status: own.status, hasAccount: own.json?.hasAccount });
+await sleep(300);
+const t = outboxFor(admin.email, since).at(-1)?.m.text.match(/invitacion-negocio\/([A-Za-z0-9_-]{43})/)?.[1];
+out("accept del super-admin con su email", (await admin.api("POST", `/api/v1/owner-invitations/${t}/accept`)).text);
+out("super-admin sigue sin habilitar", (await sql`select can_own_business from "user" where email=${admin.email}`)[0]);
+await sql.end();

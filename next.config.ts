@@ -12,24 +12,38 @@ const securityHeaders = [
     : []),
 ];
 
+const privateLinkHeaders = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "Cache-Control", value: "no-store" },
+  { key: "X-Robots-Tag", value: "noindex" },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // QA-G-04: en `next dev` el indicador y el aviso de "Insights" tapaban el pie del menú del panel.
   // `devIndicators` no oculta los Insights: para eso, solo se validan las rutas que exportan `instant`.
   devIndicators: false,
   experimental: { instantInsights: { validationLevel: "manual-warning" } },
-  // `next dev` registra cada URL: las que llevan el token de invitación quedan afuera.
-  logging: { incomingRequests: { ignore: [/\/api\/v1\/invitations\//, /\/invitacion\//] } },
+  // `next dev` registra cada URL: las que llevan un token (invitación o gestión) quedan afuera.
+  logging: { incomingRequests: { ignore: [/\/api\/v1\/(invitations|owner-invitations|manage)\//, /\/(invitacion|invitacion-negocio|gestion)\//] } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // La regla posterior gana: el link de gestión no sale en el referer, ni se guarda, ni se indexa (I16).
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/gestion/:path*", headers: privateLinkHeaders },
+      { source: "/invitacion-negocio/:path*", headers: privateLinkHeaders },
+      // SEG-INV-04 y D-64: su `?siguiente=` puede llevar el token de una invitación.
+      { source: "/ingresar", headers: privateLinkHeaders.filter((h) => h.key !== "X-Robots-Tag") },
+      { source: "/registro", headers: privateLinkHeaders.filter((h) => h.key !== "X-Robots-Tag") },
+    ];
   },
   // D-45: lo que `src/proxy.ts` marcó como inexistente va a una dirección sin ruta, que responde 404. Las
   // direcciones son las mismas de su matcher, así ningún pedido llega acá sin pasar por el Proxy.
   async rewrites() {
     return {
       beforeFiles: [
-        "/((?!(?:panel|ingresar|registro|favicon\\.ico)(?:/|\\.rsc|$))[^/]+)",
-        "/((?!(?:media|invitacion)/)[^/]+)/reservar",
+        "/((?!(?:admin|panel|ingresar|registro|favicon\\.ico)(?:/|\\.rsc|$))[^/]+)",
+        "/((?!(?:media|invitacion|invitacion-negocio)/)[^/]+)/reservar",
       ].map((source) => ({
         source,
         has: [{ type: "header" as const, key: "x-beni-slug-inexistente" }],

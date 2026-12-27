@@ -45,6 +45,9 @@ describe("matcher del Proxy", () => {
     "/registro/revisa-tu-email",
     "/invitacion/abc",
     "/invitacion/reservar",
+    "/invitacion-negocio/abc",
+    "/invitacion-negocio/reservar",
+    "/admin",
     "/media/negocio/foto.webp",
     "/media/reservar",
     "/api/v1/public/no-existe",
@@ -153,5 +156,32 @@ describe("rewrite del 404 en next.config", () => {
     if (Array.isArray(rewrites)) throw new Error("se esperaba beforeFiles");
     expect(rewrites.beforeFiles!.map((rule) => rule.source)).toEqual(config.matcher);
     for (const rule of rewrites.beforeFiles!) expect(rule.has).toEqual([{ type: "header", key: NOT_FOUND_HEADER }]);
+  });
+});
+
+describe("cabeceras de los links privados", () => {
+  it("la página de invitación de dueño no sale en el referer, no se guarda ni se indexa", async () => {
+    const rules = await nextConfig.headers!();
+    const rule = rules.find((r) => r.source === "/invitacion-negocio/:path*");
+    expect(Object.fromEntries(rule!.headers.map((h) => [h.key, h.value]))).toEqual({
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex",
+    });
+    // La regla general va antes: la privada la pisa.
+    expect(rules.indexOf(rule!)).toBeGreaterThan(rules.findIndex((r) => r.source === "/:path*"));
+  });
+
+  it("el dev server no registra esas direcciones y el log redacta el token", async () => {
+    const ignored = (nextConfig.logging as { incomingRequests: { ignore: RegExp[] } }).incomingRequests.ignore;
+    const { redact } = await import("@/server/log");
+    for (const url of [
+      "/invitacion-negocio/TOKEN",
+      "/api/v1/owner-invitations/TOKEN",
+      "/api/v1/owner-invitations/TOKEN/activate",
+    ]) {
+      expect(ignored.some((pattern) => pattern.test(url)), url).toBe(true);
+      expect(redact(url)).not.toContain("TOKEN");
+    }
   });
 });

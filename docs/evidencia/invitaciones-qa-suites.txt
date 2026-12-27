@@ -1,0 +1,35 @@
+QA invitaciones - suites sobre 6930439 (codigo de app de c861eed), 2026-12-26. Base beni_qa_inv (5433) y beni-wt-db-test-1 (5434).
+
+== npm run lint ==
+
+> beni@0.1.0 lint
+> eslint
+
+
+C:\Users\facundo\Desktop\tiendas web\BENi-wt-backend\tests\e2e\qa-invitaciones.spec.ts
+  54:7  warning  'isMobile' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+✖ 1 problem (0 errors, 1 warning)
+
+(el warning de isMobile ya se quito; eslint tests sin salida despues)
+== npm run typecheck ==
+
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+== npm test ==
+
+ Test Files  19 passed (19)
+      Tests  278 passed (278)
+   Start at  17:57:23
+   Duration  1.08s (import 67%, tests 19%, transform 9%, worker 5%)
+
+== npm run test:db ==
+
+ Test Files  20 passed (20)
+      Tests  498 passed (498)
+   Start at  17:57:25
+   Duration  319.15s (tests 92%, import 8%)
+

@@ -2,20 +2,20 @@
 
 Esta guía es para el Director. Todo corre en tu computadora, con datos inventados. No se publica nada en internet, no se crean cuentas en ningún servicio y no sale ningún email de verdad: los emails quedan guardados en una carpeta.
 
-Si en algún paso aparece un error, podés pedirle al agente: "seguí docs/PROBAR-EN-TU-PC.md y levantá BENi".
+Si algún paso da error, podés pedirle al agente: "seguí docs/PROBAR-EN-TU-PC.md y levantá BENi".
 
 ## Antes de empezar (una sola vez)
 
 1. Abrí **Docker Desktop** y esperá a que diga que está corriendo.
 2. Abrí una terminal (PowerShell) en la carpeta `C:\Users\facundo\Desktop\tiendas web\BENi`.
-3. Fijate de estar en la rama correcta. Este comando tiene que mostrar `integracion/v1`:
+3. Revisá que estés en la rama correcta. Este comando tiene que mostrar `invitaciones/duenos`. Si muestra otra, pedile al Líder que la prepare:
    ```
    git branch --show-current
    ```
 
 ## Levantar la app
 
-Escribí estos comandos de a uno y esperá a que termine cada uno:
+Escribí estos comandos de a uno y esperá a que termine cada uno antes de pasar al siguiente:
 
 ```
 npm ci
@@ -25,34 +25,68 @@ npm run db:seed
 npm run dev
 ```
 
-`npm run db:migrate` puede mostrar mensajes `NOTICE`: son avisos normales, no errores.
+`npm run db:migrate` puede mostrar mensajes `NOTICE`. Son avisos normales, no errores.
 
-Cuando aparezca `Ready`, abrí en el navegador: **http://127.0.0.1:3100**
+Cuando aparezca `Ready`, abrí esta dirección en el navegador: **http://127.0.0.1:3100**
 
-> La configuración local (`.env` y `.env.local`) ya está preparada en esta PC. Si la app no arranca o dice que falta algo, avisale al Líder: no hace falta que la toques vos.
+> La configuración local (`.env` y `.env.local`) ya está preparada en esta PC. Si la app no arranca o dice que falta algo, avisale al Líder. No hace falta que la toques vos.
+
+Para recibir los recordatorios y los reintentos de emails, abrí **otra** terminal en la misma carpeta y dejá corriendo:
+```
+npm run cron:local
+```
+
+## Tu usuario de administración (una sola vez)
+
+Ahora las cuentas de dueño se crean solo por invitación, y las invitaciones las mandás vos desde tu panel. Primero creá tu usuario. Con la app corriendo, abrí otra terminal en la misma carpeta y escribí:
+```
+npm run admin:crear
+```
+Te pide email, nombre y la contraseña dos veces. Usá un email que todavía no tenga cuenta en tu BENi local. Mientras la escribís no se ve nada en pantalla. No la mandes por el chat ni la guardes en un archivo.
+
+**Apenas termine, ingresá en http://127.0.0.1:3100/ingresar.** El primer ingreso te pide configurar la verificación en dos pasos con una app de autenticación del celular, por ejemplo Google Authenticator. Escribís a mano la clave que te muestra la pantalla; desde el celular también podés tocar "Abrir en la app". Guardá los códigos de respaldo: si perdés el celular, son la única forma de volver a entrar.
 
 ## Qué probar
 
 ### Como cliente que reserva (sin cuenta)
+Abrí estos negocios de demo:
 - http://127.0.0.1:3100/demo-barberia (azul)
 - http://127.0.0.1:3100/demo-unas (magenta)
 - http://127.0.0.1:3100/demo-pestanas (amarillo: el color difícil)
 
-Elegí un servicio, un día y una hora, completá tus datos (podés usar un teléfono inventado, por ejemplo `11 5555-1234`, y un email `@example.com`) y confirmá. Para verla como en un celular, apretá F12 y tocá el ícono de celular (el servidor solo escucha en esta PC, así que desde un celular real no se puede abrir).
+1. Elegí un servicio, un día y una hora.
+2. Completá tus datos. Podés inventar un teléfono, por ejemplo `11 5555-1234`, y un email que termine en `@example.com`.
+3. Confirmá. En la confirmación aparece el link para ver, cancelar o reprogramar el turno. Probalo.
 
-Una dirección que no existe, por ejemplo http://127.0.0.1:3100/no-existe, muestra "No encontramos este negocio".
+Para ver la página como en un celular, apretá F12 y tocá el ícono de celular. Desde un celular real no se puede abrir, porque el servidor solo escucha en esta PC.
 
-### Como dueño de un negocio
-1. Entrá a http://127.0.0.1:3100/registro y creá una cuenta con un email inventado, por ejemplo `yo@example.com`.
-2. El email de verificación no se manda de verdad: queda en la carpeta `C:\Users\facundo\Desktop\tiendas web\BENi\.data\outbox`. Abrí el archivo más nuevo con el Bloc de notas, buscá la línea que empieza con `"text"` y copiá el link desde `http://127.0.0.1:3100/` hasta antes de las comillas. Pegalo en el navegador. (No uses el link de la línea `"html"`: trae `&amp;` y no funciona.)
-3. Ingresá y da de alta tu negocio. Después probá cargar servicios, el horario, bloqueos, el equipo y el color de tu página (en "Mi página y color").
-4. Abrí tu página pública en `http://127.0.0.1:3100/<la-direccion-que-elegiste>` y hacé una reserva.
+Si abrís una dirección que no existe, por ejemplo http://127.0.0.1:3100/no-existe, aparece "No encontramos este negocio".
 
-La agenda del panel todavía dice "Próximamente": es de la etapa 8.
+### Como un amigo que pide acceso
+1. Cerrá sesión, o usá una ventana de incógnito, y entrá a http://127.0.0.1:3100/registro. Ahí aparece "Solicitar acceso".
+2. Completá el formulario con un email inventado, por ejemplo `amigo@example.com`.
+3. Volvé a tu cuenta de administración. El pedido aparece en "Pedidos de acceso". Tocá **Invitar**.
+
+También podés invitar directo desde "Invitaciones" → "Invitar por email".
+
+### Como el amigo que acepta la invitación
+1. El email de invitación no sale de verdad: queda guardado en la PC. Para ver el link, abrí una terminal en la carpeta del proyecto y escribí (con el email que invitaste):
+   ```
+   npm run ultimo-link -- amigo@example.com
+   ```
+2. Copiá la línea que empieza con `http://`.
+3. Pegala en una ventana de incógnito del navegador.
+
+El mismo comando sirve para cualquier email de la app (confirmación de turno, recordatorio, etc.): `npm run ultimo-link` muestra los links del último email guardado.
+4. Tocá **Continuar**, elegí nombre y contraseña, y vas a llegar al alta del negocio.
+5. Cargá servicios, horarios, bloqueos, el equipo y el color de tu página (en "Mi página y color").
+6. Abrí tu página pública en `http://127.0.0.1:3100/<la-direccion-que-elegiste>` y hacé una reserva.
+
+La agenda del panel todavía dice "Próximamente". Es parte de la etapa 8.
 
 ## Apagar
 
-1. En la terminal donde corre la app, apretá `Ctrl + C`.
+1. En cada terminal donde corre algo (la app y `cron:local`), apretá `Ctrl + C`.
 2. Después escribí:
    ```
    npm run db:down
@@ -60,8 +94,7 @@ La agenda del panel todavía dice "Próximamente": es de la etapa 8.
    Los datos quedan guardados para la próxima vez.
 
 ## Qué todavía no está
-- Cancelar o reprogramar un turno desde un link (etapa 7).
-- Recordatorios por email (etapa 7).
 - La agenda del dueño (etapa 8).
-- El panel de super-admin (etapa 9).
-- Todo lo relacionado con pagos (postergado por decisión tuya).
+- El resto del panel de super-admin: negocios, extensiones y auditoría (etapa 9).
+- Emails de verdad: se conectan antes de publicar.
+- Todo lo relacionado con pagos, que quedó postergado por decisión tuya.

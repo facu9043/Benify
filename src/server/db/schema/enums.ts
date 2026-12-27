@@ -40,6 +40,7 @@ export const notificationKind = pgEnum("notification_kind", [
   "aviso_negocio_cancelacion",
   "aviso_vencimiento_7d",
   "aviso_vencimiento_1d",
+  "aviso_negocio_reprogramacion",
 ]);
 
 export const notificationStatus = pgEnum("notification_status", [
@@ -58,3 +59,9 @@ export const subscriptionStatus = pgEnum("subscription_status", [
 ]);
 
 export const promotionKind = pgEnum("promotion_kind", ["free_months", "percent_off"]);
+
+export const accessRequestStatus = pgEnum("access_request_status", ["nuevo", "invitado", "descartado"]);
+
+export const ownerInvitationStatus = pgEnum("owner_invitation_status", ["pendiente", "aceptada", "cancelada"]);
+
+export const sendStatus = pgEnum("send_status", ["enviado", "fallido"]);
