@@ -150,3 +150,10 @@ Abiertas para el Director (no cambiar el comportamiento actual hasta que contest
 | DIR-06 | 2026-12-26 | QR al configurar la verificación en dos pasos del super-admin, manteniendo la clave para escribir a mano. Se autoriza la librería necesaria (verificar existencia, licencia y mantenimiento); el QR se genera localmente y el secreto nunca va a un servicio externo ni a logs. | Decisión del Director. | Solo clave manual. | Vigente |
 | DIR-07 | 2026-12-26 | Retención de 6 meses para emails enviados (`notification`) y pedidos de acceso descartados; después se borran con el mantenimiento existente. No se borra nada que necesiten turnos vigentes ni la auditoría. | Decisión del Director (cierra PA-7 / B16). | 12 meses. | Vigente |
 | DIR-08 | 2026-12-26 | Contacto de soporte provisorio: `facu785@gmail.com`, donde un texto dice "Escribinos". Definido en un solo lugar configurable (cambia antes de publicar). No se usa como remitente, cuenta ni dato de prueba, y no se le envía nada. | Decisión del Director. | — | Vigente (provisorio) |
+
+## Etapa 8 (2026-12-26)
+| ID | Fecha | Decisión | Motivo | Alternativas | Estado |
+|---|---|---|---|---|---|
+| D-66 | 2026-12-26 | Los turnos `asistio` y `no_vino` siguen ocupando su horario: la restricción de exclusión y el motor de disponibilidad usan `confirmado`, `asistio` y `no_vino` (una sola constante). | Riesgo 1 de la spec de la etapa 8: marcar "Vino" un turno en curso liberaba el hueco. | Solo `confirmado`. | Vigente |
+| D-67 | 2026-12-26 | Anonimizar cliente: `client.phone_e164` nullable con `anonymized_at` (CHECK), datos personales borrados de ficha, turnos, emails y links; se conservan fecha, servicio, profesional, precio y estado; exige cancelar antes los turnos futuros. | P15 y riesgo 2 de la spec. | Borrar filas (pierde estadísticas). | Vigente |
+| D-68 | 2026-12-26 | Mover un turno desde el panel no revoca los links del cliente (el link siempre muestra el estado actual); si tiene email, recibe la reprogramación con link nuevo. Se aparta de PP-16. | Que un cliente sin email no pierda el acceso a su turno. | Revocar (PP-16). | Vigente (a confirmar por el Director) |
