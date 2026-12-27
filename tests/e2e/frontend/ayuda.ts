@@ -167,9 +167,14 @@ export async function textoRojoSobrePaper(page: Page, pantalla: string) {
   expect(fuera, `${pantalla}: texto rojo fuera de paper`).toEqual([]);
 }
 
-/** Sin scroll horizontal: nada se sale del ancho de la pantalla. */
+/**
+ * Sin scroll horizontal: nada se sale del ancho de la pantalla. Se compara con el ancho del viewport
+ * pedido y con clientWidth: en la emulación de celular (isMobile) innerWidth crece con el contenido.
+ */
 export async function sinDesborde(page: Page, pantalla: string) {
-  const { scroll, ancho } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, ancho: window.innerWidth }));
+  const pedido = page.viewportSize()?.width ?? Number.POSITIVE_INFINITY;
+  const { scroll, ancho } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, ancho: document.documentElement.clientWidth }));
+  expect(ancho, `${pantalla}: ancho del layout`).toBeLessThanOrEqual(pedido);
   expect(scroll, `${pantalla}: ancho del documento`).toBeLessThanOrEqual(ancho);
 }
 

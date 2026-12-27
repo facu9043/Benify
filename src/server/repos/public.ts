@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { OCCUPYING_STATUSES } from "@/domain/appointment-status";
 import type { AvailabilityProfessional } from "@/domain/availability";
 import { db } from "../db/client";
 import {
@@ -72,7 +73,7 @@ export async function loadCatalog(businessId: string, executor: Executor = db): 
   };
 }
 
-/** Horarios, bloqueos y turnos confirmados de esos profesionales entre `from` y `to`. */
+/** Horarios, bloqueos y turnos que ocupan (D-66) de esos profesionales entre `from` y `to`. */
 export async function loadAgendas(
   businessId: string,
   professionals: Catalog["professionals"],
@@ -111,7 +112,7 @@ export async function loadAgendas(
       and(
         eq(appointment.businessId, businessId),
         inArray(appointment.professionalId, ids),
-        eq(appointment.status, "confirmado"),
+        inArray(appointment.status, [...OCCUPYING_STATUSES]),
         excludeAppointmentId ? ne(appointment.id, excludeAppointmentId) : undefined,
         lt(appointment.startsAt, to),
         gt(appointment.occupiedUntil, from),

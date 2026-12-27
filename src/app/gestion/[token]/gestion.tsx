@@ -45,6 +45,7 @@ export function Gestion() {
   const [pantalla, setPantalla] = useState<Pantalla>("turno");
   const [hecho, setHecho] = useState<Hecho>(null);
   const [intento, setIntento] = useState(0);
+  const [cambiado, setCambiado] = useState(false);
 
   const pedir = useCallback((vigente: () => boolean = () => true) => {
     api
@@ -76,6 +77,11 @@ export function Gestion() {
     setHecho(null);
     pedir();
   }, [pedir]);
+  /** BE-2: el negocio movió el turno mientras se elegía otro horario (409 APPOINTMENT_CHANGED). */
+  const turnoCambiado = useCallback(() => {
+    setCambiado(true);
+    refrescar();
+  }, [refrescar]);
   const invalido = useCallback(() => setCarga({ tipo: "invalido" }), []);
 
   const vista = carga.tipo === "ok" ? carga.vista : null;
@@ -135,6 +141,7 @@ export function Gestion() {
       <Reprogramar
         {...comun}
         onVolver={() => setPantalla("turno")}
+        onCambiado={turnoCambiado}
         onListo={(nueva) => {
           window.history.replaceState(null, "", nueva.manageUrl);
           tokenVigente.current = tokenDe(nueva.manageUrl);
@@ -148,7 +155,28 @@ export function Gestion() {
       />
     );
   } else {
-    contenido = <Turno {...comun} onCancelar={() => setPantalla("cancelar")} onReprogramar={() => setPantalla("reprogramar")} />;
+    contenido = (
+      <>
+        {cambiado ? (
+          <div className="mb-4">
+            <Aviso tipo="error" role="alert" titulo="Este turno cambió mientras lo mirabas.">
+              Revisá los datos y probá de nuevo.
+            </Aviso>
+          </div>
+        ) : null}
+        <Turno
+          {...comun}
+          onCancelar={() => {
+            setCambiado(false);
+            setPantalla("cancelar");
+          }}
+          onReprogramar={() => {
+            setCambiado(false);
+            setPantalla("reprogramar");
+          }}
+        />
+      </>
+    );
   }
 
   return (
@@ -631,10 +659,12 @@ function Reprogramar({
   token,
   onVolver,
   onListo,
+  onCambiado,
   onRefrescar,
   onInvalido,
 }: Comun & {
   onVolver: () => void;
+  onCambiado: () => void;
   onListo: (nueva: ManageRescheduledDto) => void;
   onRefrescar: () => void;
   onInvalido: () => void;
@@ -699,11 +729,14 @@ function Reprogramar({
       const nueva = await api.post<ManageRescheduledDto>(`${rutaApi(token)}/reschedule`, {
         startsAt: slot.startsAt,
         professionalId: turno.professionalAuto ? "any" : turno.professional.id,
+        expectedStartsAt: turno.startsAt,
       });
       onListo(nueva);
     } catch (error) {
       const e = comoApiError(error);
-      if (e.code === "SLOT_TAKEN") {
+      if (e.code === "APPOINTMENT_CHANGED") {
+        onCambiado();
+      } else if (e.code === "SLOT_TAKEN") {
         const actualizada = (e.body as SlotTakenBody | null)?.availability;
         if (actualizada && carga?.estado === "ok") {
           const nuevos = new Map(actualizada.days.map((d) => [d.date, d]));

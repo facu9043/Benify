@@ -21,6 +21,7 @@ Fuentes: `docs/BRIEF.md`, `docs/DESIGN.md`, `docs/specs/v1.md`.
 | Imágenes (logo/portada) | Vercel Blob | `@vercel/blob` 3.0.0 | Mismo proveedor que el hosting; logos chicos. Alternativa: Cloudflare R2. |
 | Hosting | Vercel | — | Despliegue de Next.js sin configuración; previews por rama. |
 | Tareas programadas (recordatorios) | Endpoint protegido `/api/cron/...` + planificador externo (ver D-07) | — | El cron de Vercel Hobby corre como máximo 1 vez por día. |
+| QR del 2FA (DIR-06) | qrcode-generator, generado en el navegador | `qrcode-generator` 2.0.4 (npm, 2026-12-26: licencia MIT, sin dependencias, última versión 2025-08-07, unas 11,9 M descargas por semana, tipos y ESM incluidos) | Agregado por Frontend en la etapa 8. Arma la matriz del QR en el navegador y la pantalla la dibuja como SVG de React: el `otpauth://` no sale de la página ni pasa por HTML armado como texto. Se descartaron `qrcode` (trae `yargs`, `pngjs` y `dijkstrajs`) y `uqr` (última versión anterior de 2023, una sola publicación desde entonces) |
 | Pruebas | Vitest (unidad/integración) + Playwright (E2E en navegador real) | `vitest` 5.1.2, `@playwright/test` 1.66.1 | Lección aprendida: los flujos de navegador se verifican con E2E real. |
 | Node.js | 24 LTS | `node` v24.22.3, `npm` 11.19.1 en la máquina | Se fija en `.nvmrc` y `package.json#engines`. |
 

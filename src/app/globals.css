@@ -216,6 +216,8 @@
   .casilla input:disabled { cursor: not-allowed; }
   .grupo-campos { border: 0; margin: 0; padding: 0; min-width: 0; }
   .grupo-campos > legend { font-size: var(--text-body); font-weight: 500; margin-bottom: 6px; padding: 0; }
+  /* QAI-03: un grupo con forma de tarjeta conserva el borde y el margen interior de la tarjeta. */
+  .grupo-campos.tarjeta { padding: 1.25rem; border: 1px solid var(--color-hairline); }
 
   /* Interruptor */
   .interruptor { display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--touch); cursor: pointer; }
@@ -580,6 +582,9 @@
     display: block; padding: 0.75rem 1rem; border-radius: var(--radius-nested); background: var(--color-canvas);
     font-size: var(--text-body-lg); font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
   }
+  /* DIR-06: el QR va sobre paper con su margen blanco, sin escalar por debajo de 200 px. */
+  .qr-marco { display: flex; justify-content: center; padding: 0.75rem; border: 1px solid var(--color-hairline); border-radius: var(--radius-nested); background: #ffffff; width: fit-content; }
+  .codigo-qr { display: block; width: 200px; height: 200px; }
   .codigos-respaldo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0; margin: 0; list-style: none; }
   .codigos-respaldo li { padding: 0.5rem 0.75rem; border-radius: var(--radius-nested); background: var(--color-canvas); font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; overflow-wrap: anywhere; }
   .pasos-numerados { counter-reset: paso; display: flex; flex-direction: column; gap: 1.25rem; padding: 0; margin: 0; list-style: none; }
@@ -587,6 +592,149 @@
   .pasos-numerados > li::before {
     content: counter(paso); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
     background: var(--color-ink); color: #fafafa; font-size: var(--text-small); font-weight: 600;
+  }
+
+  /* ---------- Agenda (maquetas panel-agenda-dia.html y panel-agenda-semana.html) ---------- */
+  .barra-agenda { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+  .barra-agenda .fecha { font-size: var(--text-heading-sm); font-weight: 600; letter-spacing: -0.025em; line-height: 1.33; margin-right: auto; min-width: 0; }
+  .barra-agenda .fecha:focus { outline: none; }
+  /* "Hoy" siempre a mano: la fila de navegación queda fija arriba al desplazarse. */
+  .nav-dia {
+    position: sticky; top: 60px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+    margin: 0 -1rem 0.75rem; padding: 6px 1rem; background: var(--color-canvas);
+  }
+  .elegir-fecha { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .elegir-fecha .control { width: auto; min-height: var(--touch); padding: 6px 12px; }
+  .segmentado { display: inline-flex; padding: 3px; background: var(--color-paper); border: 1px solid var(--color-hairline); border-radius: var(--radius-pill); }
+  .segmentado a {
+    display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 16px; border-radius: var(--radius-pill);
+    text-decoration: none; font-weight: 500; color: var(--color-mid-gray);
+  }
+  .segmentado a[aria-current="page"] { background: var(--color-ink); color: #fafafa; }
+  .chip-filtro .chip-cuenta { font-variant-numeric: tabular-nums; color: var(--color-mid-gray); font-weight: 400; }
+  .chip-filtro[aria-pressed="true"] .chip-cuenta { color: #d4d4d4; }
+  .resumen-dia { margin: 0 0 1rem; color: var(--color-mid-gray); font-variant-numeric: tabular-nums; }
+
+  /* Días deslizables (celular) */
+  .tira-dias { display: flex; gap: 0.5rem; overflow-x: auto; padding: 2px 2px 8px; margin: 0 0 0.75rem; scroll-snap-type: x proximity; }
+  .tira-dias a {
+    position: relative; flex: none; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 52px; min-height: 60px; border-radius: 16px; background: var(--color-paper); border: 1px solid var(--color-hairline);
+    text-decoration: none; font-variant-numeric: tabular-nums;
+  }
+  .tira-dias a .sem { font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-mid-gray); font-weight: 500; }
+  .tira-dias a .num-dia { font-size: var(--text-subheading); font-weight: 600; line-height: 1.2; }
+  .tira-dias a.hoy { border-color: var(--color-ink); }
+  .tira-dias a[aria-current="date"] { background: var(--color-ink); border-color: var(--color-ink); color: #fafafa; }
+  .tira-dias a[aria-current="date"] .sem { color: #d4d4d4; }
+
+  /* Tarjeta de turno: el texto envuelve, nunca se corta (01.12). */
+  .turno {
+    position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: var(--touch);
+    padding: 8px 10px 8px 12px; text-align: left; text-decoration: none; color: var(--color-ink);
+    background: var(--color-paper); border: 1px solid var(--color-hairline); border-left: 4px solid var(--color-ink);
+    border-radius: var(--radius-nested);
+    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .turno:hover { border-color: var(--color-control-border); border-left-color: var(--color-ink); box-shadow: var(--shadow-card); }
+  .turno__fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+  .turno__cliente { font-weight: 600; overflow-wrap: anywhere; }
+  .turno__serv { color: var(--color-ink-soft); font-size: var(--text-small); overflow-wrap: anywhere; }
+  .turno__horas { font-size: var(--text-caption); color: var(--color-mid-gray); font-variant-numeric: tabular-nums; }
+  .turno__marcas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .turno--asistio { border-left-color: var(--color-mid-gray); }
+  .turno--novino { border-left-style: dashed; }
+  .turno--cancelado { background: var(--color-surface-alt); border-left-color: var(--color-hairline); }
+  .turno--cancelado .turno__cliente, .turno--cancelado .turno__serv { text-decoration: line-through; color: var(--color-mid-gray); }
+  .turno--fuera { border-style: dashed; border-color: var(--color-ink); border-left: 4px solid var(--color-ink); }
+  .badge--trazos { background: transparent; color: var(--color-ink); border: 1px dashed var(--color-ink); }
+  .bloqueo {
+    display: flex; align-items: flex-start; gap: 0.5rem; min-height: var(--touch); padding: 10px 12px;
+    background: var(--color-canvas); border: 1px dashed var(--color-control-border); border-radius: var(--radius-nested);
+    color: var(--color-ink-soft); font-size: var(--text-small);
+  }
+  .fuera-horario { background: var(--color-surface-alt); color: var(--color-mid-gray); font-size: var(--text-caption); padding: 6px 10px; }
+
+  /* Lista del día (celular) */
+  .agenda-lista > li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0.75rem; }
+  .agenda-lista > li + li { margin-top: 0.5rem; }
+  .agenda-lista .hora-col { padding-top: 10px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--text-body-lg); line-height: 1.2; }
+  .agenda-lista .hora-col small { display: block; margin-top: 2px; font-weight: 400; font-size: var(--text-caption); color: var(--color-mid-gray); overflow-wrap: anywhere; }
+  .ahora { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; font-size: var(--text-caption); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ahora::after { content: ""; flex: 1; height: 2px; background: var(--color-ink); border-radius: 1px; }
+
+  /* Grilla de escritorio: filas que crecen con su contenido (PP-1) y desplazamiento de costado propio. */
+  .grilla-marco { overflow-x: auto; background: var(--color-paper); border: 1px solid var(--color-hairline); border-radius: var(--radius-cards); box-shadow: var(--shadow-card); }
+  .grilla { display: grid; position: relative; }
+  .grilla__cab {
+    display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; background: var(--color-surface-alt);
+    border-bottom: 1px solid var(--color-hairline); border-left: 1px solid var(--color-hairline);
+  }
+  .grilla__cab b { font-weight: 500; overflow-wrap: anywhere; }
+  .grilla__cab--hoy { box-shadow: inset 0 -2px 0 var(--color-ink); }
+  .dia-cab { flex-direction: column; align-items: flex-start; gap: 0; }
+  .dia-cab .n { font-size: var(--text-subheading); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .grilla__col { border-left: 1px solid var(--color-hairline); }
+  .grilla__linea { align-self: start; height: 0; border-top: 1px solid var(--color-hairline); pointer-events: none; }
+  .grilla__hora { align-self: start; justify-self: end; padding-right: 8px; transform: translateY(-50%); font-size: var(--text-caption); color: var(--color-mid-gray); font-variant-numeric: tabular-nums; line-height: 1; }
+  .grilla__hora--primera { transform: translateY(4px); }
+  .grilla__fondo { margin: 0; border-radius: 0; z-index: 0; overflow: hidden; }
+  .grilla__fondo.bloqueo { margin: 2px 4px; border-radius: var(--radius-nested); }
+  .grilla .turno { margin: 2px 4px; z-index: 1; }
+  .grilla__ahora { align-self: start; height: 0; border-top: 2px solid var(--color-ink); position: relative; z-index: 2; pointer-events: none; }
+  .grilla__ahora::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-ink); }
+  .grilla--semana .turno { padding: 6px 8px 6px 10px; border-left-width: 3px; }
+  .grilla--semana .turno__marcas .badge { white-space: normal; padding-inline: 6px; }
+
+  /* Hoja de detalle: abajo en el celular, panel lateral en escritorio. */
+  .hoja {
+    position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%; max-height: 92dvh; padding: 0; overflow-y: auto;
+    background: var(--color-paper); color: var(--color-ink); border: 1px solid var(--color-hairline); border-radius: 24px 24px 0 0;
+    box-shadow: var(--shadow-card); overscroll-behavior: contain;
+  }
+  .hoja::backdrop { background: rgb(10 10 10 / 0.45); }
+  .hoja__cab {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.75rem; padding: 10px 12px 10px 20px;
+    background: var(--color-paper); border-bottom: 1px solid var(--color-hairline);
+  }
+  .hoja__cab h2 { flex: 1; min-width: 0; font-size: var(--text-subheading); font-weight: 600; overflow-wrap: anywhere; }
+  .hoja__cuerpo { padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 1.25rem; }
+  .hoja__seccion > h3 { font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-mid-gray); font-weight: 500; margin-bottom: 0.25rem; }
+  .acciones-turno { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .lista-emails > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.75rem; align-items: start; padding: 0.75rem 0; }
+  .lista-emails > li + li { border-top: 1px solid var(--color-hairline); }
+  .email-fallido { border: 2px solid var(--color-ember); border-radius: 14px; padding: 0.75rem !important; background: var(--color-paper); }
+  .email-fallido > .icono { color: var(--color-ember); }
+  @media (prefers-reduced-motion: no-preference) {
+    .hoja[open] { animation: subir var(--dur-base) var(--ease-out); }
+  }
+
+  /* Clientes */
+  .buscador { position: relative; }
+  .buscador .icono { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--color-mid-gray); pointer-events: none; }
+  .buscador .control { padding-left: 42px; }
+  .fila-cliente { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 1rem; align-items: center; min-height: 64px; padding: 0.75rem 1.25rem; text-decoration: none; color: inherit; }
+  .fila-cliente:hover { background: var(--color-surface-alt); }
+  .fila-cliente:focus-visible { outline-offset: -4px; border-radius: 20px; }
+  .fila-cliente b { font-weight: 500; font-size: var(--text-body-lg); overflow-wrap: anywhere; }
+  .fila-cliente .t-muted { overflow-wrap: anywhere; }
+  .contadores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .contadores dt { font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-mid-gray); font-weight: 500; }
+  .contadores dd { font-size: var(--text-heading-sm); font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+  .fila-turno { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 0.75rem; align-items: start; padding: 0.75rem 1.25rem; min-width: 0; }
+  .fila-turno p { overflow-wrap: anywhere; }
+  .casilla--turno { align-items: flex-start; padding: 0.75rem 1.25rem; }
+  .casilla--turno input { margin-top: 2px; }
+
+  @media (min-width: 640px) {
+    .contadores { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .hoja { inset: 0 0 0 auto; width: 30rem; max-height: 100dvh; height: 100dvh; border-radius: 24px 0 0 24px; }
+    .nav-dia { top: 0; margin: 0 0 1rem; padding: 6px 0; }
+  }
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .hoja[open] { animation: entrar-lado var(--dur-base) var(--ease-out); }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -619,6 +767,8 @@
 
 @keyframes latir { 50% { opacity: 0.55; } }
 @keyframes entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes subir { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@keyframes entrar-lado { from { transform: translateX(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; animation-iteration-count: 1 !important; }

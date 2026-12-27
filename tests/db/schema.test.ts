@@ -116,7 +116,8 @@ describe("appointment_no_overlap", () => {
     const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
     expect(ok).toHaveLength(1);
     expect(failed).toHaveLength(19);
-    expect(failed.every((r) => (r.reason as { code?: string }).code === "23P01")).toBe(true);
+    // Sin el candado por negocio de la app, Postgres puede cortar por deadlock (40P01) antes que por solapamiento.
+    expect(failed.map((r) => (r.reason as { code?: string }).code).filter((c) => c !== "23P01" && c !== "40P01")).toEqual([]);
     const [{ n }] = await sql<{ n: number }[]>`
       select count(*)::int as n from appointment where professional_id = ${f.professionalId}`;
     expect(n).toBe(1);

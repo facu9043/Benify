@@ -4,6 +4,7 @@ import { Copy, Download, ExternalLink, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { ApiError, generalMessage } from "@/ui/api";
 import { authApi, groupSecret, rateLimitMessage, totpSecret, twoFactorProblem, type TwoFactorSetup } from "@/ui/auth";
+import { CodigoQr } from "@/ui/codigo-qr";
 import { Aviso, BotonEnvio, Campo, Formulario, Icono, MensajeOk } from "@/ui/components";
 import { PasswordInput } from "@/ui/password-input";
 
@@ -11,8 +12,8 @@ type Step = { kind: "password" } | { kind: "code"; setup: TwoFactorSetup; secret
 
 /**
  * CA-03.1 y CA-03.6: antes de cualquier otra cosa, el super-admin configura el 2FA.
- * No hay librería de QR en el proyecto: se muestra la clave para escribirla a mano y, en el celular,
- * el link `otpauth://` que abre la app de autenticación.
+ * DIR-06: QR generado en el navegador (`CodigoQr`), la clave para escribirla a mano y, en el celular,
+ * el link `otpauth://` que abre la app de autenticación. El `otpauth://` no se registra ni sale de la página.
  */
 export function ConfigurarDosPasos({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<Step>({ kind: "password" });
@@ -119,7 +120,11 @@ function AgregarClave({ setup, secret, onVerified }: { setup: TwoFactorSetup; se
       <ol className="pasos-numerados">
         <li>
           <div className="flex min-w-0 flex-col gap-3">
-            <p>Abrí tu app de autenticación, agregá una cuenta nueva y escribí esta clave:</p>
+            <p>Abrí tu app de autenticación, agregá una cuenta nueva y escaneá este código:</p>
+            <div className="qr-marco">
+              <CodigoQr valor={setup.totpURI} etiqueta="Código QR para agregar BENi a tu app de autenticación" />
+            </div>
+            <p>¿No podés escanearlo? Escribí esta clave:</p>
             <code className="clave-totp">
               {groupSecret(secret)}
             </code>

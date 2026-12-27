@@ -19,6 +19,8 @@ const SIN_EFECTO = [
   "admin/owner-invitations/[id]/resend",
   "owner-invitations/[token]/accept",
   "owner-invitations/[token]/activate",
+  "panel/clients/[id]", // ficha del cliente: nada de eso es público
+  "panel/notifications/[id]/resend", // reenvía un email
 ];
 
 describe("caché de la página pública", () => {

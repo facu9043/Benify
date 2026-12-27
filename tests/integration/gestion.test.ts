@@ -137,8 +137,16 @@ const manageCall = (handler: Parameters<typeof call>[0], token: string, options:
 const view = (token: string) => manageCall(manageRoute.GET, token, { origin: null });
 const cancel = (token: string, reason: string | null = null) =>
   manageCall(cancelRoute.POST, token, { method: "POST", body: { reason } });
-const move = (token: string, time: string, professionalId = "any", day?: string) =>
-  manageCall(rescheduleRoute.POST, token, { method: "POST", body: { startsAt: at(time, day), professionalId } });
+/** Sin `expectedStartsAt` manda el horario que la pantalla vería ahora. */
+const move = async (token: string, time: string, professionalId = "any", day?: string, expectedStartsAt?: string) => {
+  const [seen] = await sql`select a.starts_at from manage_token t join appointment a on a.id = t.appointment_id
+    where t.token_hash = ${tokenHash(token)}`;
+  const expected = expectedStartsAt ?? (seen?.starts_at as Date | undefined)?.toISOString() ?? at(time, day);
+  return manageCall(rescheduleRoute.POST, token, {
+    method: "POST",
+    body: { startsAt: at(time, day), expectedStartsAt: expected, professionalId },
+  });
+};
 const slots = (token: string, query: Record<string, string> = {}) =>
   manageCall(availabilityRoute.GET, token, {
     origin: null,
@@ -411,6 +419,41 @@ describe("reprogramar", () => {
     expect(res.json.emailSent).toBe(true);
     expect((await rows(s)).length).toBe(before);
     expect(await sql`select 1 from appointment_change where appointment_id = ${turn.id}`).toHaveLength(0);
+  });
+
+  it("BE-2: si el turno cambió después de abrir el link, 409 sin tocar nada; el reintento propio sigue andando", async () => {
+    const s = await shop();
+    const turn = await book(s);
+    const seen = at("10:00");
+    // El negocio lo movió mientras la persona tenía la pantalla abierta.
+    await sql`update appointment set starts_at = ${at("12:00")}, ends_at = ${at("13:00")}, occupied_until = ${at("13:00")}
+      where id = ${turn.id}`;
+    const before = (await rows(s)).length;
+    const stale = await move(turn.token, "15:00", "any", undefined, seen);
+    expect([stale.status, stale.json.error.code]).toEqual([409, "APPOINTMENT_CHANGED"]);
+    expect((await appointmentRow(turn.id)).starts_at.toISOString()).toBe(new Date(at("12:00")).toISOString());
+    expect((await rows(s)).length).toBe(before);
+    expect(await sql`select 1 from appointment_change where appointment_id = ${turn.id}`).toHaveLength(0);
+
+    const fresh = (await view(turn.token)).json.appointment.startsAt as string;
+    expect((await move(turn.token, "15:00", "any", undefined, fresh)).status).toBe(200);
+    // Red caída y reintento con el mismo cuerpo: no es un conflicto.
+    const retry = await move(turn.token, "15:00", "any", undefined, fresh);
+    expect(retry.status, JSON.stringify(retry.json)).toBe(200);
+    expect(await sql`select 1 from appointment_change where appointment_id = ${turn.id}`).toHaveLength(1);
+  });
+
+  it("BE-2: sin `expectedStartsAt` o mal escrito, 400", async () => {
+    const s = await shop();
+    const turn = await book(s);
+    for (const expectedStartsAt of [undefined, "mañana"]) {
+      const res = await manageCall(rescheduleRoute.POST, turn.token, {
+        method: "POST",
+        body: { startsAt: at("15:00"), expectedStartsAt, professionalId: "any" },
+      });
+      expect([res.status, res.json.error.fields.expectedStartsAt]).toEqual([400, expect.any(String)]);
+    }
+    expect((await appointmentRow(turn.id)).starts_at.toISOString()).toBe(new Date(at("10:00")).toISOString());
   });
 
   it("el propio turno no ocupa: se puede correr dentro de su mismo rango", async () => {

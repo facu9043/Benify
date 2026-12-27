@@ -16,7 +16,7 @@ export interface AvailabilityProfessional {
   weekly: ReadonlyArray<{ weekday: number; start: string; end: string }>;
   /** Bloqueos propios y del negocio. */
   timeOff: ReadonlyArray<{ startsAt: Date; endsAt: Date }>;
-  /** Turnos confirmados. */
+  /** Turnos que ocupan (D-66). */
   busy: ReadonlyArray<{ startsAt: Date; occupiedUntil: Date }>;
 }
 
@@ -46,7 +46,7 @@ export interface DayAvailability {
 
 const MINUTE = 60_000;
 
-interface Range {
+export interface Range {
   from: number;
   to: number;
 }
@@ -54,7 +54,7 @@ interface Range {
 const overlaps = (a: Range, b: Range) => a.from < b.to && b.from < a.to;
 
 /** ¿Los bloqueos tapan el tramo entero? */
-function fullyCovered(interval: Range, blocks: Range[]): boolean {
+export function fullyCovered(interval: Range, blocks: Range[]): boolean {
   let covered = interval.from;
   for (const block of [...blocks].sort((a, b) => a.from - b.from)) {
     if (block.from > covered) break;
@@ -144,7 +144,7 @@ const compareName = (a: { id: string; displayName: string }, b: { id: string; di
   a.displayName.localeCompare(b.displayName, "es-AR") || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * Orden de asignación con "cualquiera" (decisión 21): menos turnos confirmados ese día, después
+ * Orden de asignación con "cualquiera" (decisión 21): menos turnos ese día, después
  * orden alfabético y después id. `dayStart`/`dayEnd` delimitan el día en la zona del negocio.
  */
 export function rankByLoad(

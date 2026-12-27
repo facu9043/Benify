@@ -4,6 +4,7 @@ import { CircleCheck, CircleX, RotateCw, TriangleAlert, type LucideIcon } from "
 import Link from "next/link";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type FormHTMLAttributes, type ReactNode } from "react";
 import { Icono } from "./icono";
+import { NegocioSuspendidoAlta } from "./soporte";
 
 export { Icono } from "./icono";
 
@@ -264,8 +265,6 @@ export function BotonEnvio({
   );
 }
 
-export const OWNER_SUSPENDED_MESSAGE = "Tenés un negocio suspendido. Escribinos para resolverlo antes de crear otro.";
-
 export const OWNER_INVITATION_REQUIRED_MESSAGE = "Para crear un negocio necesitás una invitación.";
 
 export type CreateBlockedReason = "suspended" | "invitation_required";
@@ -288,5 +287,5 @@ export function AvisoAltaBloqueada({ motivo = "suspended" }: { motivo?: CreateBl
       />
     );
   }
-  return <Aviso role="status" titulo={OWNER_SUSPENDED_MESSAGE} />;
+  return <Aviso role="status" titulo={<NegocioSuspendidoAlta />} />;
 }

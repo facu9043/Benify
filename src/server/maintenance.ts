@@ -1,6 +1,15 @@
-import { and, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "./db/client";
-import { appRateLimit, loginAttempt, manageToken, rateLimit, session } from "./db/schema";
+import {
+  accessRequest,
+  appointment,
+  appRateLimit,
+  loginAttempt,
+  manageToken,
+  notification,
+  rateLimit,
+  session,
+} from "./db/schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const SESSION_METADATA_DAYS = 30;
@@ -33,4 +42,33 @@ export async function purgeManageTokens(now = new Date()) {
   const cutoff = new Date(now.getTime() - EXPIRED_TOKEN_DAYS * DAY_MS);
   const deleted = await db.delete(manageToken).where(lt(manageToken.expiresAt, cutoff)).returning({ id: manageToken.id });
   return { manageTokensDeleted: deleted.length };
+}
+
+export const RETENTION_MONTHS = 6;
+
+/**
+ * DIR-07: emails ya resueltos y pedidos de acceso descartados de más de 6 meses. Un email de un turno
+ * que todavía no terminó se conserva. No toca la auditoría.
+ */
+export async function purgeRetention(now = new Date()) {
+  const cutoff = sql`${now.toISOString()}::timestamptz - make_interval(months => ${RETENTION_MONTHS})`;
+  const notifications = await db
+    .delete(notification)
+    .where(
+      and(
+        inArray(notification.status, ["enviado", "fallido", "cancelado"]),
+        lt(notification.createdAt, cutoff),
+        or(
+          isNull(notification.appointmentId),
+          sql`exists (select 1 from ${appointment} where ${appointment.id} = ${notification.appointmentId}
+                and ${appointment.endsAt} < ${now.toISOString()}::timestamptz)`,
+        ),
+      ),
+    )
+    .returning({ id: notification.id });
+  const requests = await db
+    .delete(accessRequest)
+    .where(and(eq(accessRequest.status, "descartado"), lt(accessRequest.resolvedAt, cutoff)))
+    .returning({ id: accessRequest.id });
+  return { notificationsDeleted: notifications.length, accessRequestsDeleted: requests.length };
 }

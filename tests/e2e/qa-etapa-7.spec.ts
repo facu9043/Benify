@@ -100,8 +100,15 @@ async function reservar(actor: Actor, startsAt: string, extra: { profesional?: s
   return { id: r.json.appointmentId, manageUrl: r.json.manageUrl, token: tokenDe(r.json.manageUrl), emailSent: r.json.emailSent, startsAt, email, nombre, telefono: tel };
 }
 
-const gestion = (actor: Actor, token: string, accion: "" | "cancel" | "reschedule" = "", body?: unknown) =>
+const pedirGestion = (actor: Actor, token: string, accion: "" | "cancel" | "reschedule" = "", body?: unknown) =>
   actor.api(accion ? "POST" : "GET", `/api/v1/manage/${token}${accion ? `/${accion}` : ""}`, { headers: { "x-real-ip": ipAzar() }, ...(accion ? { body: body ?? {} } : {}) });
+
+/** BE-2 (etapa 8): reprogramar exige `expectedStartsAt`, el horario que la persona está viendo. */
+async function gestion(actor: Actor, token: string, accion: "" | "cancel" | "reschedule" = "", body?: unknown) {
+  if (accion !== "reschedule") return pedirGestion(actor, token, accion, body);
+  const visto = (await pedirGestion(actor, token)).json.appointment.startsAt as string;
+  return pedirGestion(actor, token, accion, { expectedStartsAt: visto, ...(body as object) });
+}
 
 interface Fila {
   id: string;

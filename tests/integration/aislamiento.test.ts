@@ -19,13 +19,25 @@ import * as service from "@/app/api/v1/panel/services/[id]/route";
 import * as serviceProfessionals from "@/app/api/v1/panel/services/[id]/professionals/route";
 import * as timeOff from "@/app/api/v1/panel/time-off/route";
 import * as timeOffItem from "@/app/api/v1/panel/time-off/[id]/route";
+import * as agenda from "@/app/api/v1/panel/agenda/route";
+import * as appointments from "@/app/api/v1/panel/appointments/route";
+import * as appointmentItem from "@/app/api/v1/panel/appointments/[id]/route";
+import * as appointmentCancel from "@/app/api/v1/panel/appointments/[id]/cancel/route";
+import * as appointmentMove from "@/app/api/v1/panel/appointments/[id]/move/route";
+import * as appointmentAttendance from "@/app/api/v1/panel/appointments/[id]/attendance/route";
+import * as lookup from "@/app/api/v1/panel/client-lookup/route";
+import * as clients from "@/app/api/v1/panel/clients/route";
+import * as clientFile from "@/app/api/v1/panel/clients/[id]/route";
+import * as cancelFuture from "@/app/api/v1/panel/clients/[id]/cancel-future/route";
+import * as anonymize from "@/app/api/v1/panel/clients/[id]/anonymize/route";
+import * as resend from "@/app/api/v1/panel/notifications/[id]/resend/route";
 import * as accept from "@/app/api/v1/invitations/[token]/accept/route";
 import * as acceptOwner from "@/app/api/v1/owner-invitations/[token]/accept/route";
 import { openSql, type Sql } from "../db/helpers";
-import { createPopulated, createStaff, newSlug, snapshot } from "./fixtures";
+import { createPopulated, createStaff, newSlug, snapshot, withTurn } from "./fixtures";
 import { call, ensurePlan, resetLimits, type CallOptions } from "./helpers";
 
-type Owner = Awaited<ReturnType<typeof createPopulated>>;
+type Owner = Awaited<ReturnType<typeof withTurn<Awaited<ReturnType<typeof createPopulated>>>>>;
 
 let sql: Sql;
 let a: Owner;
@@ -35,8 +47,8 @@ let staff: { cookie: string };
 beforeAll(async () => {
   sql = openSql(5);
   await ensurePlan(sql);
-  a = await createPopulated(sql);
-  b = await createPopulated(sql);
+  a = await withTurn(sql, await createPopulated(sql));
+  b = await withTurn(sql, await createPopulated(sql));
   const spare = await call(professionals.POST, { method: "POST", cookie: a.cookie, body: { displayName: "Staff" } });
   staff = await createStaff(sql, a, spare.json.id);
   await resetLimits(sql);
@@ -119,6 +131,45 @@ const ROUTES: Route[] = [
     body: { professionalId: t.professionalId, allDay: true, date: "2027-01-05", kind: "bloqueo" },
   }), ownerById),
   define("DELETE time-off/[id]", timeOffItem.DELETE, (t) => id(t.timeOffId), ownerById),
+  // Panel de la etapa 8. La tabla de permisos completa está en panel.test.ts.
+  define("GET agenda", agenda.GET, () => ({ path: "/api/v1/panel/agenda?from=2027-01-04&days=7" })),
+  define("POST appointments", appointments.POST, (t) => ({
+    body: {
+      client: { name: "Intruso", phone: "11 5555-9999" },
+      serviceId: t.serviceId,
+      professionalId: t.professionalId,
+      startsAt: "2027-01-05T10:00:00-03:00",
+    },
+  }), ownerById),
+  define("GET appointments/[id]", appointmentItem.GET, (t) => id(t.appointmentId), ownerById),
+  define("POST appointments/[id]/cancel", appointmentCancel.POST, (t) => ({
+    ...id(t.appointmentId),
+    body: { version: "x" },
+  }), ownerById),
+  define("POST appointments/[id]/move", appointmentMove.POST, (t) => ({
+    ...id(t.appointmentId),
+    body: { version: "x", professionalId: t.professionalId, startsAt: "2027-01-05T11:00:00-03:00" },
+  }), ownerById),
+  define("POST appointments/[id]/attendance", appointmentAttendance.POST, (t) => ({
+    ...id(t.appointmentId),
+    body: { version: "x", value: "asistio" },
+  }), ownerById),
+  define("POST notifications/[id]/resend", resend.POST, (t) => ({
+    ...id(t.notificationId),
+    body: { version: "x" },
+  }), ownerById),
+  define("GET client-lookup", lookup.GET, () => ({ path: "/api/v1/panel/client-lookup?q=Ajeno" })),
+  define("GET clients", clients.GET, undefined, owner),
+  define("GET clients/[id]", clientFile.GET, (t) => id(t.clientId), ownerById),
+  define("PATCH clients/[id]", clientFile.PATCH, (t) => ({ ...id(t.clientId), body: { name: "Robado" } }), ownerById),
+  define("POST clients/[id]/cancel-future", cancelFuture.POST, (t) => ({
+    ...id(t.clientId),
+    body: { appointments: [{ id: t.appointmentId, version: "x" }] },
+  }), ownerById),
+  define("POST clients/[id]/anonymize", anonymize.POST, (t) => ({
+    ...id(t.clientId),
+    body: { confirm: true },
+  }), ownerById),
 ];
 
 /** Sin negocio activo: actúan sobre el usuario y tienen sus propias pruebas. */
@@ -192,7 +243,7 @@ describe("aislamiento entre negocios", () => {
     const before = await snapshot(sql, b.businessId);
     const response = await run(route, a.cookie, b);
     const body = JSON.stringify(response.json);
-    for (const secret of [b.businessId, b.slug, b.serviceId, b.professionalId, b.timeOffId]) {
+    for (const secret of [b.businessId, b.slug, b.serviceId, b.professionalId, b.timeOffId, b.clientId, b.appointmentId]) {
       expect(body ?? "").not.toContain(secret);
     }
     expect(await snapshot(sql, b.businessId)).toEqual(before);
@@ -333,7 +384,7 @@ describe("negocio suspendido: panel en solo lectura (pregunta K)", () => {
 
   beforeAll(async () => {
     await resetLimits(sql);
-    s = await createPopulated(sql);
+    s = await withTurn(sql, await createPopulated(sql));
     const spare = await call(professionals.POST, { method: "POST", cookie: s.cookie, body: { displayName: "Staff" } });
     staffProfessionalId = spare.json.id;
     sStaff = await createStaff(sql, s, staffProfessionalId);

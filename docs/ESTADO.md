@@ -1,15 +1,31 @@
 # BENi: estado
 
-Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
+Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
 
 ## Paso actual
-**TRAMO CERRADO (2026-12-26): etapa 7 + DIR-01..04 + alta de dueños por invitación.** Esperando al Director.
-- `main` sigue en `b6c8dc3` (sin merges nuevos: requiere OK del Director).
-- `etapa-7/decisiones` ⊂ `etapa-7/gestion` ⊂ `invitaciones/duenos` (rama final a integrar; incluye todo).
-- Seguridad: etapa 7 "Apto con reservas" (`b5a19ee`); invitaciones "Apto con reservas" tras re-auditoría (`157077f`).
-- QA: etapa 7 y DIR-01..04 "Aprobado" (re-test `c0a5d4d`); invitaciones, formularios y guía "Aprobado" (re-test `d19b882`).
-- El worktree `BENi-wt-backend` queda en HEAD separado para liberar `invitaciones/duenos` y que el Director la use desde su checkout.
-- Pendiente menor: QAI-03 (Baja, preexistente, margen de la tarjeta "¿Quiénes lo hacen?").
+**Etapa 8 (agenda del dueño) + DIR-06..08: construida, auditada y probada; entregada al Director para su revisión.** Rama `etapa-8/agenda` (desde main `b1f12ef`) en el worktree `BENi-wt-backend`. Sin merge a main (lo autoriza el Director). Migraciones nuevas: 0011 y 0012.
+- Desde el 2026-12-27 rige D-71: Seguridad y QA auditan una sola vez al final (etapas 8 y 9). La etapa 9 NO empieza hasta que el Director lo indique.
+- main = `b1f12ef`.
+
+## Para la revisión final (D-71)
+**No se publica ni se cargan datos reales de clientes antes de esta revisión.**
+- Etapa 8 (ya auditada antes de D-71: Seguridad "Apto" tras re-auditoría; QA "Aprobado con reservas"; se re-verifica en la ronda final):
+  - QA8-06 (Baja, Frontend): en la vista Semana de escritorio la etiqueta "Cancelado por el negocio" (y "Confirmado" a 1024 px) se sale de la tarjeta. Evidencia `docs/evidencia/etapa-8-qa-retest-semana-badge.png`.
+  - Detalle del turno: "Ver ficha del cliente" pegado al nombre del cliente (Baja, Frontend).
+  - Cambio visible sin aprobar: badges partidos en dos renglones en la semana (`globals.css`, `.grilla--semana .turno__marcas .badge`).
+  - QA8-P2 (`gestion.spec.ts:239` intermitente en celular) y QA8-P3 (axe `target-size` en `.wordmark`): no se repitieron; no cerrados.
+  - SEG-E8-02 (D-68: el link viejo sigue vivo al mover; confirmar con el Director), SEG-E8-03 (anonimizar no alcanza emails ya enviados ni respaldos: va al texto de privacidad), SEG-E8-04 (403 en vez de READ_ONLY, aceptado), SEG-E8-05 (ventana fija del tope D-70: hasta 60+60 en el borde) y un tope diario de altas manuales junto con SEG-E6-04.
+  - Informativo previo: `POST /api/auth/sign-in/email` devuelve `token` sin `no-store` (extender la regla a `/api/auth/*`).
+  - Rendimiento (D-69): con CPU x4 y red lenta la carga completa del panel ronda 2,4-2,5 s (JS del panel y fuente; `/me` y `/agenda` en serie).
+  - No probado: celular real, Safari y Firefox reales, `admin:crear` en terminal real.
+- Reservas abiertas de etapas anteriores:
+  - SEG-E6-04 / SEG-E6-05 / SEG-E6-13 (emails a terceros, reservas falsas, bloqueo por teléfono): decisión anti-bots del Director.
+  - D-65: SEG-INV-01 residual (tope global de "Solicitar acceso").
+  - D-58: SEG-E7-03 (largo mínimo de `CRON_SECRET`) y SEG-E7-04 (remitente y "responder a"), antes de desplegar.
+  - D-49 (CSP completa), D-50 (proxy y CGNAT), I15 (cabeceras privadas en `/ingresar/restablecer`), cookie Secure, `btree_gist` en el hosting, caché con varias instancias, cron programado (D-53), dominio.
+  - D-59: `npm audit` con 4 moderadas de `drizzle-kit`/`esbuild` (herramientas de desarrollo).
+- Etapa 9: todo (todavía no construida).
+- Limpieza pendiente (la hace una persona; a Backend se lo frenó el control de permisos): contenedores detenidos `beni-be-hc1` a `beni-be-hc5` con sus volúmenes de prueba. Desde el worktree: `docker compose -p beni-be-hc1 down -v` (y 2 a 5).
 
 ## Puertos y bases
 | Agente | App | Postgres |
@@ -32,6 +48,8 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - Seguridad, etapa 7 (2026-12-26): `next start` (build de producción) en 127.0.0.1:3120 (PID 2092, padre cmd 20516), parado. `beni-wt-db-1` (5433, base propia `beni_seg_e7`, borrada al terminar) y `beni-wt-db-test-1` (5434, pruebas de integración) parados y eliminados, volúmenes conservados. Se borraron los 121 emails del outbox de la sesión. No quedó nada levantado.
 - QA, etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 8044, parado). `beni-wt-db-1` (5433, base `beni_qa`) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 - Frontend, QA-E7-01 (2026-12-26): `beni-wt-db-1` (5433, base propia `beni_fe_e7q`, borrada al terminar) parado y eliminado, volumen conservado. Apps de prueba en 3111 (E2E de Frontend) y 3130 (`npm run test:e2e`), levantadas y cerradas por Playwright. No quedó nada levantado. No se tocó el 3100 ni el 5435.
+- Frontend, etapa 8 agenda (2026-12-26/27): `next dev` en 127.0.0.1:3110 (PID 15712) y `next start` (build de producción) en 127.0.0.1:3112 (PID 11908, 18836, 15964, 21812, 21592 y 7888, uno por build), todos parados; app de las E2E en 3111 (la levanta y cierra Playwright). `beni-wt-db-1` (5433, base `beni`) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. Los negocios y cuentas de prueba se borran por id (Tracker, verificado en el afterAll). No quedó nada levantado. No se tocó el 3100 ni el 5435.
+- Seguridad, re-auditoría D-70 (2026-12-27): `next start` (build de producción) en 127.0.0.1:3120 (PID 14412 y, con el stub de HIBP para las E2E, PID 6948), parados. `beni-wt-db-1` (5433, base propia `beni_seg_r8`, borrada) y `beni-wt-db-test-1` (5434, `test:db` de panel) eliminados con `docker compose --profile test down`, volúmenes conservados. Se borraron por nombre los 64 emails del outbox de la sesión. No quedó nada levantado. No se tocó el checkout principal, el 3100, el 5435 ni los supabase_*.
 - QA, re-test etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 3284, parado). `beni-wt-db-1` (5433, base propia `beni_qa_r7`, borrada al terminar) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
 ## Backend en `invitaciones/duenos` (alta de dueños por invitación)
@@ -75,6 +93,9 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - **Re-test de QA: etapa 7 APROBADA y DIR-01..04 APROBADAS** (`docs/qa/etapa-7.md`, "Re-test 2026-12-26"; `docs/evidencia/etapa-7-qa-retest.txt`).
 - Para la etapa 8: mostrar al dueño los emails `fallido` en el detalle del turno (HU-EML-06).
 
+## Seguridad, re-auditoría D-70 (etapa 8)
+- **Apto** por alcance (`docs/security/etapa-8.md`, "Re-auditoría"; `docs/evidencia/etapa-8-seg-reaudit.txt`). SEG-E8-01 y SEG-E8-P1 cerrados en ejecución. Nuevo SEG-E8-05 (Informativa: ventana fija, hasta 60+60 en el borde). Prueba inestable para QA/Frontend: `agenda.spec.ts:555` (negocio suspendido).
+
 ## Pendiente bloqueado por el Director
 - (DIR-05 desbloqueada el 2026-12-26: alta de dueños por invitación en construcción, rama `invitaciones/duenos`.)
 
@@ -90,7 +111,7 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
   - invalidación de caché con varias instancias;
   - programador del cron de emails (D-53);
   - dominio.
-- Etapa 8: en la agenda, probar que el nombre del servicio no se corte en turnos de 15, 30, 45 y 60 minutos.
+- (Hecho en etapa 8: el nombre del servicio no se corta en turnos de 15, 30, 45 y 60 minutos.)
 - Frontend, D-64 (2026-12-26): SEG-INV-06 (quien no es super-admin ve el 404 general, sin títulos ni estructura de admin), 401 en los `POST` de `/admin` lleva a reingresar, y `/registro` con `no-referrer` y `no-store`. Evidencia: `docs/evidencia/invitaciones-frontend.txt`, último bloque. Falta re-auditoría de Seguridad y QA.
 - Procesos de Frontend, D-64 (2026-12-26): `next start` en 127.0.0.1:3112 (PID 9876, parado) y app de E2E en 3111 (la levanta y cierra Playwright). `beni-wt-db-1` (5433, base `beni`, migrada) parado y eliminado, volumen conservado; `beni-wt-db-test-1` no se usó. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 
@@ -111,3 +132,59 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - **Invitaciones APROBADO, regresión de formularios APROBADO, guía APROBADA** (`docs/qa/invitaciones-duenos.md`, "Re-test 2026-12-26"). QAI-01, QAI-02, GUIA-01 y GUIA-02 cerrados. Preexistente abierto: QAI-03 (Baja, Frontend: tarjeta "¿Quiénes lo hacen?" sin margen interior).
 - Antes de entregar la guía (Líder): dejar la carpeta `BENi` en la rama con las invitaciones (hoy `integracion/v1`) y con su `npm run dev` detenido.
 - Procesos de QA: E2E en 3130 (Playwright) y 3131 (`next start`, PID 22228, parado). Guía en 3135: `next dev` (árbol 16560) y `cron:local` (árbol 11820), parados. Proyecto `beni-qa-guia` eliminado con su volumen. `beni-wt` eliminado (volúmenes conservados), base `beni_qa_inv` borrada, 13 emails de prueba del outbox del worktree borrados. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## Backend, etapa 8 (`etapa-8/agenda`)
+- Parte servidor de §1 a §6 hecha y probada: `docs/evidencia/etapa-8-backend.txt`. Uso y ejemplos: `docs/api/etapa-8-implementacion.md`. Observaciones: `docs/api/etapa-8.md` §9.
+- **Espera al Líder:** BE-1 (D-66 contradice la spec en "No vino"), BE-2 (con D-68 el link puede pisar un cambio del negocio) y BE-13 (límites).
+- La base de desarrollo necesita `npm run db:migrate` (migración 0011) antes de usar la rama. Las filas existentes no se borran; la migración se corta si hay turnos encimados.
+- Falta Frontend (§7), y después Seguridad y QA.
+- Prueba intermitente anterior a esta etapa: `tests/db/schema.test.ts`, "20 inserciones concurrentes" (deadlock 40P01).
+- Procesos (2026-12-26): `next start` en 127.0.0.1:3101 (PID 2828 y 4496), parados; app de E2E en 3130 (la cierra Playwright). `beni-wt-db-1` (5433, bases propias `beni_be_e8` y `beni_be_ex`, borradas) y `beni-wt-db-test-1` (5434) eliminados con `docker compose --profile test down`, volúmenes conservados. No quedó nada levantado. No se tocó el 3100, el 5435 ni el checkout principal.
+
+## Backend, etapa 8: ajustes BE-1 y BE-2 (2026-12-26)
+- Hecho y verificado (lint, typecheck, `npm test`, `test:db` 597/597, build; final de `docs/evidencia/etapa-8-backend.txt`): "No vino" libera el horario (migración 0012), `reschedule` exige `expectedStartsAt`, y la prueba de 20 inserciones acepta `40P01` o `23P01`.
+- Falta Frontend: `/gestion` manda `expectedStartsAt` y maneja `409 APPOINTMENT_CHANGED` (hasta entonces reprogramar desde el link da `400`); la agenda muestra un "No vino" superpuesto con el turno nuevo.
+- Falta QA: `tests/e2e/qa-etapa-7.spec.ts` llama a `reschedule` sin `expectedStartsAt`. E2E no corridos.
+- La base de desarrollo necesita `npm run db:migrate` (0011 y 0012).
+- Procesos: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y eliminados con `docker compose --profile test down`, volúmenes conservados. No se levantó ningún servidor de app. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## Backend, etapa 8: "No vino" corregible (`etapa-8/agenda`)
+- `bcdd29c`: `can.attendance` vuelve a ser `true` en un `no_vino` empezado (regla `admitsAttendance`, separada de la ocupación). Lint, typecheck, `npm test` 301/301, `test:db` 599/599 y build bien (final de `docs/evidencia/etapa-8-backend.txt`). E2E no corridos.
+- Frontend: el `[hallazgo]` de `tests/e2e/frontend/agenda.spec.ts` pasa a informar `true`.
+- Procesos: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y eliminados con `docker compose --profile test down`, volúmenes conservados. No se levantó servidor de app. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## Seguridad, etapa 8 + DIR-06..08 (2026-12-27)
+- Informe: `docs/security/etapa-8.md`. **Apto con reservas.** Sin críticos, altos ni medios.
+  - SEG-E8-01 (Baja, Backend; el tope lo decide el Líder con SEG-E6-04): el turno manual manda confirmaciones a cualquier dirección sin límite de altas.
+  - SEG-E8-02 (Informativa, Director): costo de D-68.
+  - SEG-E8-03 (Informativa, Líder): anonimizar no alcanza emails enviados, proveedor ni respaldos; va al texto de privacidad.
+  - SEG-E8-04 (Informativa, Backend, opcional): FORBIDDEN antes que READ_ONLY.
+  - Preexistente: SEG-E8-P1 (Informativa): `two-factor/enable` sin `no-store`.
+- Evidencia: `docs/evidencia/etapa-8-seg-*.txt` (dinámico, navegador, deps y scripts). E2E de Frontend contra build de producción: 72/72.
+- Procesos de Seguridad:
+  - `next start` (build de producción) en 127.0.0.1:3120, dos arranques: PID 23120 (padre cmd 20880) y PID 12680 (padre cmd 22588, con stub HIBP); los dos parados.
+  - `beni-wt-db-1` (5433, base propia `beni_seg_e8`, borrada) eliminado con `docker compose --profile test down`, volúmenes conservados; `beni-wt-db-test-1` no se usó.
+  - Se borraron los 90 emails del outbox de la sesión (todos a `@example.com`).
+  - No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## Backend, etapa 8: D-70 (2026-12-27)
+- Hecho y verificado: tope de 60 turnos manuales por negocio por hora (429 `RATE_LIMITED` con `Retry-After`; cuentan solo los que se guardan) y `Cache-Control: no-store` en `/api/auth/two-factor/*` (curl contra `next start`). Lint, typecheck, `npm test`, `test:db` 600/600 y build bien (final de `docs/evidencia/etapa-8-backend.txt`). E2E no corridos.
+- Falta: Seguridad re-audita SEG-E8-01 y SEG-E8-P1. El texto de pantalla propuesto para el tope (`etapa-8-implementacion.md`) lo decide el Director; sin cambios de Frontend se ve el genérico de 429.
+- Procesos: `next start` en 127.0.0.1:3101 (PID 23516, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y eliminados con `docker compose --profile test down`, volúmenes conservados. La cuenta de prueba creada en la base `beni` se borró. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## QA, etapa 8 + DIR-06..08 + guía (2026-12-27)
+- Informe: `docs/qa/etapa-8.md`. **Etapa 8: Rechazado. DIR-06..08: Aprobado. Guía: Rechazado.** Evidencia: `docs/evidencia/etapa-8-qa-*`.
+- Abiertos: QA8-01 (Bloqueante, Frontend: en `npm run dev` el detalle del turno se cierra solo), QA8-02 (Media), QA8-03 a 05 (Baja), QA8-T1 a T3 (Media, pruebas de Frontend). Ya existía: QA8-P1 (Media, Backend: `db:migrate` en volumen nuevo), QA8-P2 y P3 (Baja).
+- Procesos: app de las E2E en 3130 y 3111 (las levanta y cierra Playwright). Copia de la guía: `npm run dev` y `npm start` en 127.0.0.1:3135 (PID 15804 y el del build de producción) y `cron:local`, terminados por PID; proyecto `beni-qa-guia` (5437) borrado con su volumen. `beni-wt-db-1` (5433, base propia `beni_qa_e8`, borrada) y `beni-wt-db-test-1` (5434) eliminados con `docker compose --profile test down`, volúmenes conservados. Se borraron los emails de prueba de la sesión en el outbox. No quedó nada levantado de QA. No se tocó el checkout principal, el 3100, el 5435 ni los supabase_*.
+
+## Backend, etapa 8: búsqueda con ñ y tildes, y QA8-P1 (2026-12-27)
+- Hecho y verificado: la búsqueda de clientes (lista y buscador del turno manual) no distingue ñ, tildes, diéresis ni mayúsculas; el orden alfabético no cambia. El healthcheck de `db` y `db-test` prueba por TCP (5 de 5 volúmenes nuevos migraron bien). Sin migración. Lint, typecheck, `npm test` 301/301, `test:db` 601/601 y build bien (final de `docs/evidencia/etapa-8-backend.txt`). E2E no corridos.
+- Pendiente de una persona (un control de seguridad impidió borrar): quedan detenidos los contenedores `beni-be-hc1-db-1` a `beni-be-hc5-db-1` con sus volúmenes `beni-be-hc1_beni_pgdata` a `beni-be-hc5_beni_pgdata` (solo datos de esquema, temporales). Para borrarlos: `docker compose -p beni-be-hcN down -v`, con N de 1 a 5, desde el repo.
+- Procesos: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y detenidos con `docker compose --profile test stop`. No se levantó servidor de app. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+- Frontend, correcciones de QA etapa 8 (2026-12-27): QA8-01..05, semana con medianoche y QA8-T1..T3 corregidos (`docs/evidencia/etapa-8-frontend.txt`, último bloque). Procesos: `next dev` en 127.0.0.1:3113 y `next start` en 3111 (los levanta y cierra Playwright), y el de `npm run test:e2e` en 3130 (también Playwright); ninguno quedó levantado. `beni-wt-db-1` (5433, base `beni`) y `beni-wt-db-test-1` (5434, no se usó) eliminados con `docker compose --profile test down`, volúmenes conservados. Los negocios y cuentas de prueba se borran por id (Tracker). No se tocó el checkout principal, el 3100, el 5435 ni los supabase_*. Falta: re-test de QA.
+
+## QA, re-test etapa 8 y guía (2026-12-27)
+- Informe: `docs/qa/etapa-8.md`, "Re-test 2026-12-27". **Etapa 8: Aprobado con reservas. DIR-06..08: Aprobado. Guía: Aprobado.** Evidencia: `docs/evidencia/etapa-8-qa-retest*`.
+- Cerrados: QA8-01 a 05, semana con medianoche, búsqueda, QA8-P1, QA8-T1 a T3. Abierto: QA8-06 (Baja, Frontend: etiqueta "Cancelado por el negocio" sale de la tarjeta en la vista Semana).
+- Antes de entregar la guía (Líder): la carpeta `BENi` está en `invitaciones/duenos` y `etapa-8/agenda` está tomada por el worktree; hay un proceso en 3100 que hay que detener antes de `npm ci`.
+- Procesos: E2E en 3130, 3131 y 3132 (los levanta y cierra Playwright). Guía en 3135: `npm run dev` y `cron:local`, parados por PID. Proyecto `beni-qa-guia` (5437) borrado con su volumen. `beni-wt-db-1` (5433, base propia `beni_qa_re8`, borrada) y `beni-wt-db-test-1` (5434) eliminados con `docker compose --profile test down`, volúmenes conservados. 13 emails de prueba del outbox borrados. No quedó nada levantado de QA. No se tocó el checkout principal, el 3100, el 5435 ni los supabase_*. Siguen detenidos los `beni-be-hc*` de Backend.

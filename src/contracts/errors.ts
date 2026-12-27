@@ -27,6 +27,10 @@ export type ApiErrorCode =
   | "NOT_PENDING"
   | "EMAIL_FAILED"
   | "TWO_FACTOR_REQUIRED"
+  | "APPOINTMENT_CHANGED"
+  | "OVER_TIME_OFF"
+  | "PHONE_TAKEN"
+  | "HAS_FUTURE_APPOINTMENTS"
   | "INTERNAL";
 
 export interface ApiErrorBody {

@@ -1,0 +1,181 @@
+Etapa 8, parte servidor (Backend). Rama etapa-8/agenda. 2026-12-26 22:53, local, Windows 11, Postgres 16 en Docker (beni-wt).
+
+== npm run lint
+
+> beni@0.1.0 lint
+> eslint
+
+
+== npm run typecheck
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+
+== npm test
+ Test Files  21 passed (21)
+      Tests  284 passed (284)
+
+== npm run test:db
+ Test Files  21 passed (21)
+      Tests  594 passed (594)
+
+== Rendimiento en el manejador de ruta (vitest, 50 turnos, 5 profesionales)
+[rendimiento] agenda 50 turnos, manejador de ruta: mediana 20 ms, máximo 26 ms
+      Tests  1 passed | 37 skipped (38)
+Contra `next start` en 127.0.0.1:3101 (build de producción, base local, 25 pedidos GET /api/v1/panel/agenda de un día):
+turnos=50 profesionales=5 mediana=27ms p95=39ms max=43ms cuerpo=27576 bytes
+Cubre: servidor y base en la misma PC. No cubre: navegador, red ni pintado de las tarjetas (la meta de 2 s de la spec se mide con la pantalla).
+
+== npm run build
+✓ Compiled successfully in 1819ms
+├ ƒ /api/v1/panel/agenda
+├ ƒ /api/v1/panel/appointments
+├ ƒ /api/v1/panel/appointments/[id]
+├ ƒ /api/v1/panel/appointments/[id]/attendance
+├ ƒ /api/v1/panel/appointments/[id]/cancel
+├ ƒ /api/v1/panel/appointments/[id]/move
+├ ƒ /api/v1/panel/client-lookup
+├ ƒ /api/v1/panel/clients
+├ ƒ /api/v1/panel/clients/[id]
+├ ƒ /api/v1/panel/clients/[id]/anonymize
+├ ƒ /api/v1/panel/clients/[id]/cancel-future
+├ ƒ /api/v1/panel/notifications/[id]/resend
+
+== npm run test:e2e (puerto 3130, base propia beni_be_e8 con seed), corrida completa
+  x   30 [escritorio] › tests\e2e\flujo-dueno.spec.ts:49:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-NEG-01: cuenta de duenio habilitada, login y /me (359ms)
+  1 failed
+  157 skipped
+  15 did not run
+  319 passed (16.4m)
+El único fallo (flujo-dueno.spec.ts:49) era mío: /panel/me había sumado supportEmail. Se quitó (commit 'el contacto de soporte no cambia...').
+
+== npm run test:e2e -- flujo-dueno (después de la corrección; incluye lo que no llegó a correr)
+  32 skipped
+  16 passed (40.9s)
+
+== E2E de Frontend (playwright.frontend.config.ts, FE_BASE_URL=http://127.0.0.1:3101, mi servidor)
+  6 skipped
+  76 passed (5.4m)
+
+== Prueba intermitente que ya existía
+tests/db/schema.test.ts "20 inserciones concurrentes al mismo hueco" falla a veces: las 19 rechazadas
+devuelven 40P01 (deadlock) en vez de 23P01. Sigue entrando exactamente 1.
+Con la restricción nueva, registrando los códigos: 3 corridas -> 2 fallan con 19 x 40P01, 1 pasa.
+Con la restricción anterior (status = 'confirmado', 0011 editada solo para la prueba y restaurada):
+6 corridas -> 4 fallan, 2 pasan. No la causa D-66. La app no inserta turnos sin el candado por negocio.
+
+== Ajustes BE-1 / BE-2 (2026-12-26)
+-- npm run db:migrate sobre la base local beni (estaba en 0011) y restricción resultante
+  line: '207',
+  routine: 'transformCreateStmt'
+}
+Migraciones aplicadas
+EXCLUDE USING gist (professional_id WITH =, tstzrange(starts_at, occupied_until, '[)'::text) WITH &&) WHERE ((status = ANY (ARRAY['confirmado'::appointment_status, 'asistio'::appointment_status])))
+-- lint
+
+> beni@0.1.0 lint
+> eslint
+
+-- typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+-- npm test
+ Test Files  21 passed (21)
+      Tests  284 passed (284)
+-- npm run test:db (corrida completa)
+ Test Files  21 passed (21)
+      Tests  597 passed (597)   Duration 405.92s
+-- npm run build: terminó bien (salida completa de rutas, sin errores)
+-- E2E no corridos: tests/e2e (QA) y /gestion todavía no mandan expectedStartsAt
+
+== No vino: can.attendance (spec 04.3), commit bcdd29c
+-- lint
+> beni@0.1.0 lint
+> eslint
+exit 0
+-- typecheck
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+✓ Types generated successfully
+exit 0
+-- npm test
+> beni@0.1.0 test
+> vitest run --project unit
+ Test Files  23 passed (23)
+      Tests  301 passed (301)
+exit 0
+-- test:db
+> beni@0.1.0 test:db
+> vitest run --project db
+ Test Files  21 passed (21)
+      Tests  599 passed (599)
+exit 0
+-- build
+✓ Compiled successfully in 2.0s
+  Running TypeScript ...
+  Finished TypeScript in 8.5s ...
+  Generating static pages using 11 workers (0/50) ...
+  Generating static pages using 11 workers (12/50) 
+  Generating static pages using 11 workers (24/50) 
+  Generating static pages using 11 workers (37/50) 
+✓ Generating static pages using 11 workers (50/50) in 886ms
+exit 0
+
+## D-70: tope de turnos manuales y no-store en 2FA (2026-12-27)
+-- npm run lint: exit 0
+-- npm run typecheck: exit 0
+-- npm test: exit 0
+ Test Files  23 passed (23)
+      Tests  301 passed (301)
+-- npm run test:db: exit 0
+ Test Files  21 passed (21)
+      Tests  600 passed (600)
+-- npm run build: exit 0
+✓ Compiled successfully in 2.7s
+✓ Generating static pages using 11 workers (50/50) in 1074ms
+
+# D-70 / SEG-E8-P1: next build + next start -p 3101, cuenta de prueba @example.com
+## POST two-factor/enable sin sesión
+HTTP/1.1 401 UNAUTHORIZED
+Cache-Control: no-store
+sign-in: 200
+## POST two-factor/enable con sesión
+HTTP/1.1 200 OK
+Cache-Control: no-store
+cuerpo con totpURI: 1, con backupCodes: 1
+## POST two-factor/verify-totp con código erróneo
+HTTP/1.1 401 UNAUTHORIZED
+Cache-Control: no-store
+## control: GET get-session (fuera de two-factor, sin cambios)
+HTTP/1.1 200 OK
+cache-control: no-store
+
+## Búsqueda de clientes con ñ y tildes, y QA8-P1 (2026-12-27)
+-- npm run lint: exit 0
+-- npm run typecheck: exit 0
+-- npm test: exit 0
+ Test Files  23 passed (23)
+      Tests  301 passed (301)
+-- npm run test:db: exit 0
+ Test Files  21 passed (21)
+      Tests  601 passed (601)
+-- npm run build: exit 0
+✓ Compiled successfully
+✓ Generating static pages (50/50)
+
+# Clave de búsqueda sobre 2000 nombres generados (explain analyze, base local; no incluye HTTP ni la consulta real sobre client)
+ Function Scan on generate_series g  (actual time=0.434..12.637 rows=2000 loops=1)
+ Execution Time: 12.764 ms
+
+# QA8-P1: 5 proyectos compose nuevos (beni-be-hc1..5, puerto 5438), cada uno con volumen nuevo
+# Por cada uno: docker compose up -d --wait db ; npm run db:migrate ; docker compose stop db
+intento 1: up=0  Migraciones aplicadas  stop=0
+intento 2: up=0  Migraciones aplicadas  stop=0
+intento 3: up=0  Migraciones aplicadas  stop=0
+intento 4: up=0  Migraciones aplicadas  stop=0
+intento 5: up=0  Migraciones aplicadas  stop=0
+# Referencia previa (QA, healthcheck anterior): 57P03 en 3 de 5 intentos. No repetí ese control.

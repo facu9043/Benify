@@ -20,6 +20,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { authApi } from "@/ui/auth";
 import { Aviso, Icono } from "@/ui/components";
+import { Escribinos } from "@/ui/soporte";
 import { initials } from "@/ui/format";
 import { usePanel } from "./panel-context";
 
@@ -149,9 +150,11 @@ export function PanelShell({ children }: { children: ReactNode }) {
       <main id="contenido" className="app-cuerpo" tabIndex={-1}>
         {readOnly ? (
           <div className="mb-5">
-            <Aviso role="status" titulo="Tu negocio está suspendido">
-              Podés ver todo, pero por ahora no se pueden guardar cambios ni tomar reservas nuevas. Los turnos que ya
-              estaban siguen en pie.
+            <Aviso role="status">
+              <p className="text-body">
+                Tu negocio está suspendido: podés ver {isOwner ? "la agenda y los clientes" : "tu agenda"}, pero no hacer
+                cambios. <Escribinos />.
+              </p>
             </Aviso>
           </div>
         ) : null}

@@ -1,0 +1,98 @@
+# Seguridad, etapa 8: dependencias (qrcode-generator, npm audit) y DIR-08 (2026-12-27)
+No se instalo nada: se reviso lo que ya estaba en node_modules y package-lock.json.
+
+## qrcode-generator (node_modules/qrcode-generator/package.json)
+{"name":"qrcode-generator","version":"2.0.4","license":"MIT","scripts":{"test":"wtr"},"dependencies":null,"devDependencies":{"@open-wc/testing":"^4.0.0","@web/test-runner":"^0.20.2"},"repository":"https://github.com/kazuhikoarase/qrcode-generator.git","exports":{"types":"./dist/qrcode.d.ts","require":"./dist/qrcode.js","import":"./dist/qrcode.mjs"}}
+Contenido del paquete:
+README.md
+dist
+experiment
+package.json
+test
+web-test-runner.config.mjs
+
+## package-lock.json (entrada)
+    "node_modules/qrcode-generator": {
+      "version": "2.0.4",
+      "resolved": "https://registry.npmjs.org/qrcode-generator/-/qrcode-generator-2.0.4.tgz",
+      "integrity": "sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g==",
+      "license": "MIT"
+    },
+
+## Paquetes que agrega la rama al lockfile (git diff main..HEAD -- package-lock.json)
++    "node_modules/qrcode-generator": {
+
+## npm view qrcode-generator@2.0.4 (registro publico; se omite el email del mantenedor)
+{
+  "dist.integrity": "sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g==",
+  "time.modified": "2025-08-07T14:11:54.823Z",
+  "license": "MIT"
+}
+
+## Busqueda de red, eval o Function en el codigo de la libreria
+0
+(0 = ninguna)
+
+## npm audit y firmas
+# npm audit report
+
+esbuild  <=0.24.2
+Severity: moderate
+esbuild enables any website to send any requests to the development server and read the response - https://github.com/advisories/GHSA-67mh-4wv8-2f99
+fix available via `npm audit fix --force`
+Will install drizzle-kit@0.18.1, which is a breaking change
+node_modules/@esbuild-kit/core-utils/node_modules/esbuild
+  @esbuild-kit/core-utils  *
+  Depends on vulnerable versions of esbuild
+  node_modules/@esbuild-kit/core-utils
+    @esbuild-kit/esm-loader  *
+    Depends on vulnerable versions of @esbuild-kit/core-utils
+    node_modules/@esbuild-kit/esm-loader
+      drizzle-kit  0.19.0 - 1.0.0-beta.1-fd8bfcc
+      Depends on vulnerable versions of @esbuild-kit/esm-loader
+      node_modules/drizzle-kit
+
+4 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+424 packages have verified registry signatures
+
+147 packages have verified attestations
+(use --json --include-attestations to view attestation details)
+
+
+## Comparacion con la etapa 7 (docs/evidencia/etapa-7-seg-npm-audit.txt)
+21:4 moderate severity vulnerabilities
+
+## DIR-08: usos del email de soporte en codigo, scripts y pruebas
+src/config/support.test.ts:2:import { supportEmail } from "./support";
+src/config/support.test.ts:7:  it("sale de SUPPORT_EMAIL y, sin la variable, queda el provisorio", () => {
+src/config/support.test.ts:8:    vi.stubEnv("SUPPORT_EMAIL", " soporte@example.com ");
+src/config/support.test.ts:9:    expect(supportEmail()).toBe("soporte@example.com");
+src/config/support.test.ts:10:    vi.stubEnv("SUPPORT_EMAIL", "");
+src/config/support.test.ts:11:    expect(supportEmail()).toMatch(/^[^@\s]+@[^@\s]+$/);
+src/config/support.ts:8:const PROVISIONAL = "facu785@gmail.com";
+src/config/support.ts:10:export const supportEmail = (): string => process.env.SUPPORT_EMAIL?.trim() || PROVISIONAL;
+src/ui/soporte-servidor.tsx:3:import { supportEmail } from "@/config/support";
+src/ui/soporte-servidor.tsx:6:/** Lee `SUPPORT_EMAIL` en cada pedido (no en el build) y se lo pasa a los componentes de cliente. Va dentro de un Suspense. */
+src/ui/soporte-servidor.tsx:9:  return <SoporteProvider email={supportEmail()}>{children}</SoporteProvider>;
+
+## DIR-08: remitente y replyTo de los emails (src/server)
+src/server/email/index.ts:12:  fromName?: string;
+src/server/repos/public.ts:80:  from: Date,
+src/server/repos/time-off.ts:22:export async function listTimeOff(businessId: string, from: string, to: string, viewer: TimeOffViewer) {
+src/server/services/availability.ts:49:  from: string,
+src/server/services/notification-queue.ts:226:  return { ...builders[row.kind]!(), fromName: `${shop.name} por BENi` };
+src/server/services/panel-agenda.ts:180:    from: query.from,
+
+## DIR-08: el email por defecto en los bundles
+en .next/static (navegador): 0 archivos
+en .next/server: 2 archivos (chunk SSR del valor por defecto)
+
+## DIR-08: emails del outbox de esta sesion dirigidos al soporte (SUPPORT_EMAIL=soporte-seg@example.com / soporte-fe@example.com)
+emails de la sesion: 90
+dirigidos a soporte-* (regex "to": *"soporte-): 0
+destinatarios por dominio: 90 @example.com
+dirigidos a facu785: 0

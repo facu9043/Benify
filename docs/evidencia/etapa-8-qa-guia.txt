@@ -1,0 +1,73 @@
+Guía docs/PROBAR-EN-TU-PC.md en clon limpio de etapa-8/agenda (commit 5ac22e2), proyecto Docker beni-qa-guia, base vacía, puerto 3135 (app) y 5437 (base).
+.env y .env.local se armaron desde .env.example (la guía los da por preparados). Proyecto y volumen borrados al final.
+
+=== npm run db:up && npm run db:migrate sobre volumen nuevo (QA8-P1) ===
+Primer intento de la guía: db:up=0, db:migrate=1, db:seed=1 (relation "plan" does not exist).
+Repetición con `docker compose down -v` entre intentos:
+intento 1: db:up=0 db:migrate=0
+intento 2: db:up=0 db:migrate=1 code: '57P03' the database system is starting up
+intento 3: db:up=0 db:migrate=0
+intento 4: db:up=0 db:migrate=1 code: '57P03' the database system is starting up
+intento 5: db:up=0 db:migrate=1 code: '57P03' the database system is starting up
+
+=== Detalle del turno: mismo clon, mismos datos (QA8-01) ===
+npm run dev:
+ancho 1280 toque en el turno: dialogos=0
+ancho 1280 URL directa al turno: dialogos=0 url=/panel/agenda?dia=2026-12-29
+ancho 390 toque en el turno: dialogos=0
+ancho 390 URL directa al turno: dialogos=0 url=/panel/agenda?dia=2026-12-29
+Navegaciones al tocar (npm run dev): +0 ms ?dia=…&turno=…, +15 ms ?dia=…, +40 ms ?dia=…
+npm run build && npm start:
+ancho 1280 toque en el turno: dialogos=1
+ancho 1280 URL directa al turno: dialogos=1
+ancho 390 toque en el turno: dialogos=1
+ancho 390 URL directa al turno: dialogos=1
+
+=== Profesional invitado, por pantalla (npm run dev) ===
+Equipo -> Mandar invitación -> "Crear mi cuenta" -> verificación por email -> Aceptar: sin enlace Clientes, 0 turnos ajenos visibles.
+
+=== Recorrido guiado (tests/qa-guia/guia-etapa-8.mjs) ===
+Las 4 fallas de detalle son QA8-01. La falla "Invitar a un profesional" es del script (buscaba "Continuar"); se rehízo aparte, ver arriba.
+OK    Abrir http://127.0.0.1:PUERTO -> 200 "BENi"
+OK    Ingresar y configurar la verificación en dos pasos (clave escrita a mano) -> 10 códigos de respaldo; lista vacía "No hay pedidos nuevos."
+OK    Como cliente: reservar en /demo-barberia (celular emulado)
+OK    Como cliente: reservar en /demo-unas (celular emulado)
+OK    Como cliente: reservar en /demo-pestanas (celular emulado)
+OK    El link de la confirmación permite ver y cancelar
+OK    /no-existe muestra "No encontramos este negocio"
+OK    Amigo: /registro muestra "Solicitar acceso" y envía amigo@example.com
+OK    Admin: el pedido aparece y se toca "Invitar"
+OK    Existe "Invitaciones" -> "Invitar por email"
+OK    npm run ultimo-link -- amigo@example.com (PowerShell) imprime una sola línea que empieza con http:// -> exit 0, 84 caracteres
+OK    Pegar en incógnito la línea copiada, tal cual, y ver la invitación
+OK    Continuar, nombre y contraseña, llegar al alta (datos precargados) -> precargado "La Navaja"
+OK    Cargar un servicio desde la pantalla Servicios
+OK    Cargar horarios desde la pantalla Horarios -> guardado
+OK    Cargar un bloqueo desde la pantalla Bloqueos y feriados
+OK    Sumar a alguien desde la pantalla Equipo
+OK    Cambiar el color en "Mi página y color"
+OK    Abrir su página pública y reservar
+OK    Agenda: el día del turno reservado y la semana -> 2026-12-29
+OK    Agenda en celular emulado: los días se deslizan con el dedo -> ancho 416/328, desplazamiento 0 -> 88
+OK    Nuevo turno: crear un cliente
+OK    Nuevo turno: buscar un cliente que ya existe
+FALLA Email no enviado: la tarjeta lo marca y en el detalle se puede Reenviar (falla simulada en la base de la copia)
+      locator.waitFor: Timeout 30000ms exceeded.
+        - waiting for getByRole('dialog').getByRole('heading', { name: 'Emails al cliente' }) to be visible
+FALLA Detalle: mover a otro horario
+      locator.waitFor: Timeout 30000ms exceeded.
+        - waiting for getByRole('dialog').getByRole('heading', { name: 'Emails al cliente' }) to be visible
+FALLA Detalle: cancelar con motivo
+      locator.waitFor: Timeout 30000ms exceeded.
+        - waiting for getByRole('dialog').getByRole('heading', { name: 'Emails al cliente' }) to be visible
+FALLA Detalle: marcar Vino y No vino en turnos ya empezados (hoy a las 00:05)
+      locator.click: Timeout 30000ms exceeded.
+        - waiting for getByRole('dialog').getByRole('button', { name: 'Vino', exact: true })
+OK    Clientes: buscar por nombre y por teléfono, abrir la ficha y escribir una nota
+OK    Clientes: cancelar sus turnos futuros
+OK    Clientes: borrar sus datos (pide la casilla)
+FALLA Invitar a un profesional desde Equipo y ver que solo ve su agenda
+      locator.click: Timeout 30000ms exceeded.
+        - waiting for getByRole('button', { name: 'Continuar' })
+OK    npm run ultimo-link sin email, con mayúsculas y con un email sin mensajes
+Pasos con falla: 5: Email no enviado: la tarjeta lo marca y en el detalle se puede Reenviar (falla simulada en la base de la copia) | Detalle: mover a otro horario | Detalle: cancelar con motivo | Detalle: marcar Vino y No vino en turnos ya empezados (hoy a las 00:05) | Invitar a un profesional desde Equipo y ver que solo ve su agenda

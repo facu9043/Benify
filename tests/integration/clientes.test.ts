@@ -83,6 +83,8 @@ describe("migración 0006 con datos existentes", () => {
     try {
       await owner.begin(async (tx) => {
         await tx.unsafe(`alter table client drop column phone_key`);
+        // La 0006 corre antes de que existan fichas sin teléfono (0011). Se deshace con el rollback.
+        await tx.unsafe(`truncate client cascade`);
         const [business] = await tx<{ id: string }[]>`
           insert into business (slug, name, category) values ('be-migracion', 'Migración', 'otro') returning id`;
         for (const phone of phones) {

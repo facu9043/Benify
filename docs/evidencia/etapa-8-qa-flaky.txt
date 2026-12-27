@@ -1,0 +1,45 @@
+Flaky tests/e2e/frontend/agenda.spec.ts:555. Config frontend, --repeat-each=12, escritorio-1280 y movil-375.
+EXP-A = prueba original con registro de navegaciones. EXP-B = igual, con `await expect(page).not.toHaveURL(/turno=/)` antes del goto.
+El archivo temporal zz-qa-flaky.spec.ts se generó desde el original y se borró; agenda.spec.ts no se editó.
+
+=== Resultado ===
+EXP-A: 15 ok, 9 fallas (3 page.goto net::ERR_ABORTED, 6 'element(s) not found').
+EXP-B: 15 ok, 0 fallas (9 'did not run' por modo serial tras las fallas de A).
+
+=== Navegaciones registradas (ms desde el inicio de la prueba) ===
+[nav] +159 /panel/agenda?dia=2027-01-04
+[nav] +285 /panel/agenda?dia=2027-01-04
+[nav] +971 /panel/agenda?dia=2027-01-04&turno=f9890b3b-9692-45f2-a7f5-2e31298fd184
+[cerrar] +1285 url justo despues del click: ?dia=2027-01-04&turno=f9890b3b-9692-45f2-a7f5-2e31298fd184
+[nav] +1296 /panel/agenda?dia=2027-01-04
+[nav] +1299 /panel/agenda?dia=2027-01-04
+[nav] +132 /panel/agenda?dia=2027-01-05
+[nav] +169 /panel/agenda?dia=2027-01-05
+[nav] +832 /panel/agenda?dia=2027-01-05&turno=075303c0-2088-42e3-8323-48f3e534e493
+[cerrar] +1131 url justo despues del click: ?dia=2027-01-05&turno=075303c0-2088-42e3-8323-48f3e534e493
+[nav] +1143 /panel/clientes/46331fef-1b2b-4070-af3f-3ebdf8c97759
+[nav] +1187 /panel/clientes/46331fef-1b2b-4070-af3f-3ebdf8c97759
+[nav] +1826 /panel/agenda/nuevo?dia=2027-01-05
+[nav] +1866 /panel/agenda/nuevo?dia=2027-01-05
+[nav] +2116 /panel/agenda?dia=2027-01-27
+[nav] +2154 /panel/agenda?dia=2027-01-27
+[nav] +2699 /panel/agenda?dia=2027-01-27&turno=c8398e9a-2890-4ebc-a3a7-d20e3ee21453
+[nav] +3030 /panel/agenda?dia=2027-01-27
+[nav] +3034 /panel/agenda?dia=2027-01-27
+[nav] +3050 /panel/clientes/4fb6b76b-fe41-4239-810e-ccbdf3751749
+[nav] +3087 /panel/clientes/4fb6b76b-fe41-4239-810e-ccbdf3751749
+[nav] +3581 /panel/agenda/nuevo?dia=2027-01-27
+[nav] +3614 /panel/agenda/nuevo?dia=2027-01-27
+[nav] +116 /panel/agenda?dia=2027-01-06
+[nav] +151 /panel/agenda?dia=2027-01-06
+[nav] +796 /panel/agenda?dia=2027-01-06&turno=2cad21a1-be94-4b82-8f41-00142511340f
+[cerrar] +1122 url justo despues del click: ?dia=2027-01-06&turno=2cad21a1-be94-4b82-8f41-00142511340f
+[nav] +1132 /panel/agenda?dia=2027-01-06
+
+=== Errores ===
+    Error: page.goto: net::ERR_ABORTED at http://127.0.0.1:3111/panel/clientes/<id>
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+
+=== Código de la app: agenda.tsx, cerrar() ===
+router.back() es asíncrono; el goto siguiente puede salir antes de que termine la vuelta atrás.
