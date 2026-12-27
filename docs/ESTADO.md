@@ -3,9 +3,8 @@
 Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
 
 ## Paso actual
-**Etapa 8 (agenda del dueño) + DIR-06..08: construida, auditada y probada; entregada al Director para su revisión.** Rama `etapa-8/agenda` (desde main `b1f12ef`) en el worktree `BENi-wt-backend`. Sin merge a main (lo autoriza el Director). Migraciones nuevas: 0011 y 0012.
-- Desde el 2026-12-27 rige D-71: Seguridad y QA auditan una sola vez al final (etapas 8 y 9). La etapa 9 NO empieza hasta que el Director lo indique.
-- main = `b1f12ef`.
+**Etapa 9: panel de super-admin (sin pagos)**, rama `etapa-9/super-admin` (desde main `34d83ab`, merge de la etapa 8) en el worktree `BENi-wt-backend`. Flujo D-71: PO -> contrato -> Backend -> Frontend; sin Seguridad ni QA en esta etapa. Además: tira de días en celular, QA8-06, "Ver ficha" pegado y la guía (2FA con QR).
+- La PC del Director corre la etapa 8 en 3100/5435: no tocar.
 
 ## Para la revisión final (D-71)
 **No se publica ni se cargan datos reales de clientes antes de esta revisión.**
@@ -24,7 +23,7 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
   - D-58: SEG-E7-03 (largo mínimo de `CRON_SECRET`) y SEG-E7-04 (remitente y "responder a"), antes de desplegar.
   - D-49 (CSP completa), D-50 (proxy y CGNAT), I15 (cabeceras privadas en `/ingresar/restablecer`), cookie Secure, `btree_gist` en el hosting, caché con varias instancias, cron programado (D-53), dominio.
   - D-59: `npm audit` con 4 moderadas de `drizzle-kit`/`esbuild` (herramientas de desarrollo).
-- Etapa 9: todo (todavía no construida).
+- Etapa 9: todo (en construcción; se audita en la ronda final).
 - Limpieza pendiente (la hace una persona; a Backend se lo frenó el control de permisos): contenedores detenidos `beni-be-hc1` a `beni-be-hc5` con sus volúmenes de prueba. Desde el worktree: `docker compose -p beni-be-hc1 down -v` (y 2 a 5).
 
 ## Puertos y bases
