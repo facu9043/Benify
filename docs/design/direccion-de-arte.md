@@ -214,3 +214,30 @@ Otros cambios de tokens que habrá que llevar a `globals.css` cuando se apruebe:
 20. **Super-admin:** la prueba vencida se muestra como "Prueba vencida" con la aclaración de que no bloquea; la extensión gratuita se registra siempre como "Cortesía · sin pago". El botón "Suspender" queda visible; su efecto depende de la pregunta K.
 21. **Pantallas sin marca** para la dirección inexistente y el link inválido.
 22. **Sin 3D, animación mínima** (fundido de 200 ms entre pasos) y movimiento reducido respetado.
+
+## 11. Campanita de avisos: excepción a la paleta monocromática (DIR-16, revisión v1)
+
+**Alcance.** Vale **solo** para la campanita del panel del dueño: el botón, la lista (hoja en celular, panel desplegable en escritorio) y su resumen. El resto del panel y el super-admin siguen neutros (§2). El contador de la campana también es neutro: píldora tinta con texto blanco (18,97:1), no rojo, porque "hay avisos" no es una alarma.
+
+**Regla.** Cada tipo lleva color, ícono propio y una etiqueta escrita ("RESERVA NUEVA", "EMAIL SIN ENVIAR"…). El color nunca es la única señal: si se quitara, el ícono y la etiqueta dicen lo mismo. El rojo es solo para lo negativo o urgente, y esos tres tipos se distinguen entre sí por ícono y texto. El "sin leer" se marca con punto tinta, texto en peso 500 y el texto oculto ", sin leer"; no con color.
+
+**Dónde se usa el color.** Texto de la etiqueta (12 px, 600, mayúsculas) sobre paper, ícono Lucide sobre un cuadrado con el tinte del tipo y el ícono de cada línea del resumen (sobre surface-alt). El texto del aviso va siempre en tinta.
+
+| Tipo | Etiqueta | Ícono Lucide | Color | Tinte | Texto/paper | Texto/surface-alt | Ícono/tinte |
+|---|---|---|---|---|---|---|---|
+| `turno_reservado` | Reserva nueva | `calendar-plus` | `#15803d` | `#ecfdf3` | 5,02 | 4,81 | 4,76 |
+| `turno_reprogramado_cliente` | Cambio de horario | `calendar-clock` | `#b45309` | `#fff7e6` | 5,02 | 4,81 | 4,71 |
+| `turno_cancelado_cliente` | Canceló el cliente | `calendar-x-2` | `#c4000a` | `#fff0f0` | 6,27 | 6,00 | 5,66 |
+| `email_no_enviado` | Email sin enviar | `mail-x` | `#c4000a` | `#fff0f0` | 6,27 | 6,00 | 5,66 |
+| `negocio_suspendido` | Negocio suspendido | `octagon-pause` | `#c4000a` | `#fff0f0` | 6,27 | 6,00 | 5,66 |
+| `negocio_reactivado` | Negocio activo | `circle-play` | `#0f766e` | `#e8faf7` | 5,47 | 5,24 | 5,07 |
+| `prueba_extendida` | Prueba extendida / Vencimiento extendido | `hourglass` | `#6d28d9` | `#f3efff` | 7,10 | 6,81 | 6,29 |
+| `profesional_se_unio` | Equipo | `user-plus` | `#1d4ed8` | `#ecf2ff` | 6,70 | 6,42 | 5,97 |
+
+- Contraste medido con `wcagContrast` de culori 4.0.2 (el paquete del proyecto). Todo pasa AA para texto normal (4,5:1), también el ícono sobre su tinte (para íconos alcanzaba 3:1). Lo comprueba `src/ui/avisos.test.ts` ("paleta de la campanita"), que además verifica que `globals.css` tenga los mismos valores que `TONOS` en `src/ui/avisos.ts`.
+- El rojo de la campanita es `#c4000a` (el mismo del hover del botón destructivo), no `#e7000b`: sobre el tinte rosado `#e7000b` daba menos de 4,5:1. Los errores del resto de la app no cambian.
+- Los cinco colores no rojos son distintos entre sí y ninguno es rojo; verde = reserva, ámbar = cambio de horario, verde azulado = negocio activo, violeta = extensión, azul = equipo.
+- Movimiento: la hoja sube como el detalle del turno; en escritorio el panel aparece con el fundido de 200 ms (`entrar`). Sin movimiento con `prefers-reduced-motion`.
+- En escritorio la campana necesita una cabecera: una franja sin fondo arriba del contenido, con la campana sola a la derecha (borde `#8a8a8a` sobre paper, como `.btn--borde`). El profesional no la ve, así que para él no aparece la franja.
+
+Textos y destinos: `src/ui/avisos.ts` (todos **[A CONFIRMAR]**). Capturas a 375 y 1280: `docs/design/capturas-app/campanita-*.png`.
