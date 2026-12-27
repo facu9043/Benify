@@ -81,7 +81,7 @@ describe("creación del aviso (§A.2)", () => {
     const rows = await rowsOf(owner.businessId);
     const audit = await auditIds(owner.businessId);
     expect(rows.map((r) => [r.kind, r.data, r.source_key, r.read_at])).toEqual([
-      ["prueba_extendida", { newEnd: result.currentEnd }, `audit:${audit[0]}`, null],
+      ["prueba_extendida", { newEnd: result.currentEnd, trial: true }, `audit:${audit[0]}`, null],
       ["negocio_suspendido", {}, `audit:${audit[1]}`, null],
       ["negocio_reactivado", {}, `audit:${audit[2]}`, null],
     ]);
@@ -138,10 +138,11 @@ describe("API de la campanita (§A.3)", () => {
     expect(res.response.headers.get("cache-control")).toBe("private, no-store");
     expect(res.json).toEqual({
       items: [
-        { id: expect.any(String), kind: "negocio_suspendido", createdAt: expect.stringMatching(/-03:00$/), readAt: null, data: {} },
-        { id: expect.any(String), kind: "prueba_extendida", createdAt: expect.any(String), readAt: null, data: { newEnd: result.currentEnd } },
-      ],
+        { kind: "negocio_suspendido", createdAt: expect.stringMatching(/-03:00$/), readAt: null, data: {} },
+        { kind: "prueba_extendida", createdAt: expect.any(String), readAt: null, data: { newEnd: result.currentEnd, trial: true } },
+      ].map((item) => ({ id: expect.any(String), ...item, appointment: null, professional: null })),
       unread: 2,
+      unreadByKind: expect.objectContaining({ negocio_suspendido: 1, prueba_extendida: 1, turno_reservado: 0 }),
       hasMore: false,
     });
     const count = await unread(owner.cookie);
@@ -247,7 +248,8 @@ describe("API de la campanita (§A.3)", () => {
         expect(res.response.headers.get("cache-control")).toBe("private, no-store");
       }
     }
-    expect((await unread(owner.cookie)).json).toEqual({ unread: 1 });
+    // El sembrado y el de la invitación aceptada: nadie los marcó.
+    expect((await unread(owner.cookie)).json).toEqual({ unread: 2 });
   });
 
   it("un dueño de dos negocios ve solo los del activo; ids del otro no se tocan y como cursor dan 404", async () => {
