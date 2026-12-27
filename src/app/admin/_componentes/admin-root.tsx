@@ -112,20 +112,28 @@ export const NOT_FOUND_TITLE = "No encontramos este negocio · BENi";
 const NAV = [
   { href: "/admin", label: "Pedidos de acceso", titulo: "Pedidos de acceso · BENi" },
   { href: "/admin/invitaciones", label: "Invitaciones", titulo: "Invitaciones · BENi" },
+  { href: "/admin/negocios", label: "Negocios", titulo: "Negocios · BENi" },
+  { href: "/admin/auditoria", label: "Auditoría", titulo: "Auditoría · BENi" },
 ];
+
+/** La sección del menú que contiene la ruta: el detalle de un negocio queda dentro de "Negocios". */
+function seccionDe(pathname: string) {
+  return NAV.find((item) => item.href === pathname) ?? NAV.find((item) => item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
+}
 
 function tituloDe(kind: State["kind"], pathname: string) {
   if (kind === "not-found") return NOT_FOUND_TITLE;
   if (kind === "setup") return "Verificación en dos pasos · BENi";
-  if (kind === "ready") return NAV.find((item) => item.href === pathname)?.titulo ?? "Administración · BENi";
+  if (kind === "ready") return seccionDe(pathname)?.titulo ?? "Administración · BENi";
   return "BENi";
 }
 
 function AdminNav({ pathname }: { pathname: string }) {
+  const actual = seccionDe(pathname);
   return (
     <nav className="admin-nav" aria-label="Secciones">
       {NAV.map((item) => (
-        <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
+        <Link key={item.href} href={item.href} aria-current={item === actual ? (pathname === item.href ? "page" : "true") : undefined}>
           {item.label}
         </Link>
       ))}

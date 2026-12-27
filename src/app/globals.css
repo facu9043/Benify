@@ -554,7 +554,7 @@
   .admin-cabecera { background: var(--color-surface-alt); border-bottom: 1px solid var(--color-hairline); }
   .admin-cabecera__fila { max-width: 64rem; margin: 0 auto; padding: 0.5rem 1rem 0; display: flex; align-items: center; gap: 0.75rem; min-height: 60px; }
   .admin-cabecera__rol { flex: 1; min-width: 0; }
-  .admin-nav { max-width: 64rem; margin: 0 auto; padding: 0 1rem; display: flex; gap: 0.25rem; overflow-x: auto; }
+  .admin-nav { max-width: 64rem; margin: 0 auto; padding: 0 1rem; display: flex; flex-wrap: wrap; gap: 0 0.25rem; }
   .admin-nav a {
     display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--touch); padding: 0 0.75rem;
     border-bottom: 2px solid transparent; text-decoration: none; color: var(--color-mid-gray); font-weight: 500; white-space: nowrap;
@@ -569,6 +569,66 @@
   .fila-admin__dato { font-size: var(--text-small); color: var(--color-mid-gray); }
   .fila-admin__motivo { white-space: pre-line; overflow-wrap: anywhere; }
   .contador-filtro { font-variant-numeric: tabular-nums; }
+
+  /* Etapa 9: negocios, detalle y auditoría del super-admin. */
+  .admin-nav a[aria-current="true"] { color: var(--color-ink); border-bottom-color: var(--color-ink); }
+  .barra-busqueda { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 0.5rem; align-items: end; }
+  .barra-busqueda .control[type="search"]::-webkit-search-cancel-button { display: none; }
+  .orden-negocios { grid-column: 1 / -1; }
+  .resumen-pagina { color: var(--color-mid-gray); font-variant-numeric: tabular-nums; }
+  .paginado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+  .paginado__botones { display: flex; gap: 0.5rem; }
+
+  .tarjetas-negocio { display: flex; flex-direction: column; gap: 0.75rem; }
+  .tarjeta-negocio {
+    display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 1.25rem; text-decoration: none; color: inherit;
+    background: var(--color-paper); border: 1px solid var(--color-hairline); border-radius: var(--radius-cards); box-shadow: var(--shadow-card);
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+  .tarjeta-negocio:hover { border-color: var(--color-control-border); }
+  .tarjeta-negocio__cab { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.25rem 0.75rem; }
+  .tarjeta-negocio__nombre { font-weight: 600; font-size: var(--text-body-lg); overflow-wrap: anywhere; min-width: 0; }
+  .tarjeta-negocio__vence { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .dato-chico { font-size: var(--text-small); color: var(--color-mid-gray); overflow-wrap: anywhere; }
+
+  .tabla-negocios { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .tabla-negocios th { text-align: left; font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-mid-gray); font-weight: 500; padding: 12px 16px; background: var(--color-surface-alt); border-bottom: 1px solid var(--color-hairline); }
+  .tabla-negocios th[aria-sort] { color: var(--color-ink); }
+  .tabla-negocios td { padding: 12px 16px; vertical-align: top; border-top: 1px solid var(--color-hairline); }
+  .tabla-negocios tbody tr:first-child td { border-top: 0; }
+  .tabla-negocios tbody tr { position: relative; transition: background-color var(--dur-fast) var(--ease-out); }
+  .tabla-negocios tbody tr:hover { background: var(--color-surface-alt); }
+  .tabla-negocios .num-celda { text-align: right; }
+  .tabla-negocios td > * + * { margin-top: 2px; }
+  .enlace-fila { font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+  .enlace-fila:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .enlace-fila::after { content: ""; position: absolute; inset: 0; }
+  .enlace-fila:focus-visible { outline: none; }
+  .enlace-fila:focus-visible::after { outline: 2px solid var(--color-ink); outline-offset: -3px; border-radius: 4px; }
+
+  .volver { display: inline-flex; align-items: center; gap: 0.25rem; min-height: var(--touch); margin-left: -0.25rem; padding-right: 0.5rem; font-weight: 500; text-decoration: none; color: var(--color-mid-gray); }
+  .volver:hover { color: var(--color-ink); }
+  .detalle-negocio { display: grid; gap: 1rem; }
+  .bloque-admin > h2 { font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-mid-gray); font-weight: 500; margin-bottom: 0.75rem; }
+  .cifra { font-size: var(--text-heading); font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .lista-datos { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
+  .lista-datos > div { display: grid; grid-template-columns: minmax(7.5rem, 38%) minmax(0, 1fr); gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--color-hairline); }
+  .lista-datos > div:first-child { border-top: 0; padding-top: 0; }
+  .lista-datos dt { color: var(--color-mid-gray); }
+  .lista-datos dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .sin-cargar { color: var(--color-mid-gray); font-style: italic; }
+  .acciones-admin { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+  .cambio { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font-variant-numeric: tabular-nums; }
+  .cambio .icono { width: 16px; height: 16px; color: var(--color-mid-gray); }
+  .vista-previa { padding: 0.875rem 1rem; border-radius: var(--radius-nested); background: var(--color-surface-alt); border: 1px solid var(--color-hairline); font-variant-numeric: tabular-nums; }
+  .efectos { display: flex; flex-direction: column; gap: 0.5rem; padding-left: 1.25rem; list-style: disc; }
+  .dialogo--ancho { width: min(32rem, calc(100% - 2rem)); }
+
+  .filtros-auditoria { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filtros-auditoria > .campo:nth-child(-n + 2) { grid-column: 1 / -1; }
+  .movimiento { display: grid; gap: 0.5rem; padding: 1rem 1.25rem; min-width: 0; }
+  .movimiento__que { font-weight: 600; }
+  .movimiento__motivo { white-space: pre-line; overflow-wrap: anywhere; }
 
   .dialogo {
     width: min(28rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.5rem;
@@ -758,6 +818,13 @@
     .solo-movil { display: none !important; }
   }
   @media (min-width: 768px) {
+    .barra-busqueda { grid-template-columns: minmax(0, 1fr) auto minmax(12rem, 14rem); }
+    .orden-negocios { grid-column: auto; }
+    .detalle-negocio { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+    .detalle-negocio > .bloque-ancho { grid-column: 1 / -1; }
+    .filtros-auditoria { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.8fr); align-items: end; }
+    .filtros-auditoria > .campo:nth-child(-n + 2) { grid-column: auto; }
+    .movimiento { grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.5rem; align-items: start; }
     .fila-admin { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(12rem, auto); align-items: start; column-gap: 1.5rem; }
     .fila-admin__acciones { justify-content: flex-end; }
   }
