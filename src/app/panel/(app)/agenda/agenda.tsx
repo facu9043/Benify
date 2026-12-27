@@ -251,7 +251,7 @@ function TarjetaTurno({
       onClick={abrirSinRecargar(onAbrir, turno.id)}
     >
       <span className="turno__fila">
-        <span className="turno__horas">{compacta ? horaDe(turno.startsAt) : horarioEnDia(dia, turno)}</span>{" "}
+        <span className="turno__horas">{compacta && minutosEn(dia, turno.startsAt) >= 0 ? horaDe(turno.startsAt) : horarioEnDia(dia, turno)}</span>{" "}
         <EstadoTurno status={turno.status} />
       </span>{" "}
       <span className="turno__cliente">{turno.clientName}</span>{" "}
@@ -346,7 +346,7 @@ function Grilla({
   render,
 }: {
   columnas: ColumnaGrilla[];
-  turnos: { turno: AgendaAppointmentDto; columna: string; desde: number; hasta: number }[];
+  turnos: { clave: string; turno: AgendaAppointmentDto; columna: string; desde: number; hasta: number }[];
   fondos: (FondoColumna & { columna: string })[];
   rango: [number, number];
   ahora: number | null;
@@ -359,7 +359,7 @@ function Grilla({
   const claves = columnas.map((c) => c.clave);
   const modelo = armarGrilla(
     claves,
-    turnos.map((t) => ({ id: t.turno.id, columna: t.columna, desde: t.desde, hasta: t.hasta })),
+    turnos.map((t) => ({ id: t.clave, columna: t.columna, desde: t.desde, hasta: t.hasta })),
     fondos,
     rango,
     ahora,
@@ -429,11 +429,11 @@ function Grilla({
             </div>
           );
         })}
-        {turnos.map(({ turno, columna }) => {
-          const u = modelo.piezas.get(turno.id)!;
+        {turnos.map(({ clave, turno, columna }) => {
+          const u = modelo.piezas.get(clave)!;
           return (
             <div
-              key={turno.id}
+              key={clave}
               className="grid min-w-0"
               style={{ gridRow: `${fila(u.fila)} / span ${u.filas}`, gridColumn: `${inicio.get(columna)! + u.carril} / span ${u.ancho}`, zIndex: 1 }}
             >
@@ -562,7 +562,10 @@ function VistaDia({
 
       <div className="solo-escritorio">
         {enGrilla.length === 0 ? (
-          <EstadoVacio texto={textoVacio} nuevo={nuevo} />
+          <>
+            <ListaBloqueos bloqueos={bloqueosLista} nombre={nombre} conProfesional={varios && !filtro} />
+            <EstadoVacio texto={textoVacio} nuevo={nuevo} />
+          </>
         ) : (
           <>
             <Grilla
@@ -583,7 +586,7 @@ function VistaDia({
                   </>
                 ),
               }))}
-              turnos={enGrilla.map((t) => ({ turno: t, columna: t.professionalId, desde: minutosEn(dia, t.startsAt), hasta: minutosEn(dia, t.endsAt) }))}
+              turnos={enGrilla.map((t) => ({ clave: t.id, turno: t, columna: t.professionalId, desde: minutosEn(dia, t.startsAt), hasta: minutosEn(dia, t.endsAt) }))}
               fondos={fondos}
               rango={rango}
               ahora={ahoraMin}
@@ -608,29 +611,16 @@ function VistaDia({
             </button>
             {pros.map((p) => (
               <button key={p.id} type="button" className="chip-filtro" aria-pressed={filtro === p.id} onClick={() => ir({ pro: p.id }, true)}>
-                {p.displayName} <span className="chip-cuenta">{delDia.filter((t) => t.professionalId === p.id).length}</span>
+                {p.displayName} <span className="chip-cuenta">{p.active ? delDia.filter((t) => t.professionalId === p.id).length : "Inactivo"}</span>
               </button>
             ))}
           </div>
         ) : null}
+        <ListaBloqueos bloqueos={bloqueosLista} nombre={nombre} conProfesional={varios && !filtro} />
         {lista.length === 0 ? (
           <EstadoVacio texto={textoVacio} nuevo={nuevo} />
         ) : (
           <>
-            {bloqueosLista.length > 0 ? (
-              <ul className="mt-3 flex flex-col gap-2" aria-label="Bloqueos del día">
-                {bloqueosLista.map((b) => (
-                  <li key={b.id} className="bloqueo">
-                    <Icono icon={Lock} small />
-                    <span>
-                      {b.desde > 0 ? `${aHora(b.desde)} · ` : ""}
-                      {textoFondo(b, true)}
-                      {varios && !filtro && b.pro ? ` · ${nombre.get(b.pro) ?? ""}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
             <ol className="agenda-lista mt-3">
               {lista.map((t, i) => (
                 <ItemConAhora key={t.id} mostrarAhora={i === ahoraEnLista} hora={horaDe(ahora)}>
@@ -668,6 +658,32 @@ function VistaDia({
         </section>
       ) : null}
     </>
+  );
+}
+
+function ListaBloqueos({
+  bloqueos,
+  nombre,
+  conProfesional,
+}: {
+  bloqueos: (FondoColumna & { pro: string | null })[];
+  nombre: Map<string, string>;
+  conProfesional: boolean;
+}) {
+  if (bloqueos.length === 0) return null;
+  return (
+    <ul className="mt-3 flex flex-col gap-2" aria-label="Bloqueos del día">
+      {bloqueos.map((b) => (
+        <li key={b.id} className="bloqueo">
+          <Icono icon={Lock} small />
+          <span>
+            {b.desde > 0 ? `${aHora(b.desde)} · ` : ""}
+            {textoFondo(b, b.hasta < 1440)}
+            {conProfesional && b.pro ? ` · ${nombre.get(b.pro) ?? ""}` : ""}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -710,17 +726,18 @@ function VistaSemana({
   const deEste = (t: AgendaAppointmentDto) => t.professionalId === pro.id;
   const activos = datos.appointments.filter(deEste);
   const { enLugar } = separarCancelados(activos, datos.cancelled.filter(deEste));
-  const turnos = [...activos, ...enLugar].filter((t) => dias.includes(diaDe(t.startsAt)));
-  const porDia = (d: string) => turnos.filter((t) => diaDe(t.startsAt) === d).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const tocaDia = (t: AgendaAppointmentDto, d: string) => minutosEn(d, t.endsAt) > 0 && minutosEn(d, t.startsAt) < 1440;
+  const turnos = [...activos, ...enLugar].filter((t) => dias.some((d) => tocaDia(t, d)));
+  const porDia = (d: string) => turnos.filter((t) => tocaDia(t, d)).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const piezas = dias.flatMap((d) =>
+    porDia(d).map((t) => ({ clave: `${t.id}-${d}`, turno: t, columna: d, desde: minutosEn(d, t.startsAt), hasta: minutosEn(d, t.endsAt) })),
+  );
 
   const tramos = dias.map((d) => ({ d, tramos: tramosDeAtencion(datos.workingHours, pro.id, d) }));
   const bloqueos = dias.flatMap((d) => bloqueosDe(datos.timeOff, pro.id, d).map((b) => ({ ...b, id: `${b.id}-${d}`, columna: d })));
   const rango = rangoHoras([
     ...tramos.flatMap((t) => t.tramos),
-    ...turnos.map((t) => {
-      const d = diaDe(t.startsAt);
-      return { desde: minutosEn(d, t.startsAt), hasta: Math.min(1440, minutosEn(d, t.endsAt)) };
-    }),
+    ...piezas.map((p) => ({ desde: Math.max(0, p.desde), hasta: Math.min(1440, p.hasta) })),
   ]);
   const fondos = [
     ...tramos.flatMap((t) =>
@@ -737,7 +754,7 @@ function VistaSemana({
         <div className="chips-filtro mb-3" role="group" aria-label="Profesional">
           {pros.map((p) => (
             <button key={p.id} type="button" className="chip-filtro" aria-pressed={p.id === pro.id} onClick={() => ir({ pro: p.id }, true)}>
-              {p.displayName} <span className="chip-cuenta">{cuenta(p.id)}</span>
+              {p.displayName} <span className="chip-cuenta">{p.active ? cuenta(p.id) : "Inactivo"}</span>
             </button>
           ))}
         </div>
@@ -756,10 +773,7 @@ function VistaSemana({
               </>
             ),
           }))}
-          turnos={turnos.map((t) => {
-            const d = diaDe(t.startsAt);
-            return { turno: t, columna: d, desde: minutosEn(d, t.startsAt), hasta: minutosEn(d, t.endsAt) };
-          })}
+          turnos={piezas}
           fondos={fondos}
           rango={rango}
           ahora={ahoraMin}
@@ -776,7 +790,7 @@ function VistaSemana({
         <ol className="pila">
           {dias.map((d) => {
             const delDia = porDia(d);
-            const activosDia = delDia.filter((t) => !esCancelado(t.status));
+            const activosDia = delDia.filter((t) => !esCancelado(t.status) && empiezaEn(d, t));
             const atiende = tramosDeAtencion(datos.workingHours, pro.id, d).length > 0;
             return (
               <li key={d}>
@@ -792,7 +806,7 @@ function VistaSemana({
                       {delDia
                         .map(
                           (t) =>
-                            `${horaDe(t.startsAt)} ${t.clientName}${t.status === "cancelado_por_cliente" ? " (canceló)" : t.status === "cancelado_por_negocio" ? " (cancelado)" : ""}`,
+                            `${minutosEn(d, t.startsAt) < 0 ? "00:00" : horaDe(t.startsAt)} ${t.clientName}${t.status === "cancelado_por_cliente" ? " (canceló)" : t.status === "cancelado_por_negocio" ? " (cancelado)" : ""}`,
                         )
                         .join(" · ")}
                     </span>

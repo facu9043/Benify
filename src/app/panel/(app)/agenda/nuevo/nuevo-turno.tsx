@@ -35,7 +35,7 @@ const pareceTelefono = (texto: string) => /^[\d\s()+.-]{6,}$/.test(texto.trim())
  * pregunta y repite el pedido con la confirmación (`canConfirm`). Lo escrito se conserva ante cualquier error.
  */
 export function NuevoTurno() {
-  const { isOwner, readOnly } = usePanel();
+  const { isOwner, readOnly, refresh } = usePanel();
   const router = useRouter();
   const search = useSearchParams();
   const [intento, setIntento] = useState(0);
@@ -141,6 +141,7 @@ export function NuevoTurno() {
       if (p.tipo === "error" && p.campos) setCampos(camposDelServidor(p.campos));
       setProblema(p.tipo === "cambiado" ? { tipo: "error", mensaje: "No pudimos guardar. Probá de nuevo." } : p);
       setEnviando(false);
+      if (p.tipo === "solo-lectura") await refresh();
     }
   };
 
@@ -150,6 +151,13 @@ export function NuevoTurno() {
     return (
       <>
         <Encabezado titulo="Nuevo turno" />
+        {problema?.tipo === "solo-lectura" ? (
+          <div className="mb-4">
+            <Aviso tipo="error" role="alert">
+              {problema.mensaje}
+            </Aviso>
+          </div>
+        ) : null}
         <Link className="btn btn--borde" href={volver}>
           <Icono icon={ArrowLeft} />
           Volver a la agenda
