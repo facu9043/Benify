@@ -4,8 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgendaDto } from "@/contracts/agenda";
 import { api, ApiError, generalMessage } from "@/ui/api";
 import { diaDe } from "@/ui/reserva";
-
-export const REFRESCO_MS = 60_000;
+import { useRefresco } from "@/ui/use-refresco";
 
 type Estado =
   | { tipo: "cargando" }
@@ -51,19 +50,9 @@ export function useAgenda(ruta: string) {
     void pedir(false);
   }, [ruta, pedir]);
 
-  useEffect(() => {
-    const refrescar = () => {
-      if (document.visibilityState === "visible") void pedir(true);
-    };
-    const reloj = window.setInterval(refrescar, REFRESCO_MS);
-    document.addEventListener("visibilitychange", refrescar);
-    return () => {
-      window.clearInterval(reloj);
-      document.removeEventListener("visibilitychange", refrescar);
-    };
-  }, [pedir]);
-
   const recargar = useCallback(() => void pedir(true), [pedir]);
+  useRefresco(recargar);
+
   const reintentar = useCallback(() => {
     setEstado({ tipo: "cargando" });
     void pedir(false);

@@ -118,6 +118,15 @@ export function DetalleTurno({ id, onCerrar, onCambio }: { id: string; onCerrar:
     void pedir();
   }, [pedir]);
 
+  const irAEmails = useRef(search.get("seccion") === "emails");
+  useEffect(() => {
+    if (carga.tipo !== "ok" || !irAEmails.current) return;
+    irAEmails.current = false;
+    const seccion = dialogo.current?.querySelector<HTMLElement>("#emails-turno");
+    seccion?.scrollIntoView({ block: "start" });
+    seccion?.focus({ preventScroll: true });
+  }, [carga.tipo]);
+
   const volverAVer = () => {
     setModo("ver");
     titulo.current?.focus();
@@ -422,7 +431,9 @@ function VerTurno({
       ) : null}
 
       <section className="hoja__seccion" aria-labelledby="emails-turno">
-        <h3 id="emails-turno">Emails al cliente</h3>
+        <h3 id="emails-turno" tabIndex={-1} className="outline-none">
+          Emails al cliente
+        </h3>
         {turno.notifications.length === 0 ? (
           <p className="t-muted mt-1">{!c.email && !borrado ? "Sin email: avisale vos." : "No hay emails para este turno."}</p>
         ) : (

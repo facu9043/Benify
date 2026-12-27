@@ -22,6 +22,7 @@ import { authApi } from "@/ui/auth";
 import { Aviso, Icono } from "@/ui/components";
 import { Escribinos } from "@/ui/soporte";
 import { initials } from "@/ui/format";
+import { Campanita } from "./campanita";
 import { usePanel } from "./panel-context";
 
 interface NavItem {
@@ -137,12 +138,13 @@ export function PanelShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <header className="app-cabecera">
-        <span className="avatar avatar--neutro avatar--cuadrado h-8 w-8 text-caption" aria-hidden="true">
+      <header className={`app-cabecera${isOwner ? " app-cabecera--avisos" : ""}`}>
+        <span className="avatar avatar--neutro avatar--cuadrado solo-movil h-8 w-8 text-caption" aria-hidden="true">
           {initials(membership.businessName)}
         </span>
-        <span className="titulo">{membership.businessName}</span>
-        <Link className="btn btn--icono btn--sec" href="/panel/mas" aria-label="Más opciones" aria-current={enMas ? "page" : undefined}>
+        <span className="titulo solo-movil">{membership.businessName}</span>
+        {isOwner ? <Campanita key={membership.businessId} /> : null}
+        <Link className="btn btn--icono btn--sec solo-movil" href="/panel/mas" aria-label="Más opciones" aria-current={enMas ? "page" : undefined}>
           <Icono icon={Menu} />
         </Link>
       </header>

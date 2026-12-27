@@ -828,6 +828,83 @@
     .fila-admin { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(12rem, auto); align-items: start; column-gap: 1.5rem; }
     .fila-admin__acciones { justify-content: flex-end; }
   }
+  /*
+    Campanita (DIR-16, direccion-de-arte.md §11): unica excepcion a la paleta monocromatica, limitada al
+    boton, la lista y su resumen. Color e icono por tipo, siempre con texto; el rojo solo para lo negativo.
+    Los valores salen de TONOS en src/ui/avisos.ts (un test compara los dos).
+  */
+  .campana { position: relative; }
+  .campana__contador {
+    position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; padding: 0 5px;
+    display: grid; place-items: center; border-radius: var(--radius-pill);
+    background: var(--color-ink); color: #fafafa; font-size: 11px; font-weight: 600; line-height: 1;
+    box-shadow: 0 0 0 2px var(--color-surface-alt);
+  }
+  .aviso-tipo--turno_reservado { --aviso: #15803d; --aviso-tinte: #ecfdf3; }
+  .aviso-tipo--turno_reprogramado_cliente { --aviso: #b45309; --aviso-tinte: #fff7e6; }
+  .aviso-tipo--turno_cancelado_cliente { --aviso: #c4000a; --aviso-tinte: #fff0f0; }
+  .aviso-tipo--email_no_enviado { --aviso: #c4000a; --aviso-tinte: #fff0f0; }
+  .aviso-tipo--negocio_suspendido { --aviso: #c4000a; --aviso-tinte: #fff0f0; }
+  .aviso-tipo--negocio_reactivado { --aviso: #0f766e; --aviso-tinte: #e8faf7; }
+  .aviso-tipo--prueba_extendida { --aviso: #6d28d9; --aviso-tinte: #f3efff; }
+  .aviso-tipo--profesional_se_unio { --aviso: #1d4ed8; --aviso-tinte: #ecf2ff; }
+
+  .hoja__seccion > h3[tabindex] { scroll-margin-top: 72px; }
+  .hoja.avisos { background: var(--color-paper); }
+  .avisos .hoja__cab { flex-wrap: wrap; row-gap: 0.25rem; }
+  .avisos__todos { min-height: var(--touch); padding: 0 0.875rem; }
+  .avisos__cuerpo { padding: 0.5rem 0 calc(1rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.5rem; }
+  .avisos__cuerpo > .estado, .avisos__cuerpo > [role="status"]:not(.sr-only), .avisos__cuerpo > .aviso, .avisos__cuerpo > .btn { margin: 0.5rem 1.25rem; width: auto; }
+  .avisos__dia > h3 { padding: 0.75rem 1.25rem 0.25rem; }
+  .avisos__resumen { margin: 0.5rem 1.25rem 0; padding: 0.75rem 1rem; border-radius: 18px; background: var(--color-surface-alt); border: 1px solid var(--color-hairline); }
+  .avisos__resumen ul { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; margin-top: 0.375rem; }
+  .avisos__resumen li { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--color-ink); }
+  .avisos__resumen li .icono { color: var(--aviso); }
+
+  .aviso-item { position: relative; }
+  .aviso-item + .aviso-item { border-top: 1px solid var(--color-hairline); }
+  .aviso-item__accion {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) 10px; gap: 0 0.875rem; align-items: start;
+    width: 100%; min-height: 64px; padding: 0.875rem 1.25rem; text-align: left; text-decoration: none; color: inherit;
+    background: transparent; border: 0; font: inherit;
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+  a.aviso-item__accion:hover, button.aviso-item__accion:hover { background: var(--color-surface-alt); }
+  .aviso-item__accion:focus-visible { outline-offset: -3px; border-radius: 14px; }
+  .aviso-item__icono {
+    display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+    background: var(--aviso-tinte); color: var(--aviso); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--aviso) 18%, transparent);
+  }
+  .aviso-item__cuerpo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .aviso-item__tipo { font-size: var(--text-caption); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--aviso); }
+  .aviso-item__texto { color: var(--color-ink-soft); overflow-wrap: anywhere; }
+  .aviso-item--nuevo .aviso-item__texto { color: var(--color-ink); font-weight: 500; }
+  .aviso-item__hora { font-size: var(--text-small); color: var(--color-mid-gray); }
+  .aviso-item__punto { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--color-ink); }
+  .aviso-item__extra { padding: 0 1.25rem 0.875rem calc(1.25rem + 40px + 0.875rem); font-size: var(--text-body); }
+
+  @media (min-width: 1024px) {
+    .app { grid-template-rows: auto 1fr; }
+    .app-lateral { grid-row: 1 / span 2; }
+    .app-cuerpo { grid-column: 2; }
+    .app-cabecera.app-cabecera--avisos {
+      display: flex; grid-column: 2; justify-content: flex-end; position: static; min-height: 0;
+      max-width: 1280px; padding: 0.75rem 2rem 0; background: transparent; border: 0;
+    }
+    .app-cabecera--avisos .campana { background: var(--color-paper); border-color: var(--color-control-border); }
+    .app-cabecera--avisos .campana:hover { background: var(--color-canvas); }
+    .app-cabecera--avisos .campana__contador { box-shadow: 0 0 0 2px var(--color-canvas); }
+    .app-cabecera--avisos + .app-cuerpo { padding-top: 0.5rem; }
+    .hoja.avisos {
+      inset: 64px 2rem auto auto; width: 26rem; height: auto; max-height: calc(100dvh - 88px);
+      border-radius: 24px; box-shadow: 0 12px 32px rgb(10 10 10 / 0.14), 0 0 0 1px var(--color-hairline);
+    }
+    .hoja.avisos::backdrop { background: rgb(10 10 10 / 0.08); }
+  }
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .hoja.avisos[open] { animation: entrar var(--dur-base) var(--ease-out); }
+  }
+
   @media (max-width: 1023.98px) { .solo-escritorio { display: none !important; } }
   /* Decisión del Director (b): en la página pública los campos van en 16px en todos los anchos. */
   .publica .control { font-size: var(--text-body-lg); }
