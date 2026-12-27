@@ -124,7 +124,7 @@ ALTER TABLE appointment ADD CONSTRAINT appointment_no_overlap
   EXCLUDE USING gist (
     professional_id WITH =,
     tstzrange(starts_at, occupied_until, '[)') WITH &&
-  ) WHERE (status IN ('confirmado', 'asistio', 'no_vino'));  -- D-66, migración 0011
+  ) WHERE (status IN ('confirmado', 'asistio'));  -- D-66, migración 0012 (no_vino libera el horario)
 ```
 Los estados que ocupan son los de `OCCUPYING_STATUSES` (`src/domain/appointment-status.ts`); una prueba compara la restricción con esa lista.
 El fin de un turno puede coincidir con el inicio del siguiente (rango semiabierto). La violación (`SQLSTATE 23P01`) se traduce al error `SLOT_TAKEN`.

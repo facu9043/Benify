@@ -24,6 +24,15 @@ Para el formulario de turno manual: `GET /panel/services` (con `professionalIds`
 
 Comunes: `401`, `403 FORBIDDEN` (rol, o turno de otro profesional), `403 READ_ONLY` (suspendido), `404` (otro negocio o inexistente), `400`/`422 VALIDATION_ERROR` (`fields`), `429` (reenviar: 3 por turno en 24 h; cancelar en lote: 10 por usuario y hora). Toda mutación lleva `Content-Type: application/json` y `Origin` propio.
 
+## Cambios tras la revisión (BE-1 y BE-2)
+
+- **"No vino" libera el horario** (D-66 ajustada, migración 0012). Ocupan solo `confirmado` y `asistio`. En la agenda un turno `no_vino` sigue viniendo en `appointments` y puede quedar **superpuesto** con otro cargado después en ese hueco: la pantalla tiene que mostrar los dos.
+- `POST …/attendance`: si el turno está en `no_vino` y el horario ya tiene otro turno, pasar a `asistio` o a `null` responde `409 SLOT_TAKEN` (`conflict: null`) y no cambia nada:
+  ```json
+  {"conflict":null,"error":{"code":"SLOT_TAKEN","message":"Ese horario ya tiene otro turno: no se puede cambiar la marca de este."}}
+  ```
+- `POST /api/v1/manage/{token}/reschedule` exige `expectedStartsAt` y puede responder `409 APPOINTMENT_CHANGED` (detalle y ejemplos en `etapa-7-implementacion.md`). Sin el campo: `400` con `fields.expectedStartsAt`.
+
 ## Qué tiene que hacer la pantalla
 
 - Mandar la `version` del turno que se está mostrando. Ante `409 APPOINTMENT_CHANGED`, mostrar el mensaje y volver a pedir el detalle (no se mandó ningún email).

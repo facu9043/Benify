@@ -65,3 +65,29 @@ devuelven 40P01 (deadlock) en vez de 23P01. Sigue entrando exactamente 1.
 Con la restricción nueva, registrando los códigos: 3 corridas -> 2 fallan con 19 x 40P01, 1 pasa.
 Con la restricción anterior (status = 'confirmado', 0011 editada solo para la prueba y restaurada):
 6 corridas -> 4 fallan, 2 pasan. No la causa D-66. La app no inserta turnos sin el candado por negocio.
+
+== Ajustes BE-1 / BE-2 (2026-12-26)
+-- npm run db:migrate sobre la base local beni (estaba en 0011) y restricción resultante
+  line: '207',
+  routine: 'transformCreateStmt'
+}
+Migraciones aplicadas
+EXCLUDE USING gist (professional_id WITH =, tstzrange(starts_at, occupied_until, '[)'::text) WITH &&) WHERE ((status = ANY (ARRAY['confirmado'::appointment_status, 'asistio'::appointment_status])))
+-- lint
+
+> beni@0.1.0 lint
+> eslint
+
+-- typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+-- npm test
+ Test Files  21 passed (21)
+      Tests  284 passed (284)
+-- npm run test:db (corrida completa)
+ Test Files  21 passed (21)
+      Tests  597 passed (597)   Duration 405.92s
+-- npm run build: terminó bien (salida completa de rutas, sin errores)
+-- E2E no corridos: tests/e2e (QA) y /gestion todavía no mandan expectedStartsAt

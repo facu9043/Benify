@@ -11,7 +11,7 @@ Sin sesión. Todas las respuestas van con `Cache-Control: no-store`. Errores con
 | `GET /api/v1/manage/{token}` | — | `ManageViewDto` | 404, 429 | 60/min por IP (compartido con availability) |
 | `GET /api/v1/manage/{token}/availability` | `from=AAAA-MM-DD&days=1..14` | `AvailabilityDto` | 400, 404, 409, 429 | ídem |
 | `POST /api/v1/manage/{token}/cancel` | `{ "reason"?: string \| null }` (≤ 200, admite saltos de línea) | `ManageViewDto` | 400, 403 (Origin), 404, 409, 415, 429 | 30/min por IP, 10/hora por link y 10/hora por turno (compartidos con reschedule) |
-| `POST /api/v1/manage/{token}/reschedule` | `{ "startsAt": ISO con offset, "professionalId": uuid \| "any" }` | `ManageRescheduledDto` | 400, 403, 404, 409, 415, 422, 429 | ídem |
+| `POST /api/v1/manage/{token}/reschedule` | `{ "startsAt": ISO con offset, "expectedStartsAt": ISO con offset, "professionalId": uuid \| "any" }` | `ManageRescheduledDto` | 400, 403, 404, 409, 415, 422, 429 | ídem |
 | `POST /api/cron/notifications` | `Authorization: Bearer CRON_SECRET` | `{ processed, sent, failed, skipped }` | 401 | — |
 
 Permisos: el token es la única credencial y da acceso a un solo turno.
@@ -35,7 +35,7 @@ Permisos: el token es la única credencial y da acceso a un solo turno.
 }
 ```
 
-`POST …/reschedule` con `{"startsAt":"2027-01-05T18:30:00.000-03:00","professionalId":"any"}`: el mismo cuerpo más
+`POST …/reschedule` con `{"startsAt":"2027-01-05T18:30:00.000-03:00","expectedStartsAt":"2026-12-30T09:00:00.000-03:00","professionalId":"any"}`: el mismo cuerpo más
 ```json
 { "manageUrl": "/gestion/{token de 43 caracteres}", "emailSent": true }
 ```
@@ -48,6 +48,10 @@ Errores:
 409 {"reason":"cancelled","error":{"code":"ACTION_NOT_ALLOWED","message":"Este turno está cancelado."}}
 409 {"availability":{…},"error":{"code":"SLOT_TAKEN","message":"Ese horario ya no está disponible, elegí otro."}}
 ```
+409 al reprogramar, si el turno ya no está en `expectedStartsAt` (no cambia nada ni manda emails):
+```json
+409 {"error":{"code":"APPOINTMENT_CHANGED","message":"Este turno cambió mientras lo mirabas. Revisá los datos y probá de nuevo."}}
+```
 422 al reprogramar: `OUTSIDE_BOOKING_WINDOW`, `OUTSIDE_WORKING_HOURS`, `TOO_MANY_FUTURE_APPOINTMENTS` y `VALIDATION_ERROR` en `fields.professionalId`.
 
 `POST /api/v1/public/{slug}/appointments` agrega `"manageUrl": "/gestion/…"` (`null` en el reintento idempotente).
@@ -55,6 +59,7 @@ Errores:
 ## Para Frontend
 - Después de reprogramar: `history.replaceState` con `manageUrl`. Mostrarlo para copiar si `!appointment.hasEmail || !emailSent`.
 - Con `professionalAuto`, mandar `"any"`; sin él, `appointment.professional.id`.
+- `expectedStartsAt` es obligatorio (BE-2, etapa 8): el `appointment.startsAt` que se está mostrando. Ante `409 APPOINTMENT_CHANGED`, avisar y volver a pedir `GET /manage/{token}`. Si el turno ya está en `startsAt` (reintento), responde `200` aunque `expectedStartsAt` sea el anterior.
 - El mismo horario devuelve `200` sin cambios, con el `manageUrl` del link en uso.
 - `status` puede ser `realizado` (no está en la base: resume `asistio` y `no_vino`).
 - La página `/gestion/[token]` es de Frontend (F15). Las cabeceras ya salen de `next.config.ts` para `/gestion/:path*`.

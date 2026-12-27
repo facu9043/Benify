@@ -114,3 +114,10 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - Falta Frontend (§7), y después Seguridad y QA.
 - Prueba intermitente anterior a esta etapa: `tests/db/schema.test.ts`, "20 inserciones concurrentes" (deadlock 40P01).
 - Procesos (2026-12-26): `next start` en 127.0.0.1:3101 (PID 2828 y 4496), parados; app de E2E en 3130 (la cierra Playwright). `beni-wt-db-1` (5433, bases propias `beni_be_e8` y `beni_be_ex`, borradas) y `beni-wt-db-test-1` (5434) eliminados con `docker compose --profile test down`, volúmenes conservados. No quedó nada levantado. No se tocó el 3100, el 5435 ni el checkout principal.
+
+## Backend, etapa 8: ajustes BE-1 y BE-2 (2026-12-26)
+- Hecho y verificado (lint, typecheck, `npm test`, `test:db` 597/597, build; final de `docs/evidencia/etapa-8-backend.txt`): "No vino" libera el horario (migración 0012), `reschedule` exige `expectedStartsAt`, y la prueba de 20 inserciones acepta `40P01` o `23P01`.
+- Falta Frontend: `/gestion` manda `expectedStartsAt` y maneja `409 APPOINTMENT_CHANGED` (hasta entonces reprogramar desde el link da `400`); la agenda muestra un "No vino" superpuesto con el turno nuevo.
+- Falta QA: `tests/e2e/qa-etapa-7.spec.ts` llama a `reschedule` sin `expectedStartsAt`. E2E no corridos.
+- La base de desarrollo necesita `npm run db:migrate` (0011 y 0012).
+- Procesos: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y eliminados con `docker compose --profile test down`, volúmenes conservados. No se levantó ningún servidor de app. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
