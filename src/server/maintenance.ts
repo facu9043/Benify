@@ -7,6 +7,7 @@ import {
   loginAttempt,
   manageToken,
   notification,
+  ownerNotification,
   rateLimit,
   session,
 } from "./db/schema";
@@ -48,7 +49,8 @@ export const RETENTION_MONTHS = 6;
 
 /**
  * DIR-07: emails ya resueltos y pedidos de acceso descartados de más de 6 meses. Un email de un turno
- * que todavía no terminó se conserva. No toca la auditoría.
+ * que todavía no terminó se conserva. Los avisos al dueño se borran con el mismo plazo, leídos o no.
+ * De la auditoría no se borra nada: de cada pedido que se va se quitan los datos de la persona (DIR-14).
  */
 export async function purgeRetention(now = new Date()) {
   const cutoff = sql`${now.toISOString()}::timestamptz - make_interval(months => ${RETENTION_MONTHS})`;
@@ -66,9 +68,22 @@ export async function purgeRetention(now = new Date()) {
       ),
     )
     .returning({ id: notification.id });
-  const requests = await db
-    .delete(accessRequest)
-    .where(and(eq(accessRequest.status, "descartado"), lt(accessRequest.resolvedAt, cutoff)))
-    .returning({ id: accessRequest.id });
-  return { notificationsDeleted: notifications.length, accessRequestsDeleted: requests.length };
+  const notices = await db
+    .delete(ownerNotification)
+    .where(lt(ownerNotification.createdAt, cutoff))
+    .returning({ id: ownerNotification.id });
+  // Juntos o nada: si la redacción falla, el pedido no se borra y se reintenta en la próxima pasada.
+  const requests = await db.transaction(async (tx) => {
+    const gone = await tx
+      .delete(accessRequest)
+      .where(and(eq(accessRequest.status, "descartado"), lt(accessRequest.resolvedAt, cutoff)))
+      .returning({ id: accessRequest.id });
+    for (const { id } of gone) await tx.execute(sql`select public.redact_access_request_audit(${id}::uuid)`);
+    return gone;
+  });
+  return {
+    notificationsDeleted: notifications.length,
+    ownerNoticesDeleted: notices.length,
+    accessRequestsDeleted: requests.length,
+  };
 }

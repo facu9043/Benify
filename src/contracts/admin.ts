@@ -124,6 +124,8 @@ export interface AuditChangeDto {
   before: AuditSnapshotDto | null;
   after: AuditSnapshotDto | null;
   reason: string | null;
+  /** Los datos de la persona se borraron por antigüedad (DIR-14). Solo viene cuando es así. */
+  redacted?: true;
 }
 
 export interface AuditItemDto extends AuditChangeDto {

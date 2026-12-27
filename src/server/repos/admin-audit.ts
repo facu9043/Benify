@@ -75,8 +75,11 @@ function attempted(targetId: string): AuditSnapshotDto {
   return { method, path: path.join(" ") };
 }
 
+const isRedacted = (value: unknown) => (value as Record<string, unknown> | null)?.redacted === true;
+
 function toChange(row: Row): AuditChangeDto {
   return {
+    ...(isRedacted(row.before) || isRedacted(row.after) ? { redacted: true as const } : {}),
     id: row.id,
     action: row.action,
     at: toZonedIso(row.createdAt, ADMIN_TIME_ZONE),
