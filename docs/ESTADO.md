@@ -3,20 +3,8 @@
 Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
 
 ## Paso actual
-**Etapa 9: panel de super-admin (sin pagos)**, rama `etapa-9/super-admin` (desde main `34d83ab`, merge de la etapa 8) en el worktree `BENi-wt-backend`. Flujo D-71: PO -> contrato -> Backend -> Frontend; sin Seguridad ni QA en esta etapa. Además: tira de días en celular, QA8-06, "Ver ficha" pegado y la guía (2FA con QR).
+**Etapa 9 (panel de super-admin sin pagos) construida y entregada al Director.** Rama `etapa-9/super-admin` (desde main `34d83ab`) en el worktree `BENi-wt-backend`. Sin merge. Sin migraciones nuevas. Sigue D-71: la ronda única de Seguridad y QA es lo próximo, cuando el Director lo indique.
 - La PC del Director corre la etapa 8 en 3100/5435: no tocar.
-
-### Backend, etapa 9 (2026-12-27): hecho y verificado
-- §1 a §5 del contrato. Sin migración. Desvíos, textos nuevos y notas para Frontend: `docs/api/etapa-9-implementacion.md`.
-- Verificado: lint, typecheck, `npm test` 337, `test:db` 632, build, `test:e2e` 416 pasan y 193 saltados (`docs/evidencia/etapa-9-backend.txt`, con la línea base de la API).
-- A confirmar (Líder): la IP se sigue guardando en invitaciones y denegados (D-74 leído como "acciones nuevas"); textos de validación nuevos.
-- Para la revisión final: la búsqueda del listado viaja en la URL, así que los registros de acceso del hosting la van a ver (S-3).
-- Falta: pantallas (Frontend) y el recorrido en navegador de §7.5.
-
-### Frontend, etapa 9 (2026-12-27): hecho y verificado
-- Pantallas `/admin/negocios`, `/admin/negocios/[id]` (Extender, Suspender, Reactivar) y `/admin/auditoria`; menú con Negocios y Auditoría. Tira de días en celular, QA8-06 y "Ver ficha del cliente" corregidos, con pruebas que fallan sin el arreglo. Guía con 2FA por QR y sección "Panel de administración (etapa 9)".
-- Verificado: suite de Frontend 108 pasan y 8 saltadas; `test:e2e` completo 428 pasan y 196 saltadas (en 3113, base `beni`: `beni_qa` está sin migrar); lint, typecheck, `npm test` 337 y build. Recorrido de la guía en un clon limpio con base vacía: pasa, salvo `admin:crear`, que necesita terminal real. Evidencia: `docs/evidencia/etapa-9-frontend.txt`. Capturas: `docs/design/capturas-app/admin-*`.
-- A decidir (Director): textos visibles nuevos que no están en la spec (lista en el informe al Líder); la etiqueta "Cancelado por el negocio" se parte dentro de la palabra a 1024 px.
 
 ## Para la revisión final (D-71)
 **No se publica ni se cargan datos reales de clientes antes de esta revisión.**
@@ -35,7 +23,15 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
   - D-58: SEG-E7-03 (largo mínimo de `CRON_SECRET`) y SEG-E7-04 (remitente y "responder a"), antes de desplegar.
   - D-49 (CSP completa), D-50 (proxy y CGNAT), I15 (cabeceras privadas en `/ingresar/restablecer`), cookie Secure, `btree_gist` en el hosting, caché con varias instancias, cron programado (D-53), dominio.
   - D-59: `npm audit` con 4 moderadas de `drizzle-kit`/`esbuild` (herramientas de desarrollo).
-- Etapa 9: todo (en construcción; se audita en la ronda final).
+- Etapa 9 (construida, sin auditar): todo el alcance (spec `docs/specs/etapa-9.md`, contrato `docs/api/etapa-9.md`), con foco en permisos por ruta, privacidad de clientes finales (05.7), auditoría transaccional y fechas en hora argentina. Además:
+  - S-3: la búsqueda del listado viaja en la URL (registros del hosting).
+  - "1 confirmados" en la ventana de Suspender (plural sin ajustar, Baja, Frontend).
+  - En celular el menú del admin ocupa dos renglones; los filtros se desplazan en su fila. Chrome muestra los campos de fecha como mm/dd/aaaa.
+  - A 1024 px "Cancelado por el negocio" se parte dentro de la palabra en la vista Semana (queda dentro de la tarjeta; visible, a confirmar).
+  - Sin E2E del caso `changed:false` al extender. El estado previo a reactivar se calcula en el navegador.
+  - `admin_audit_log` conserva filas de pruebas en las bases de desarrollo (la tabla no permite borrar).
+  - La base `beni_qa` (5433) está sin migrar: migrarla antes de la ronda de QA.
+  - Textos nuevos fuera de la spec: listados en el informe de Frontend y en `docs/api/etapa-9-implementacion.md`.
 - Limpieza pendiente (la hace una persona; a Backend se lo frenó el control de permisos): contenedores detenidos `beni-be-hc1` a `beni-be-hc5` con sus volúmenes de prueba. Desde el worktree: `docker compose -p beni-be-hc1 down -v` (y 2 a 5).
 
 ## Puertos y bases
