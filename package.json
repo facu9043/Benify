@@ -14,6 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "demo:avisos": "tsx scripts/demo-avisos.ts",
     "admin:crear": "tsx scripts/crear-admin.ts",
     "cron:local": "tsx scripts/cron-local.ts",
     "ultimo-link": "tsx scripts/ultimo-link.ts",
