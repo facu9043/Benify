@@ -6,6 +6,13 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
 **Etapa 9: panel de super-admin (sin pagos)**, rama `etapa-9/super-admin` (desde main `34d83ab`, merge de la etapa 8) en el worktree `BENi-wt-backend`. Flujo D-71: PO -> contrato -> Backend -> Frontend; sin Seguridad ni QA en esta etapa. Además: tira de días en celular, QA8-06, "Ver ficha" pegado y la guía (2FA con QR).
 - La PC del Director corre la etapa 8 en 3100/5435: no tocar.
 
+### Backend, etapa 9 (2026-12-27): hecho y verificado
+- §1 a §5 del contrato. Sin migración. Desvíos, textos nuevos y notas para Frontend: `docs/api/etapa-9-implementacion.md`.
+- Verificado: lint, typecheck, `npm test` 337, `test:db` 632, build, `test:e2e` 416 pasan y 193 saltados (`docs/evidencia/etapa-9-backend.txt`, con la línea base de la API).
+- A confirmar (Líder): la IP se sigue guardando en invitaciones y denegados (D-74 leído como "acciones nuevas"); textos de validación nuevos.
+- Para la revisión final: la búsqueda del listado viaja en la URL, así que los registros de acceso del hosting la van a ver (S-3).
+- Falta: pantallas (Frontend) y el recorrido en navegador de §7.5.
+
 ## Para la revisión final (D-71)
 **No se publica ni se cargan datos reales de clientes antes de esta revisión.**
 - Etapa 8 (ya auditada antes de D-71: Seguridad "Apto" tras re-auditoría; QA "Aprobado con reservas"; se re-verifica en la ronda final):
@@ -38,6 +45,7 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
 ## Procesos levantados
 - Del Director, levantados por el coordinador, no por los agentes: `npm run dev` en 3100 y `beni-fe-db-1` en 5435.
 - Los agentes anotan acá lo que levantan y lo paran al terminar.
+- Backend, etapa 9 (2026-12-27): `next start` en 127.0.0.1:3101 (PID 21056, parado) y app de E2E en 3105 (la levanta y cierra Playwright). Bases propias `beni_be_e9` y `beni_be_e9e2e`, borradas; `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) detenidos (`docker compose --profile test stop`). No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
 - Backend (2026-12-26): `next start` en 127.0.0.1:3101 (PID 14412, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
 - Frontend (2026-12-26): `next start` (build de producción) en 127.0.0.1:3111 (PID 8696, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados para las E2E, parados y eliminados, volúmenes conservados. No quedó nada levantado.
 - Backend, etapa 7 (2026-12-26): `next start` en 127.0.0.1:3102 (PID 20848 y 19752) y 3103 (PID 2772), y el de las E2E de QA en 3130 (lo cierra Playwright); todos parados. `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
