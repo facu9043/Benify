@@ -78,11 +78,12 @@ describe("anti-solapamiento: rango semiabierto con buffer", () => {
     expect(await failureCode(insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("11:00") }))).toBe("23P01");
   });
 
-  it("turnos asistio y no_vino no bloquean el hueco (solo confirmado bloquea)", async () => {
-    const f = await fixture();
-    await insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("10:30"), status: "asistio" });
-    await insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("10:30"), status: "no_vino" });
-    await expect(insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("10:30") })).resolves.toBeUndefined();
+  it("turnos asistio y no_vino siguen ocupando su horario (D-66)", async () => {
+    for (const status of ["asistio", "no_vino"]) {
+      const f = await fixture();
+      await insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("10:30"), status });
+      expect(await failureCode(insertAppointment(sql, { ...f, startsAt: T("10:00"), endsAt: T("10:30") }))).toBe("23P01");
+    }
   });
 
   it("el mismo horario en otro negocio (otro profesional) esta permitido", async () => {
@@ -157,7 +158,7 @@ describe("reprogramar y cambiar de estado sobre huecos ocupados", () => {
     const [ap] = await sql<{ id: string }[]>`select id from appointment where business_id = ${a.businessId}`;
     const ins = (professionalId: string) => sql`
       insert into appointment_change (business_id, appointment_id, old_starts_at, new_starts_at, old_professional_id, new_professional_id, changed_by)
-      values (${a.businessId}, ${ap!.id}, ${T("10:00")}, ${T("11:00")}, ${a.professionalId}, ${professionalId}, 'u')`;
+      values (${a.businessId}, ${ap!.id}, ${T("10:00")}, ${T("11:00")}, ${a.professionalId}, ${professionalId}, 'negocio')`;
     expect(await failureCode(ins(b.professionalId))).toBe("23503");
     await expect(ins(a.professionalId)).resolves.toBeDefined();
   });

@@ -33,16 +33,17 @@ export const client = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     businessId: uuid("business_id").notNull().references(() => business.id),
     name: text("name").notNull(),
-    phoneE164: text("phone_e164").notNull(),
+    // D-67: null solo en una ficha anonimizada.
+    phoneE164: text("phone_e164"),
     // D-39: identidad del cliente (área + número). La calcula la base: no puede quedar desfasada.
     phoneKey: text("phone_key")
-      .notNull()
       .generatedAlwaysAs(
         sql`CASE WHEN phone_e164 ~ '^\\+549?[0-9]{10}$' THEN right(phone_e164, 10) ELSE phone_e164 END`,
       ),
     email: text("email"),
     internalNote: text("internal_note"),
     anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
+    anonymizedBy: text("anonymized_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -51,6 +52,7 @@ export const client = pgTable(
     unique("client_business_phone_key_uk").on(t.businessId, t.phoneKey),
     unique("client_business_id_uk").on(t.businessId, t.id),
     index("client_business_name_idx").on(t.businessId, sql`lower(${t.name})`),
+    check("client_phone_required", sql`${t.anonymizedAt} IS NOT NULL OR ${t.phoneE164} IS NOT NULL`),
     check("client_name_len", sql`char_length(${t.name}) BETWEEN 1 AND 80`),
     check("client_phone_e164", sql`${t.phoneE164} ~ '^\\+[1-9][0-9]{6,14}$'`),
     check("client_note_len", sql`${t.internalNote} IS NULL OR char_length(${t.internalNote}) <= 500`),
@@ -102,6 +104,7 @@ export const appointment = pgTable(
       columns: [t.businessId, t.serviceId],
       foreignColumns: [service.businessId, service.id],
     }),
+    check("appointment_cancelled_by_values", sql`${t.cancelledBy} IS NULL OR ${t.cancelledBy} IN ('cliente', 'negocio')`),
     check("appointment_client_name_len", sql`char_length(${t.clientName}) BETWEEN 1 AND 80`),
     check("appointment_start_before_end", sql`${t.startsAt} < ${t.endsAt}`),
     check("appointment_end_before_occupied", sql`${t.endsAt} <= ${t.occupiedUntil}`),
@@ -129,6 +132,7 @@ export const appointmentChange = pgTable(
   },
   (t) => [
     unique("appointment_change_business_id_uk").on(t.businessId, t.id),
+    check("appointment_change_changed_by_values", sql`${t.changedBy} IN ('cliente', 'negocio')`),
     foreignKey({
       name: "appointment_change_appointment_fk",
       columns: [t.businessId, t.appointmentId],
@@ -193,6 +197,8 @@ export const notification = pgTable(
     appointmentChangeId: uuid("appointment_change_id"),
     /** Inicio del turno para el que se encoló: si ya no es ese, el aviso quedó viejo. */
     appointmentStartsAt: timestamp("appointment_starts_at", { withTimezone: true }),
+    /** DIR-07: la retención se cuenta desde acá. */
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     unique("notification_dedupe_key_uk").on(t.dedupeKey),
