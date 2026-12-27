@@ -141,3 +141,8 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
   - `beni-wt-db-1` (5433, base propia `beni_seg_e8`, borrada) eliminado con `docker compose --profile test down`, volúmenes conservados; `beni-wt-db-test-1` no se usó.
   - Se borraron los 90 emails del outbox de la sesión (todos a `@example.com`).
   - No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## Backend, etapa 8: D-70 (2026-12-27)
+- Hecho y verificado: tope de 60 turnos manuales por negocio por hora (429 `RATE_LIMITED` con `Retry-After`; cuentan solo los que se guardan) y `Cache-Control: no-store` en `/api/auth/two-factor/*` (curl contra `next start`). Lint, typecheck, `npm test`, `test:db` 600/600 y build bien (final de `docs/evidencia/etapa-8-backend.txt`). E2E no corridos.
+- Falta: Seguridad re-audita SEG-E8-01 y SEG-E8-P1. El texto de pantalla propuesto para el tope (`etapa-8-implementacion.md`) lo decide el Director; sin cambios de Frontend se ve el genérico de 429.
+- Procesos: `next start` en 127.0.0.1:3101 (PID 23516, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y eliminados con `docker compose --profile test down`, volúmenes conservados. La cuenta de prueba creada en la base `beni` se borró. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
