@@ -3,13 +3,8 @@
 Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
 
 ## Paso actual
-**TRAMO CERRADO (2026-12-26): etapa 7 + DIR-01..04 + alta de dueños por invitación.** Esperando al Director.
-- `main` sigue en `b6c8dc3` (sin merges nuevos: requiere OK del Director).
-- `etapa-7/decisiones` ⊂ `etapa-7/gestion` ⊂ `invitaciones/duenos` (rama final a integrar; incluye todo).
-- Seguridad: etapa 7 "Apto con reservas" (`b5a19ee`); invitaciones "Apto con reservas" tras re-auditoría (`157077f`).
-- QA: etapa 7 y DIR-01..04 "Aprobado" (re-test `c0a5d4d`); invitaciones, formularios y guía "Aprobado" (re-test `d19b882`).
-- El worktree `BENi-wt-backend` queda en HEAD separado para liberar `invitaciones/duenos` y que el Director la use desde su checkout.
-- Pendiente menor: QAI-03 (Baja, preexistente, margen de la tarjeta "¿Quiénes lo hacen?").
+**Etapa 8 (agenda del dueño) + DIR-06..08**, rama `etapa-8/agenda` (desde main `b1f12ef`) en el worktree `BENi-wt-backend`. Flujo: PO → contrato → Backend → Frontend → Seguridad → QA.
+- main = `b1f12ef` (merge de `invitaciones/duenos`, aprobado por el Director).
 
 ## Puertos y bases
 | Agente | App | Postgres |
