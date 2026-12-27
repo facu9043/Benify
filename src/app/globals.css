@@ -216,6 +216,8 @@
   .casilla input:disabled { cursor: not-allowed; }
   .grupo-campos { border: 0; margin: 0; padding: 0; min-width: 0; }
   .grupo-campos > legend { font-size: var(--text-body); font-weight: 500; margin-bottom: 6px; padding: 0; }
+  /* QAI-03: un grupo con forma de tarjeta conserva el borde y el margen interior de la tarjeta. */
+  .grupo-campos.tarjeta { padding: 1.25rem; border: 1px solid var(--color-hairline); }
 
   /* Interruptor */
   .interruptor { display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--touch); cursor: pointer; }
