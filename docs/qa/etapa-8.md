@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-27 (reloj de la PC). Rama `etapa-8/agenda`, código en `5ac22e2`. No se modificó código de la app.
 
+> Veredicto vigente: ver "Re-test 2026-12-27" al final. Lo que sigue es la primera pasada.
+
 ## Veredicto por alcance
 
 | Alcance | Veredicto | Motivo |
@@ -165,3 +167,91 @@ DIR-06 necesita además `QA_JSQR=<ruta a jsqr@1.4.0 instalado fuera del repo>`; 
 
 - Las E2E corren solo contra build de producción y la guía usa `npm run dev`: conviene al menos una prueba de humo en desarrollo para diálogos.
 - Tres fallas de la suite son de las pruebas y pueden tapar fallas reales detrás de la serie cortada.
+
+## Re-test 2026-12-27
+
+Código en `4b36d1b` (incluye `3f40351`, así que las corridas completas son posteriores al último cambio). No se modificó código de la app. Evidencia: `docs/evidencia/etapa-8-qa-retest.txt`.
+
+### Veredicto por alcance
+
+| Alcance | Veredicto | Motivo |
+|---|---|---|
+| Etapa 8 | **Aprobado con reservas** | QA8-01 a 05 cerrados y suites en verde. Queda QA8-06 (Baja, visual). |
+| DIR-06..08 | **Aprobado** | Sus pruebas pasan en la corrida completa, DIR-06 incluido con decodificador de QR. |
+| Guía `docs/PROBAR-EN-TU-PC.md` | **Aprobado** | Se pudo seguir en un clon limpio con base vacía, incluida la agenda con `npm run dev`. Antes de entregarla ver "Para entregar la guía". |
+
+### Suites
+
+| Suite | Resultado |
+|---|---|
+| lint, typecheck | sin errores |
+| `npm test` | 301/301 |
+| `npm run test:db` | 601/601 |
+| `npm run test:e2e` (escritorio, Pixel 7, iPhone 13) | 419 pasan, 0 fallan, 190 omitidas |
+| `playwright.frontend.config.ts` (1280 y 375) | 100 pasan, 0 fallan, 6 omitidas |
+| `playwright.dev.config.ts` (`next dev`, 1280 y 390) | 2/2 |
+| "negocio suspendido" `--repeat-each=8` (antes intermitente) | 16/16 |
+
+Las suites de Frontend corrieron en los puertos 3131 y 3132 (rango de QA) con dos configuraciones temporales que solo cambiaban el puerto; se borraron.
+
+Antes hubo una corrida de `test:e2e` y de la suite de Frontend que no arrancó: esas configuraciones temporales rompían el chequeo de tipos del build. Era un error mío; corregido, se repitió entera.
+
+### Defectos
+
+| ID | Estado | Cómo se comprobó |
+|---|---|---|
+| QA8-01 | **Cerrado** | `next dev` real, Chromium, 1280, 390 y Pixel 7: toque, Cerrar, reabrir, Esc, atrás, adelante, recargar y doble clic; el detalle sigue a los 3 s. `detalle-en-dev.mjs` da 1 diálogo en los cuatro casos. |
+| QA8-02 | **Cerrado** | El feriado se ve en un día sin turnos, escritorio y celular. |
+| QA8-03 | **Cerrado** | Suspendido con el formulario abierto: aparece el aviso, desaparece el formulario y no se guarda el cliente. |
+| QA8-04 | **Cerrado** | "Caro QA Inactivo" en 1280, 390 y Pixel 7. |
+| QA8-05 | **Cerrado** | "No enviado: Confirmación. dom 27 dic 2026, 06:26". |
+| Semana con medianoche | **Cerrado** | 23:45 en los dos días; en el segundo, "Viene de ayer, hasta 00:15" (escritorio) y "00:00" (celular). |
+| Búsqueda | **Cerrado** | "zuniga", "ZUÑIGA", "pena", "begona muller" y "MÜLLER" encuentran; "zunigax" no. Lista y buscador del turno manual. |
+| QA8-P1 | **Cerrado** | 5 de 5 volúmenes nuevos: `db:up` y `db:migrate` bien. |
+| QA8-T1, T2, T3 | **Cerrados** | Sin fallas en las suites. Revisé el diff de `agenda.spec.ts`: agrega esperas y aserciones, no afloja ninguna. |
+| QA8-T3 (`playwright.config.ts`) | **Conforme** | Una sola línea: `SUPPORT_EMAIL` de prueba `@example.com`. No afecta a la app. |
+| QA8-P2, P3 | No se repitieron | Una sola corrida; no alcanza para cerrarlos. |
+
+#### QA8-06. Semana en escritorio: la etiqueta de estado se sale de la tarjeta
+- Severidad: **Baja**. Dueño: **Frontend**. Dónde: vista Semana, `.grilla--semana .turno` (`globals.css`).
+- Pasos: (1) Dueño, Agenda, tener un turno cancelado en la semana. (2) Tocar "Semana" con la ventana de 1280 px.
+- Esperado: el texto queda dentro de su tarjeta (como se corrigió para las marcas). Obtenido: "Cancelado por el negocio" sobresale 93 px a 1024, 73 px a 1280 y 50 px a 1440, sobre la columna del día siguiente. A 1024 también sobresale "Confirmado" (17 px).
+- Evidencia: `docs/evidencia/etapa-8-qa-retest-semana-badge.png` y final del `.txt`.
+- Ya estaba en la entrega anterior (el cambio solo ajustó las marcas); no lo vi en la primera pasada. Medido en `next dev`; es CSS, no lo medí en producción.
+
+### Guía, segunda validación
+
+Clon limpio del worktree, proyecto Docker propio con volumen nuevo, app en 3135 (`npm run dev -- -p 3135`, porque el 3100 no se usa).
+
+| Paso | Resultado |
+|---|---|
+| Rama, `npm ci`, `db:up`, `db:migrate`, `db:seed`, `npm run dev`, `cron:local` | Bien. El cron responde 200 |
+| `admin:crear`, ingreso con dos pasos | Bien (terminal simulada) |
+| Cliente que reserva, pedido de acceso, invitación, `ultimo-link`, alta y panel | Bien |
+| Agenda 1 a 5: día, semana, nuevo turno, detalle (cancelar, mover, Vino / No vino, Reenviar), clientes | Bien. La falla de email se simuló en la base de la copia |
+| Profesional invitado ve solo su agenda | Bien: "Crear mi cuenta", verificar email, ingresar, "Aceptar la invitación"; no tiene Clientes (API 403) |
+| `db:down` y volver a levantar | Los datos siguen |
+
+El script de la guía marcó una falla en el profesional invitado porque esperaba el botón del dueño ("Continuar"); lo completé aparte. No es un defecto de la app.
+
+#### Para entregar la guía (Líder)
+- La carpeta `BENi` del Director está en `invitaciones/duenos` (`git worktree list`): el paso 3 no mostraría `etapa-8/agenda`. Además esa rama está tomada por el worktree `BENi-wt-backend`, así que hay que liberarla antes.
+- El puerto 3100 estaba ocupado por un proceso que no es mío: ese `npm run dev` hay que detenerlo antes de `npm ci`.
+
+### Observaciones menores (no cambian el veredicto)
+- En el detalle a 390 px, el nombre del cliente y "Ver ficha del cliente" quedan pegados, sin espacio (`etapa-8-qa-retest-detalle-en-dev.png`).
+- La guía dice que el profesional invitado "al ingresar" ve su agenda, sin contar que primero crea la cuenta y confirma el email (decisión del Product Owner o el Líder si conviene aclararlo).
+
+### Rendimiento (D-69)
+50 turnos, medianas: sin limitar 146 ms (escritorio) y 117 ms (Pixel 7 emulado); con CPU x4 y red limitada unos 2,46 s, por encima de 2 s, igual que antes. Cubre build de producción local en Chromium; no cubre celular real ni servidor remoto.
+
+### No probado
+Celular real; Safari y Firefox; `admin:crear` en una terminal real y `Ctrl + C` (terminé los procesos por PID); la carpeta real del Director con sus `.env`; QA8-06 en producción. El re-test "a mano" de QA8-01 fue Chromium real manejado por script, mirando capturas, no una persona tocando la pantalla.
+
+### Cómo reproducir
+```
+E2E_DATABASE_URL=postgres://beni_app:beni_app_dev_only@localhost:5433/<base> npm run test:e2e
+# guía: clon limpio en 3135, admin-crear.mjs y guia-etapa-8.mjs <repo> <copia> <capturas>
+node tests/qa-guia/detalle-en-dev.mjs <repo>
+node tests/qa-guia/retest-etapa-8.mjs <repo> <capturas>   # después de guia-etapa-8.mjs
+```
