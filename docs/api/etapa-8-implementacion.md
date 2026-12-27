@@ -22,7 +22,20 @@ Contrato: `etapa-8.md` (desvíos en su §9, "Backend"). Tipos y esquemas: `src/c
 
 Para el formulario de turno manual: `GET /panel/services` (con `professionalIds`) y `GET /panel/professionals`.
 
-Comunes: `401`, `403 FORBIDDEN` (rol, o turno de otro profesional), `403 READ_ONLY` (suspendido), `404` (otro negocio o inexistente), `400`/`422 VALIDATION_ERROR` (`fields`), `429` (reenviar: 3 por turno en 24 h; cancelar en lote: 10 por usuario y hora). Toda mutación lleva `Content-Type: application/json` y `Origin` propio.
+Comunes: `401`, `403 FORBIDDEN` (rol, o turno de otro profesional), `403 READ_ONLY` (suspendido), `404` (otro negocio o inexistente), `400`/`422 VALIDATION_ERROR` (`fields`), `429` (turno manual: 60 por negocio y hora, D-70; reenviar: 3 por turno en 24 h; cancelar en lote: 10 por usuario y hora). Toda mutación lleva `Content-Type: application/json` y `Origin` propio.
+
+## Tope de turnos manuales (D-70)
+
+`POST /api/v1/panel/appointments` admite **60 altas por negocio por hora**, sumando al dueño y a los profesionales. La 61 responde `429`, con `Retry-After` en segundos, y no guarda el turno ni manda emails:
+
+```json
+{"error":{"code":"RATE_LIMITED","message":"Se llegó al máximo de 60 turnos cargados a mano en una hora. Probá de nuevo más tarde."}}
+```
+
+- **Qué cuenta:** solo los turnos que se guardan. No cuentan los rechazos (`400`, `404`, `409`, `422`), los pedidos de confirmación (`OVER_TIME_OFF`, `OUTSIDE_WORKING_HOURS`) ni el reintento del mismo pedido (`200`). Cancelar un turno no devuelve cupo.
+- **Ventana:** fija de una hora desde la primera alta contada (la misma de los demás límites). En el borde entre dos ventanas pueden entrar hasta 120 en pocos minutos.
+- **Texto para la pantalla** (propuesto): "Se llegó al máximo de 60 turnos cargados a mano en una hora. Esperá {tiempo} y probá de nuevo.", con `{tiempo}` = `waitText(retryAfter)`. Hoy `problemaDe` cae en `generalMessage` y ya muestra "Hiciste muchos pedidos seguidos. Esperá {tiempo} y probá de nuevo.": funciona sin cambios.
+- Los emails de confirmación siguen además con D-54 (10 por destinatario y por día).
 
 ## Cambios tras la revisión (BE-1 y BE-2)
 

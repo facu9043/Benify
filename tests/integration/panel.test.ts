@@ -496,6 +496,52 @@ describe("turno manual (HU-PAN-02)", () => {
   });
 });
 
+describe("tope de turnos manuales (D-70)", () => {
+  const counted = async (businessId: string) =>
+    (await sql<{ count: number }[]>`select count from app_rate_limit where key = ${`manual-appointment:${businessId}`}`)[0]
+      ?.count;
+
+  it("60 altas por negocio y por hora: la 61 da 429 con Retry-After y no guarda ni manda nada", async () => {
+    const w = await world();
+    const other = await world();
+    const staff = await addStaff(w);
+    const turn = { phone: newPhone() };
+    await added(w, turn);
+    expect(await counted(w.businessId)).toBe(1);
+
+    // No cuentan los rechazos ni el reintento del mismo pedido.
+    expect((await create(w, w, { time: "10:30" })).status).toBe(409);
+    expect((await create(w, w, { time: "20:00" })).status).toBe(409);
+    expect((await create(w, w, turn)).status).toBe(200);
+    expect(await counted(w.businessId)).toBe(1);
+
+    await sql`update app_rate_limit set count = 59 where key = ${`manual-appointment:${w.businessId}`}`;
+    await added(w, { time: "11:00" });
+    setEmailSender(new MemoryEmailSender());
+
+    // El tope es del negocio: lo comparten el dueño y los profesionales.
+    const email = newEmail();
+    for (const who of [w, staff]) {
+      const res = await create(w, who, { time: "12:00", email });
+      expect(res.status).toBe(429);
+      expect(res.json.error.code).toBe("RATE_LIMITED");
+      const wait = Number(res.response.headers.get("retry-after"));
+      expect(wait).toBeGreaterThan(0);
+      expect(wait).toBeLessThanOrEqual(3600);
+    }
+    expect(outbox()).toEqual([]);
+    expect(await sql`select 1 from appointment where business_id = ${w.businessId}`).toHaveLength(2);
+    expect(await sql`select 1 from notification where business_id = ${w.businessId}`).toHaveLength(0);
+    expect(await counted(w.businessId)).toBe(60);
+    expect((await create(w, w, turn)).status).toBe(200);
+    await added(other);
+
+    await sql`update app_rate_limit set window_start = now() - interval '1 hour' where key = ${`manual-appointment:${w.businessId}`}`;
+    await added(w, { time: "12:00" });
+    expect(await counted(w.businessId)).toBe(1);
+  });
+});
+
 describe("cancelar (HU-PAN-03)", () => {
   it("guarda motivo, avisa solo al cliente sin el motivo, libera el hueco y repetir no duplica", async () => {
     const w = await world();

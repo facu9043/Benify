@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
       // SEG-INV-04 y D-64: su `?siguiente=` puede llevar el token de una invitación.
       { source: "/ingresar", headers: privateLinkHeaders.filter((h) => h.key !== "X-Robots-Tag") },
       { source: "/registro", headers: privateLinkHeaders.filter((h) => h.key !== "X-Robots-Tag") },
+      // D-70 (SEG-E8-P1): la clave del 2FA y los códigos de respaldo no se guardan.
+      { source: "/api/auth/two-factor/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
     ];
   },
   // D-45: lo que `src/proxy.ts` marcó como inexistente va a una dirección sin ruta, que responde 404. Las

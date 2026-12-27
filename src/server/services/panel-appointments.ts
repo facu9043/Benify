@@ -24,6 +24,7 @@ import {
 } from "../db/schema";
 import {
   actionNotAllowed,
+  ApiError,
   appointmentChanged,
   forbidden,
   notFound,
@@ -38,6 +39,7 @@ import { findOrCreateClientByPhone } from "../repos/clients";
 import { cancelPendingNotifications, queueNotifications } from "../repos/notifications";
 import type { BusinessRow } from "../repos/public";
 import { tokenExpiry } from "../security/manage-token";
+import { enforceRateLimit } from "../security/rate-limit";
 import { cancelAppointment } from "./cancellation";
 import { deliverNow } from "./notification-queue";
 import { assertVisible, getAppointmentDetail, loadShop } from "./panel-agenda";
@@ -49,6 +51,8 @@ import { reminderRow } from "./reminders";
 export const MAX_DAYS_AHEAD = 365;
 /** Hasta cuándo el mismo pedido de alta se toma como reintento (02.12). */
 export const REPEAT_WINDOW_MINUTES = 10;
+/** D-70: turnos cargados a mano por negocio y por hora. */
+export const MANUAL_PER_HOUR = 60;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -159,6 +163,25 @@ async function checkPlacement(tx: Tx, shop: BusinessRow, viewer: PanelViewer, pl
     if (!withinWorkingHours(rows, startsAt, endsAt, zone)) throw outsideScheduleNeedsConfirm(pro.displayName);
   }
   return { endsAt, occupiedUntil };
+}
+
+/**
+ * D-70. Va dentro de la transacción del alta, con el turno ya insertado: cuenta solo las altas que se
+ * guardan. Pasado el tope, el error deshace el turno y también la cuenta.
+ */
+async function countManual(tx: Tx, businessId: string) {
+  try {
+    await enforceRateLimit(`manual-appointment:${businessId}`, MANUAL_PER_HOUR, 60 * 60, tx);
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    throw new ApiError(
+      429,
+      error.code,
+      `Se llegó al máximo de ${MANUAL_PER_HOUR} turnos cargados a mano en una hora. Probá de nuevo más tarde.`,
+      undefined,
+      error.headers,
+    );
+  }
 }
 
 /** Choque que la base detecta a último momento (otra escritura sin el candado). */
@@ -283,6 +306,7 @@ export async function createPanelAppointment(
           clientComment: input.comment ?? null,
         })
         .returning();
+      await countManual(tx, businessId);
       let queued: string[] = [];
       if (row!.clientEmail) {
         const rows = await queueNotifications(
