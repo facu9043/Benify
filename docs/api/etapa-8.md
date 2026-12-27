@@ -196,3 +196,11 @@ Revisión del 2026-12-26 contra el código. Ejemplos y detalle en `etapa-8-imple
 - **BE-13.** Límites (S-8): reenviar, 3 por turno cada 24 h (spec); cancelar en lote, 10 pedidos por usuario y hora.
 - **BE-14.** E8-04: para mover un turno de un servicio desactivado, el profesional de destino tiene que estar activo y hacer ese servicio.
 - **BE-15.** "Fuera de horario" mira de inicio a fin del turno, sin el descanso.
+
+### Decisiones del Líder sobre la revisión de Backend (2026-12-26)
+- Se aceptan BE-1..BE-15 y los desvíos aplicados (`version` obligatoria, `cancel-future` con versiones, `client-lookup`, "Cliente eliminado").
+- BE-1: vale la spec (02.6 y 04.4): "No vino" LIBERA el horario. Ocupan solo `confirmado` y `asistio`. D-66 ajustada.
+- BE-2: SE APLICA. `POST /manage/{token}/reschedule` recibe `expectedStartsAt`; si no coincide con el turno actual, `409 APPOINTMENT_CHANGED` y la pantalla de gestión vuelve a pedir el GET.
+- BE-3: D-68 se mantiene y queda para confirmar por el Director.
+- BE-13: límites aceptados (reenviar 3 por turno cada 24 h; cancelación en lote 10 pedidos por usuario por hora).
+- Prueba intermitente de 20 inserciones: aceptar `40P01` o `23P01`, verificando que entre exactamente un turno.

@@ -154,6 +154,6 @@ Abiertas para el Director (no cambiar el comportamiento actual hasta que contest
 ## Etapa 8 (2026-12-26)
 | ID | Fecha | Decisión | Motivo | Alternativas | Estado |
 |---|---|---|---|---|---|
-| D-66 | 2026-12-26 | Los turnos `asistio` y `no_vino` siguen ocupando su horario: la restricción de exclusión y el motor de disponibilidad usan `confirmado`, `asistio` y `no_vino` (una sola constante). | Riesgo 1 de la spec de la etapa 8: marcar "Vino" un turno en curso liberaba el hueco. | Solo `confirmado`. | Vigente |
+| D-66 | 2026-12-26 | Los turnos `asistio` siguen ocupando su horario; `no_vino` lo libera (spec 02.6 y 04.4, ajuste por BE-1): la restricción de exclusión y el motor de disponibilidad usan `confirmado` y `asistio` (una sola constante). | Riesgo 1 de la spec de la etapa 8: marcar "Vino" un turno en curso liberaba el hueco. | Solo `confirmado`. | Vigente |
 | D-67 | 2026-12-26 | Anonimizar cliente: `client.phone_e164` nullable con `anonymized_at` (CHECK), datos personales borrados de ficha, turnos, emails y links; se conservan fecha, servicio, profesional, precio y estado; exige cancelar antes los turnos futuros. | P15 y riesgo 2 de la spec. | Borrar filas (pierde estadísticas). | Vigente |
 | D-68 | 2026-12-26 | Mover un turno desde el panel no revoca los links del cliente (el link siempre muestra el estado actual); si tiene email, recibe la reprogramación con link nuevo. Se aparta de PP-16. | Que un cliente sin email no pierda el acceso a su turno. | Revocar (PP-16). | Vigente (a confirmar por el Director) |
