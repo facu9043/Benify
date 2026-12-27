@@ -36,10 +36,15 @@ Modelo de datos: `docs/api/modelo-de-datos.md`. Specs: `docs/specs/v1.md`.
 | 404 | `NOT_FOUND` | No existe o es de otro negocio |
 | 409 | `SLOT_TAKEN` | Hueco ocupado (incluye violación de `appointment_no_overlap`) |
 | 409 | `SLUG_TAKEN` | Slug en uso o reservado |
+| 409 | `APPOINTMENT_CHANGED` | Panel: el turno cambió desde que se miró (`version` vieja) |
+| 409 | `OVER_TIME_OFF` | Panel: horario bloqueado; `canConfirm` dice si se puede repetir con `allowOverTimeOff` |
+| 409 | `OUTSIDE_WORKING_HOURS` | Panel: fuera del horario; se repite con `allowOutsideHours` (en la reserva pública es 422) |
+| 409 | `PHONE_TAKEN` | Otra ficha ya tiene ese teléfono (`clientId`) |
+| 409 | `HAS_FUTURE_APPOINTMENTS` | Borrar datos de un cliente con turnos futuros o en curso |
 | 409 | `PROMOTION_ACTIVE` | Ya hay una promoción vigente |
 | 422 | `OUTSIDE_BOOKING_WINDOW` | Fuera de anticipación mínima/máxima |
 | 422 | `OUTSIDE_WORKING_HOURS` | Fuera de horario o en bloqueo |
-| 409 | `ACTION_NOT_ALLOWED` | La gestión por link no permite la acción; el cuerpo trae `reason` |
+| 409 | `ACTION_NOT_ALLOWED` | El turno no permite la acción (link o panel); el cuerpo trae `reason`: `cancelled`, `finished`, `deadline_passed`, `unavailable`, `started`, `not_started`, `not_resendable` |
 | 422 | `TOO_MANY_FUTURE_APPOINTMENTS` | Supera turnos futuros por teléfono |
 | 423 | `BOOKING_UNAVAILABLE` | Reservas apagadas, negocio no publicado, vencido o suspendido |
 | 410 | `TOKEN_EXPIRED` | Invitación vencida o usada. El link de gestión inválido o vencido responde 404 |
@@ -65,7 +70,7 @@ Límites de abuso (Seguridad los revisa): por IP y por slug en `POST appointment
 
 ## Panel (sesión + membresía en el negocio activo)
 
-Roles: `dueno` todo; `profesional` solo lectura de su agenda y acciones sobre sus turnos (HU-PRF). Con suscripción `vencida`/`suspendida`, toda mutación responde `READ_ONLY`.
+Roles: `dueno` todo; `profesional` su agenda y acciones sobre sus turnos (HU-PRF; tabla en `docs/specs/etapa-8.md` §3). Con suscripción `vencida`/`suspendida`, toda mutación responde `READ_ONLY`.
 
 | Ruta | Métodos | Notas |
 |---|---|---|
@@ -80,9 +85,12 @@ Roles: `dueno` todo; `profesional` solo lectura de su agenda y acciones sobre su
 | `/api/v1/panel/professionals` | GET, POST; `/{id}` GET (dueño; profesional solo el propio), PATCH; `/{id}/schedule` GET, PUT (reemplaza tramos); `/{id}/services` PUT | PRO |
 | `/api/v1/panel/professionals/{id}/invite` | POST `{ email }` | Login del profesional (decisión 12) |
 | `/api/v1/panel/time-off` | GET `?from&to`, POST; `/{id}` DELETE | Bloqueos, vacaciones, feriados |
-| `/api/v1/panel/appointments` | GET `?from&to&professionalId`, POST (turno manual, `source=manual`) | PAN |
-| `/api/v1/panel/appointments/{id}` | GET, PATCH `{ status: asistio\|no_vino\|cancelado_por_negocio, cancelReason? }`; `/{id}/reschedule` POST | PAN |
-| `/api/v1/panel/clients` | GET `?q=`; `/{id}` GET (historial), PATCH (nota), `/{id}/anonymize` POST | PAN, decisión 15 |
+| `/api/v1/panel/agenda` | GET `?from&days=1\|7&professionalId` | PAN-01, PRF-01. Detalle de todo lo de la etapa 8 en `etapa-8-implementacion.md` |
+| `/api/v1/panel/appointments` | POST (turno manual, `source=manual`) | PAN-02 |
+| `/api/v1/panel/appointments/{id}` | GET; POST `/{id}/cancel`, `/{id}/move` (solo dueño), `/{id}/attendance` | PAN-03, 04, 06 |
+| `/api/v1/panel/notifications/{id}/resend` | POST | 06.7 |
+| `/api/v1/panel/client-lookup` | GET `?q=` | Buscador del turno manual; al profesional solo sus clientes |
+| `/api/v1/panel/clients` | GET `?q&cursor`; `/{id}` GET, PATCH; POST `/{id}/cancel-future`, `/{id}/anonymize` | PAN-05, 07, 08. Solo dueño |
 | `/api/v1/panel/subscription` | GET | Plan, estado, vencimiento, promo vigente, `paymentInstructions` |
 
 ## Super-admin (sesión + `is_super_admin` + 2FA verificado)

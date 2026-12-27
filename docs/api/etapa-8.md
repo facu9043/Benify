@@ -168,3 +168,31 @@ Detalle de `POST /api/v1/panel/appointments` (HU-PAN-02):
 
 ## 9. Revisión
 (Backend y Frontend anotan acá sus observaciones; el Líder decide.)
+
+### Backend
+
+Revisión del 2026-12-26 contra el código. Ejemplos y detalle en `etapa-8-implementacion.md`.
+
+**Para el Líder: cambian algo visible o de producto y NO las cambié**
+
+- **BE-1. D-66 contra la spec (No vino).** La spec 02.6 dice que un turno "No vino" LIBERA su horario y 04.4 describe el choque al corregirlo. D-66 (y §1) dicen que lo sigue ocupando. Construí D-66, como pide la tarea. Efecto: tras marcar "No vino" no se puede cargar a otra persona en lo que queda de ese turno, y 04.4 no puede ocurrir. Propuesta: si se quiere la spec, sacar `no_vino` de `OCCUPYING_STATUSES` y recrear la restricción (una línea y una migración).
+- **BE-2. E8-06 con D-68.** Los links no se revocan al mover. Si el cliente tiene la pantalla abierta desde antes y confirma otro horario, pisa el cambio del negocio (la API del link no recibe lo que el cliente estaba mirando). Cancelar o ver muestran siempre el estado real. Propuesta: que `POST /manage/{token}/reschedule` acepte `expectedStartsAt` y responda "cambió" si no coincide (toca etapa 7 y Frontend).
+- **BE-3. D-68 contra 03.9 y 03.11** (la spec dice que los links anteriores dejan de servir). Seguí D-68, que ya está "a confirmar por el Director".
+
+**Desvíos aplicados para cumplir la spec (el contrato no alcanzaba)**
+
+- **BE-4. `version` obligatoria** en cancel, move, attendance y resend (E8-05, E8-07). Viene en la agenda, el detalle y la ficha. Si no coincide: `409 APPOINTMENT_CHANGED`.
+- **BE-5. Turno manual:** `comment` (02.1), `allowOutsideHours` (02.4, `409 OUTSIDE_WORKING_HOURS`) y, con `client: { id }`, `name` y `email` opcionales (02.9).
+- **BE-6. Cancelar repetido** responde 200 con `changed: false` (03.5), no 409.
+- **BE-7. `cancel-future`** recibe `appointments: [{ id, version }]` (07.1 deja desmarcar) y responde `{ requested, cancelled, skipped }` (07.4). Cada turno en su transacción: una sola transacción contradecía "los demás se cancelan igual".
+- **BE-8. Ruta nueva `GET /panel/client-lookup`** (02.2): `/panel/clients` es solo del dueño. Al profesional le devuelve el nombre y email de SU último turno con cada cliente, no los de la ficha; si no, cargar un turno con un teléfono ajeno le mostraba después la ficha.
+- **BE-9. Anonimizado: "Cliente eliminado"** (spec), no "Cliente anonimizado" (§1).
+- **BE-10. Columnas nuevas no previstas:** `notification.created_at` (DIR-07 la pedía y no existía; las filas viejas toman su fecha de envío o programación) y `client.anonymized_by` (08.7).
+- **BE-11. Datos de más en las respuestas:** `outsideHours` y `overTimeOff` (01.6), `canCreate` y `hasBookableService` (01.8, 01.9), `fileName` (06.3), `supportEmail` en `/panel/me` (DIR-08).
+- **BE-12. Mover** también corre el vencimiento de los links vigentes al horario nuevo; sin esto, D-68 dejaba links vencidos antes del turno.
+
+**Valores e interpretaciones a confirmar**
+
+- **BE-13.** Límites (S-8): reenviar, 3 por turno cada 24 h (spec); cancelar en lote, 10 pedidos por usuario y hora.
+- **BE-14.** E8-04: para mover un turno de un servicio desactivado, el profesional de destino tiene que estar activo y hacer ese servicio.
+- **BE-15.** "Fuera de horario" mira de inicio a fin del turno, sin el descanso.

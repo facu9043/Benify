@@ -94,7 +94,7 @@ Tramos del mismo profesional y día no se superponen: restricción de exclusión
 | id · business_id · professional_id uuid null (null = todo el negocio) · starts_at timestamptz · ends_at timestamptz · kind enum `time_off_kind` (`bloqueo`, `vacaciones`, `feriado`) · reason text null (≤ 120) · created_by text null (fk `user`, `on delete set null`; DIR-02: quién lo cargó; null en los bloqueos anteriores, que solo borra el dueño) · check `starts_at < ends_at` |
 
 ### client
-| id · business_id · name (≤ 80) · phone_e164 text not null · phone_key (columna generada: 10 dígitos área+número, sin 54 ni 9; D-39) · email text null · internal_note text null (≤ 500) · anonymized_at timestamptz null · created_at, updated_at · unique (business_id, phone_e164) · unique (business_id, phone_key) · unique (business_id, id) |
+| id · business_id · name (≤ 80) · phone_e164 text null · phone_key (columna generada: 10 dígitos área+número, sin 54 ni 9; D-39; null si no hay teléfono) · email text null · internal_note text null (≤ 500) · anonymized_at timestamptz null · anonymized_by text null · check: `anonymized_at is not null or phone_e164 is not null` (D-67) · created_at, updated_at · unique (business_id, phone_e164) · unique (business_id, phone_key) · unique (business_id, id) |
 
 ### appointment
 | Columna | Tipo | Regla |
@@ -103,7 +103,7 @@ Tramos del mismo profesional y día no se superponen: restricción de exclusión
 | business_id | uuid | |
 | client_id, professional_id, service_id | uuid | fk compuestas con `business_id` |
 | client_name | text not null | ≤ 80. Nombre usado en ESTE turno (D-47, CL-12); no se toma de la ficha para avisos ni reintentos |
-| client_email | text null | Email usado en este turno; ahí va la confirmación (y en la etapa 7, recordatorios y links). Migración 0007: los turnos anteriores copian los de su ficha. Una futura anonimización de la ficha tiene que limpiar también estas dos columnas |
+| client_email | text null | Email usado en este turno; ahí va la confirmación (y en la etapa 7, recordatorios y links). Migración 0007: los turnos anteriores copian los de su ficha. Anonimizar la ficha (D-67) limpia también estas dos columnas (`client_name` pasa a "Cliente eliminado") |
 | starts_at, ends_at | timestamptz | `ends_at = starts_at + duración` |
 | occupied_until | timestamptz not null | `ends_at + buffer` vigente al reservar |
 | duration_min, price_cents | snapshot del servicio al reservar | |
@@ -113,7 +113,7 @@ Tramos del mismo profesional y día no se superponen: restricción de exclusión
 | client_comment | text null | ≤ 300 |
 | professional_auto | boolean not null default false | `true` si la reserva fue con "cualquiera" (D-56) |
 | cancelled_at | timestamptz null | |
-| cancelled_by | text null | `cliente` / id de usuario |
+| cancelled_by | text null | `cliente` / `negocio` (check) |
 | cancel_reason | text null | ≤ 200 |
 | created_at, updated_at | timestamptz | |
 
@@ -124,21 +124,24 @@ ALTER TABLE appointment ADD CONSTRAINT appointment_no_overlap
   EXCLUDE USING gist (
     professional_id WITH =,
     tstzrange(starts_at, occupied_until, '[)') WITH &&
-  ) WHERE (status = 'confirmado');
+  ) WHERE (status IN ('confirmado', 'asistio', 'no_vino'));  -- D-66, migración 0011
 ```
+Los estados que ocupan son los de `OCCUPYING_STATUSES` (`src/domain/appointment-status.ts`); una prueba compara la restricción con esa lista.
 El fin de un turno puede coincidir con el inicio del siguiente (rango semiabierto). La violación (`SQLSTATE 23P01`) se traduce al error `SLOT_TAKEN`.
 Checks: `starts_at < ends_at`, `ends_at <= occupied_until`.
 
 ### appointment_change
-Historial de reprogramaciones: `id · business_id · appointment_id · old_starts_at · new_starts_at · old_professional_id · new_professional_id · changed_by text · changed_at`.
+Historial de reprogramaciones: `id · business_id · appointment_id · old_starts_at · new_starts_at · old_professional_id · new_professional_id · changed_by text (`cliente` / `negocio`, check) · changed_at`.
 
 ### manage_token
 | id · business_id · appointment_id · token_hash bytea not null unique (SHA-256 del token de 32 bytes aleatorios, D-11) · expires_at timestamptz · last_used_at null · revoked_at null · created_at |
 
 ### notification
-| id · business_id · appointment_id null · kind enum (`confirmacion`, `recordatorio`, `cancelacion`, `reprogramacion`, `aviso_negocio_nueva`, `aviso_negocio_cancelacion`, `aviso_vencimiento_7d`, `aviso_vencimiento_1d`, `aviso_negocio_reprogramacion`) · to_email · status enum (`pendiente`, `enviado`, `fallido`, `cancelado`) · scheduled_for timestamptz · sent_at null · attempts smallint default 0 · last_error text null · provider_message_id null · dedupe_key text unique · next_attempt_at null (próximo intento y vencimiento del arriendo) · cancel_reason text null · appointment_change_id uuid null (fk compuesta) · appointment_starts_at null |
+| id · business_id · appointment_id null · kind enum (`confirmacion`, `recordatorio`, `cancelacion`, `reprogramacion`, `aviso_negocio_nueva`, `aviso_negocio_cancelacion`, `aviso_vencimiento_7d`, `aviso_vencimiento_1d`, `aviso_negocio_reprogramacion`) · to_email · status enum (`pendiente`, `enviado`, `fallido`, `cancelado`) · scheduled_for timestamptz · sent_at null · attempts smallint default 0 · last_error text null · provider_message_id null · dedupe_key text unique · next_attempt_at null (próximo intento y vencimiento del arriendo) · cancel_reason text null · appointment_change_id uuid null (fk compuesta) · appointment_starts_at null · created_at |
 
-`scheduled_for` es la hora prevista y no cambia; entre reintentos el estado sigue `pendiente` (etapa 7, migración 0009).
+**Retención (DIR-07):** el cron de mantenimiento borra las filas `enviado`/`fallido`/`cancelado` con `created_at` de más de 6 meses cuyo turno ya terminó (o sin turno), y los `access_request` `descartado` con `resolved_at` de más de 6 meses.
+
+`scheduled_for` es la hora prevista (solo la cambia un reenvío desde el panel); entre reintentos el estado sigue `pendiente` (etapa 7, migración 0009).
 
 ### plan
 | id · name text · monthly_price_cents integer null (null = "precio a confirmar", pregunta abierta A) · trial_days smallint default 30 · active boolean · created_at |
