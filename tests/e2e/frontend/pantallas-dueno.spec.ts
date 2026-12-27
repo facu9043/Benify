@@ -60,7 +60,7 @@ test("registro, verificación, alta, marca, servicio, horario, bloqueo y equipo 
     await page.getByRole("button", { name: "Crear mi negocio" }).click();
     await expect(page).toHaveURL(/\/panel\/agenda\?bienvenida=1/);
     await expect(page.getByText("Barbería Ombú ya tiene su página")).toBeVisible();
-    await expect(page.getByText("La agenda llega pronto")).toBeVisible();
+    await expect(page.getByText("Para cargar turnos, primero creá un servicio y asignale quién lo hace.")).toBeVisible();
 
     const business = await actor!.get("/api/v1/panel/business");
     expect(business.status).toBe(200);
