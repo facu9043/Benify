@@ -31,6 +31,7 @@ export type ApiErrorCode =
   | "OVER_TIME_OFF"
   | "PHONE_TAKEN"
   | "HAS_FUTURE_APPOINTMENTS"
+  | "DATES_CHANGED"
   | "INTERNAL";
 
 export interface ApiErrorBody {

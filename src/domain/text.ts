@@ -8,3 +8,6 @@ export const CONTROL_CHARS_MESSAGE = "El texto tiene caracteres no permitidos";
 export function hasControlChars(value: string, options: { multiline?: boolean } = {}): boolean {
   return (options.multiline ? CONTROL_EXCEPT_BREAKS : CONTROL).test(value);
 }
+
+/** Clave de búsqueda: sin mayúsculas, tildes ni diéresis, y con la ñ como n. */
+export const foldText = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es-AR");
