@@ -1,0 +1,169 @@
+Etapa 8, Frontend: evidencia (rama etapa-8/agenda, worktree BENi-wt-backend)
+Fecha: 2026-12-27 (hora de Argentina). Base: beni-wt-db-1 en 5433 (base beni). No se tocó el 3100, el 5435 ni supabase_*.
+
+== Commits de esta tarea ==
+4465374 test(e2e): el alta del negocio llega a la agenda real con el aviso de crear un servicio
+a29ceba test(e2e): agenda, detalle, turno manual, clientes, roles, suspendido, QR del 2FA y expectedStartsAt
+21fdc45 fix(panel): turnos encimados sin recortes, tira de días y contador de chips, y rutas ocultas por Activity
+5deb526 feat(panel): agenda día y semana, detalle del turno, turno manual y clientes (etapa 8)
+1db7216 feat(admin): QR del 2FA generado en el navegador con qrcode-generator 2.0.4 (DIR-06)
+9acd75a feat(panel): Escribinos lleva al email de soporte (DIR-08) y aviso de solo lectura de la spec
+70001ea fix(gestion): reprogramar manda expectedStartsAt y ante APPOINTMENT_CHANGED vuelve a pedir el turno (BE-2)
+ce8eeac fix(panel): la tarjeta ¿Quiénes lo hacen? conserva su margen interior (QAI-03)
+
+== npm run lint / npm run typecheck / npm test ==
+### npm run lint
+> beni@0.1.0 lint
+> eslint
+
+exit 0
+### npm run typecheck
+
+Generating route types...
+✓ Types generated successfully
+### npm test
+ Test Files  23 passed (23)
+      Tests  301 passed (301)
+
+== npm run build (resumen) ==
+✓ Compiled successfully in 2.1s
+├ ○ /admin
+├ ○ /admin/invitaciones
+├ ƒ /api/v1/admin/access-requests
+├ ƒ /api/v1/admin/access-requests/[id]/discard
+├ ƒ /api/v1/admin/access-requests/[id]/invite
+├ ƒ /api/v1/admin/owner-invitations
+├ ƒ /api/v1/admin/owner-invitations/[id]/cancel
+├ ƒ /api/v1/admin/owner-invitations/[id]/resend
+├ ƒ /api/v1/panel/agenda
+├ ◐ /panel/agenda
+├ ◐ /panel/agenda/nuevo
+├ ◐ /panel/clientes
+├   /panel/clientes/[id]
+│ └ ◐ /panel/clientes/[id]
+exit 0
+
+== Suite completa de Frontend: npx playwright test -c playwright.frontend.config.ts ==
+(la config hace npm run build && npm start en 127.0.0.1:3111; Chromium real, proyectos escritorio-1280 y movil-375 con emulación de iPhone 13 a 375 px)
+  ok   1 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:222:1 › PP-1: turnos de 15/30/45/60 min con servicios de 40 y 80 caracteres, sin cortes (día y semana) (4.3s)
+[hallazgo] escritorio-1280 can.attendance de un turno no_vino: false
+  ok   2 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:274:1 › hoy: Vino / No vino, y un turno nuevo encima de un No vino: se ven los dos (2.2s)
+  ok   3 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:314:1 › turno manual: cliente nuevo, hora de a 5 minutos, bloqueo y fuera de horario con confirmación (3.1s)
+  ok   4 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:383:1 › detalle: mover, cancelar con motivo y reenviar un email no enviado (3.3s)
+  ok   5 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:454:1 › clientes: lista con búsqueda, ficha, nota, edición, cancelar turnos futuros y borrar datos (4.0s)
+  ok   6 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:528:1 › profesional: ve solo su agenda y no tiene Clientes (3.1s)
+  ok   7 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:555:1 › negocio suspendido: se ve todo, sin botones para cambiar (1.4s)
+[medicion] 50 turnos (5 profesionales), desde el inicio de la navegación hasta 50 tarjetas visibles. escritorio-1280 sin limitar: total 137 / 149 / 415 / 213 ms (mediana de las 3 últimas 213 ms); app lista para pedir datos a los 51 ms; del pedido de la agenda a 50 tarjetas visibles 78 ms; estáticos transferidos 271 KB
+[medicion] 50 turnos (5 profesionales), desde el inicio de la navegación hasta 50 tarjetas visibles. escritorio-1280 CPU x4, 150 ms de latencia, 1,6 Mbps: total 2394 / 2410 / 2402 / 2378 ms (mediana de las 3 últimas 2402 ms); app lista para pedir datos a los 1817 ms; del pedido de la agenda a 50 tarjetas visibles 338 ms; estáticos transferidos 252 KB
+  ok   8 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:586:1 › 50 turnos en un día: carga de la agenda en el navegador (13.9s)
+  ok   9 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:639:1 › DIR-06: QR del 2FA en /admin, con la clave a mano y sin que otpauth salga de la página (2.3s)
+  ok  10 [escritorio-1280] › tests\e2e\frontend\agenda.spec.ts:672:1 › BE-2: la gestión manda expectedStartsAt y, si el turno cambió, avisa y vuelve a pedir (1.8s)
+  ok  11 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:26:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429) (3.8s)
+  ok  12 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:63:1 › restablecer la contraseña desde el link del email (1.8s)
+  ok  13 [escritorio-1280] › tests\e2e\frontend\cuenta.spec.ts:93:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir (2.9s)
+  ok  14 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:92:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mensaje (también ante el 403) (2.6s)
+  ok  15 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:145:1 › DIR-02: la pantalla de bloqueos usa canDelete del servidor (3.1s)
+  ok  16 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:197:1 › DIR-03: teléfonos extranjeros con el mensaje propio en la reserva, el alta y la configuración (4.4s)
+  ok  17 [escritorio-1280] › tests\e2e\frontend\decisiones.spec.ts:287:1 › DIR-04: un ícono por rubro en la página pública y en el talón de la reserva (4.8s)
+  ok  18 [escritorio-1280] › tests\e2e\frontend\formularios.spec.ts:55:1 › cuenta: Solicitar acceso enfoca el primer error, lo asocia y lo anuncia; también un grupo de opciones (854ms)
+  ok  19 [escritorio-1280] › tests\e2e\frontend\formularios.spec.ts:79:1 › cuenta: crear la cuenta desde la invitación anuncia el error que vuelve del servidor (2.2s)
+  ok  20 [escritorio-1280] › tests\e2e\frontend\formularios.spec.ts:112:1 › panel: el alta del negocio enfoca el primer error y lo anuncia (2.6s)
+  ok  21 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:220:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (695ms)
+  ok  22 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:239:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (8.0s)
+  ok  23 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:397:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.1s)
+  ok  24 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:444:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.0s)
+  ok  25 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:498:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (1.8s)
+  ok  26 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:536:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.6s)
+  ok  27 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:563:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.5s)
+  ok  28 [escritorio-1280] › tests\e2e\frontend\gestion.spec.ts:591:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.1s)
+  ok  29 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (20.3s)
+  ok  30 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (14.8s)
+  ok  31 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:344:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (8.3s)
+  ok  32 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:549:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (1.9s)
+  ok  33 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:595:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.2s)
+  ok  34 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:621:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (4.5s)
+  ok  35 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:673:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.4s)
+  ok  36 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:722:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (817ms)
+  ok  37 [escritorio-1280] › tests\e2e\frontend\invitaciones.spec.ts:752:1 › QAI-01 y QAI-02 en administración: a 360 px el email largo corta, y el error del diálogo se enfoca y se anuncia (1.7s)
+  ok  38 [escritorio-1280] › tests\e2e\frontend\pantallas-dueno.spec.ts:23:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (6.9s)
+  ok  39 [escritorio-1280] › tests\e2e\frontend\recorrido.spec.ts:75:1 › cada pantalla: axe, responsive, 44px y 16px en celular (29.1s)
+  ok  40 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:156:3 › reserva completa en demo-barberia (3.9s)
+  ok  41 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:156:3 › reserva completa en demo-unas (3.0s)
+  ok  42 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:156:3 › reserva completa en demo-pestanas (3.5s)
+  ok  43 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:245:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.7s)
+  ok  44 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:306:1 › profesional único: el paso del profesional no aparece (468ms)
+  ok  45 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:321:1 › estados del envío: 422, 429 y error de red con reintento (3.1s)
+  ok  46 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:379:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok  47 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:411:1 › reservas pausadas (página) y 423 al confirmar (2.7s)
+  ok  48 [escritorio-1280] › tests\e2e\frontend\reserva.spec.ts:455:1 › slug inexistente: 404 sin color de marca (395ms)
+  ok  49 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:60:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi (2.5s)
+  ok  50 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:74:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación (911ms)
+  ok  51 [escritorio-1280] › tests\e2e\frontend\siguiente.spec.ts:84:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio (1.5s)
+  ok  52 [movil-375] › tests\e2e\frontend\agenda.spec.ts:222:1 › PP-1: turnos de 15/30/45/60 min con servicios de 40 y 80 caracteres, sin cortes (día y semana) (3.2s)
+[hallazgo] movil-375 can.attendance de un turno no_vino: false
+  ok  53 [movil-375] › tests\e2e\frontend\agenda.spec.ts:274:1 › hoy: Vino / No vino, y un turno nuevo encima de un No vino: se ven los dos (3.0s)
+  ok  54 [movil-375] › tests\e2e\frontend\agenda.spec.ts:314:1 › turno manual: cliente nuevo, hora de a 5 minutos, bloqueo y fuera de horario con confirmación (3.8s)
+  ok  55 [movil-375] › tests\e2e\frontend\agenda.spec.ts:383:1 › detalle: mover, cancelar con motivo y reenviar un email no enviado (3.9s)
+  ok  56 [movil-375] › tests\e2e\frontend\agenda.spec.ts:454:1 › clientes: lista con búsqueda, ficha, nota, edición, cancelar turnos futuros y borrar datos (3.9s)
+  ok  57 [movil-375] › tests\e2e\frontend\agenda.spec.ts:528:1 › profesional: ve solo su agenda y no tiene Clientes (2.1s)
+  ok  58 [movil-375] › tests\e2e\frontend\agenda.spec.ts:555:1 › negocio suspendido: se ve todo, sin botones para cambiar (1.3s)
+[medicion] 50 turnos (5 profesionales), desde el inicio de la navegación hasta 50 tarjetas visibles. movil-375 sin limitar: total 122 / 134 / 126 / 135 ms (mediana de las 3 últimas 134 ms); app lista para pedir datos a los 51 ms; del pedido de la agenda a 50 tarjetas visibles 61 ms; estáticos transferidos 258 KB
+[medicion] 50 turnos (5 profesionales), desde el inicio de la navegación hasta 50 tarjetas visibles. movil-375 CPU x4, 150 ms de latencia, 1,6 Mbps: total 2394 / 2390 / 2474 / 2379 ms (mediana de las 3 últimas 2390 ms); app lista para pedir datos a los 1821 ms; del pedido de la agenda a 50 tarjetas visibles 347 ms; estáticos transferidos 252 KB
+  ok  59 [movil-375] › tests\e2e\frontend\agenda.spec.ts:586:1 › 50 turnos en un día: carga de la agenda en el navegador (13.3s)
+  ok  60 [movil-375] › tests\e2e\frontend\agenda.spec.ts:639:1 › DIR-06: QR del 2FA en /admin, con la clave a mano y sin que otpauth salga de la página (2.2s)
+  ok  61 [movil-375] › tests\e2e\frontend\agenda.spec.ts:672:1 › BE-2: la gestión manda expectedStartsAt y, si el turno cambió, avisa y vuelve a pedir (1.6s)
+  -   62 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:26:1 › ingresar: mensaje genérico, sin verificar y bloqueo de la cuenta (429)
+  -   63 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:63:1 › restablecer la contraseña desde el link del email
+  -   64 [movil-375] › tests\e2e\frontend\cuenta.spec.ts:93:1 › invitación: ingresar con la cuenta invitada, aceptar y ver solo lo propio; salir
+  ok  65 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:92:1 › DIR-01: con un negocio suspendido, el alta y 'Crear otro negocio' muestran el mensaje (también ante el 403) (2.7s)
+  ok  66 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:145:1 › DIR-02: la pantalla de bloqueos usa canDelete del servidor (2.5s)
+  ok  67 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:197:1 › DIR-03: teléfonos extranjeros con el mensaje propio en la reserva, el alta y la configuración (4.2s)
+  ok  68 [movil-375] › tests\e2e\frontend\decisiones.spec.ts:287:1 › DIR-04: un ícono por rubro en la página pública y en el talón de la reserva (4.8s)
+  ok  69 [movil-375] › tests\e2e\frontend\formularios.spec.ts:55:1 › cuenta: Solicitar acceso enfoca el primer error, lo asocia y lo anuncia; también un grupo de opciones (855ms)
+  ok  70 [movil-375] › tests\e2e\frontend\formularios.spec.ts:79:1 › cuenta: crear la cuenta desde la invitación anuncia el error que vuelve del servidor (2.1s)
+  ok  71 [movil-375] › tests\e2e\frontend\formularios.spec.ts:112:1 › panel: el alta del negocio enfoca el primer error y lo anuncia (2.6s)
+  ok  72 [movil-375] › tests\e2e\frontend\gestion.spec.ts:220:1 › link no válido: misma pantalla sin marca para un token inexistente o mal formado, con las cabeceras privadas (604ms)
+  ok  73 [movil-375] › tests\e2e\frontend\gestion.spec.ts:239:1 › recorrido: reserva con email → email en la bandeja → link → reprogramar → cancelar (8.0s)
+  ok  74 [movil-375] › tests\e2e\frontend\gestion.spec.ts:397:1 › sin email: el link destacado para copiar en la confirmación y al reprogramar (3.2s)
+  ok  75 [movil-375] › tests\e2e\frontend\gestion.spec.ts:444:1 › QA-E7-01: reprogramar a un horario dentro del plazo confirma el cambio, deja el link y no ofrece más acciones (2.1s)
+  ok  76 [movil-375] › tests\e2e\frontend\gestion.spec.ts:498:1 › 409: el horario elegido se ocupa antes de confirmar y el turno original queda intacto (2.0s)
+  ok  77 [movil-375] › tests\e2e\frontend\gestion.spec.ts:536:1 › fuera de plazo: teléfono y WhatsApp, y el texto del plazo de 0 horas (1.5s)
+  ok  78 [movil-375] › tests\e2e\frontend\gestion.spec.ts:563:1 › el estado cambia con la página abierta (409 ACTION_NOT_ALLOWED): se vuelve a pedir el turno (1.5s)
+  ok  79 [movil-375] › tests\e2e\frontend\gestion.spec.ts:591:1 › sin reprogramar (reservas pausadas), realizado, cancelado por el negocio, error de red y 429 (3.2s)
+  ok  80 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:103:1 › recorrido: solicitar acceso → el super-admin con 2FA invita → email → Continuar → crear la cuenta → alta del negocio (20.3s)
+  ok  81 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:258:1 › 2FA: configurarlo antes que nada (clave y códigos de respaldo), entrar con un código de respaldo; nadie más ve la administración (14.7s)
+  ok  82 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:344:1 › administración: invitar por email, pendientes, vencidas, no enviadas, reenviar, cancelar y descartar; vacíos y errores (8.2s)
+  ok  83 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:549:1 › link que no sirve: vencido, cancelado, usado e inventado muestran la misma pantalla; cabeceras privadas (2.0s)
+  ok  84 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:595:1 › otro email: 'Esta invitación es para otro email.' y 'Cerrar sesión y continuar' (CA-09.6) (1.2s)
+  ok  85 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:621:1 › cuenta existente: ingresar para aceptar, volver a la invitación y 'Aceptar invitación' (HU-INV-10) (4.1s)
+  ok  86 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:673:1 › profesional invitado: crea su cuenta desde /invitacion con el token (B12); con otro email no (3.4s)
+  ok  87 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:722:1 › registro cerrado: el sign-up directo se rechaza y los links dicen 'Solicitar acceso' (836ms)
+  ok  88 [movil-375] › tests\e2e\frontend\invitaciones.spec.ts:752:1 › QAI-01 y QAI-02 en administración: a 360 px el email largo corta, y el error del diálogo se enfoca y se anuncia (1.6s)
+  ok  89 [movil-375] › tests\e2e\frontend\pantallas-dueno.spec.ts:23:1 › registro, verificación, alta, marca, servicio, horario, bloqueo y equipo por pantalla (6.5s)
+  ok  90 [movil-375] › tests\e2e\frontend\recorrido.spec.ts:75:1 › cada pantalla: axe, responsive, 44px y 16px en celular (29.1s)
+  ok  91 [movil-375] › tests\e2e\frontend\reserva.spec.ts:156:3 › reserva completa en demo-barberia (4.0s)
+  ok  92 [movil-375] › tests\e2e\frontend\reserva.spec.ts:156:3 › reserva completa en demo-unas (3.0s)
+  ok  93 [movil-375] › tests\e2e\frontend\reserva.spec.ts:156:3 › reserva completa en demo-pestanas (3.5s)
+  ok  94 [movil-375] › tests\e2e\frontend\reserva.spec.ts:245:1 › 409 real: dos personas toman el mismo horario y la segunda conserva sus datos (1.6s)
+  ok  95 [movil-375] › tests\e2e\frontend\reserva.spec.ts:306:1 › profesional único: el paso del profesional no aparece (488ms)
+  ok  96 [movil-375] › tests\e2e\frontend\reserva.spec.ts:321:1 › estados del envío: 422, 429 y error de red con reintento (2.9s)
+  ok  97 [movil-375] › tests\e2e\frontend\reserva.spec.ts:379:1 › sin horarios en la ventana: ofrece el próximo día con lugar (1.4s)
+  ok  98 [movil-375] › tests\e2e\frontend\reserva.spec.ts:411:1 › reservas pausadas (página) y 423 al confirmar (2.7s)
+  ok  99 [movil-375] › tests\e2e\frontend\reserva.spec.ts:455:1 › slug inexistente: 404 sin color de marca (385ms)
+  -  100 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:60:1 › ingresar con `siguiente` malicioso termina en /panel, dentro de BENi
+  -  101 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:74:1 › ingresar con `siguiente=/invitacion/x` vuelve a esa invitación
+  -  102 [movil-375] › tests\e2e\frontend\siguiente.spec.ts:84:1 › /panel/elegir con `siguiente` malicioso abre /panel al elegir negocio
+  6 skipped
+  96 passed (7.1m)
+exit 0
+
+== Qué cubre cada medición ==
+- 50 turnos (5 profesionales x 10) en un día, build de producción, servidor local 127.0.0.1:3111, Chromium de Playwright.
+- 'total': performance.now() desde el inicio de la navegación hasta que hay 50 tarjetas [data-turno] visibles (checkVisibility) en la vista que corresponde (grilla en escritorio, lista en el celular). Incluye HTML, JS, /api/v1/panel/me, /api/v1/panel/agenda y el render.
+- 4 vueltas por condición; se informa la mediana de las 3 últimas. Los estáticos se vuelven a transferir en cada vuelta (transferSize > 0), así que no es una carga con caché tibia.
+- 'sin limitar': red local y CPU sin limitar. Meta < 2 s: se cumple (122 a 415 ms).
+- 'CPU x4, 150 ms de latencia, 1,6 Mbps' (CDP Emulation.setCPUThrottlingRate y Network.emulateNetworkConditions): total ~2,4 s, NO cumple 2 s. De eso, ~1,8 s es bajar ~252 KB de estáticos (JS del panel y la fuente) antes de que la app pueda pedir datos; del pedido de la agenda a las 50 tarjetas visibles son ~0,34 s. La prueba exige < 2 s solo para este último tramo.
+- No cubre: red real de celular, dispositivos físicos, caché HTTP tibia, LCP/INP/CLS de Lighthouse.
+
+== Hallazgo para Backend (no corregido por Frontend) ==
+- Un turno marcado 'No vino' llega con can.attendance=false (ver [hallazgo] arriba), así que la pantalla no ofrece 'Vino' ni 'Quitar la marca' para corregirlo (spec 04.3). appointmentCan.attendance exige isOccupying(status) y OCCUPYING_STATUSES es [confirmado, asistio].
