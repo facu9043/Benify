@@ -17,6 +17,7 @@ const SIN_EFECTO = [
   "admin/owner-invitations",
   "admin/owner-invitations/[id]/cancel",
   "admin/owner-invitations/[id]/resend",
+  "admin/businesses/[id]/extend", // cambia la fecha de vencimiento, que no se publica
   "owner-invitations/[token]/accept",
   "owner-invitations/[token]/activate",
   "panel/clients/[id]", // ficha del cliente: nada de eso es público
