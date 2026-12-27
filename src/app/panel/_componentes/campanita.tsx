@@ -3,6 +3,7 @@
 import { Bell, BellOff, CheckCheck, RotateCw, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { OwnerNotificationDto, OwnerNotificationListDto, UnreadCountDto } from "@/contracts/owner-notifications";
 import { api, ApiError, generalMessage } from "@/ui/api";
 import {
@@ -170,15 +171,18 @@ export function Campanita() {
           </span>
         ) : null}
       </button>
-      {abierta ? (
-        <PanelAvisos
-          avisos={avisos}
-          onCerrar={() => {
-            setAbierta(false);
-            campana.current?.focus();
-          }}
-        />
-      ) : null}
+      {abierta
+        ? createPortal(
+            <PanelAvisos
+              avisos={avisos}
+              onCerrar={() => {
+                setAbierta(false);
+                campana.current?.focus();
+              }}
+            />,
+            document.body,
+          )
+        : null}
     </>
   );
 }
