@@ -36,3 +36,6 @@ export function addDays(day: string, amount: number): string {
 export function weekdayOf(day: string): number {
   return new Date(Date.parse(day)).getUTCDay();
 }
+
+/** Zona de todo lo que muestra y calcula el panel de super-admin (CA-04.2, etapa 9 §0). */
+export const ADMIN_TIME_ZONE = "America/Argentina/Buenos_Aires";

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { BusinessCategory, InvitationState, PendingInvitationDto } from "@/contracts/owners";
-import { toZonedIso } from "@/domain/time";
+import { ADMIN_TIME_ZONE, toZonedIso } from "@/domain/time";
 import { db } from "../db/client";
 import { accessRequest, membership, ownerInvitation, user } from "../db/schema";
 import { ApiError, notFound } from "../http/errors";
@@ -11,8 +11,6 @@ import { writeAudit } from "./audit";
 import { hashToken } from "./invitations";
 
 export const INVITATION_HOURS = 24;
-/** El panel de super-admin muestra las fechas en hora de Argentina (CA-04.2). */
-export const ADMIN_TIME_ZONE = "America/Argentina/Buenos_Aires";
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export const invitationState = (row: { status: "pendiente" | "aceptada" | "cancelada"; expiresAt: Date }): InvitationState =>

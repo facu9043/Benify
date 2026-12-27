@@ -24,8 +24,9 @@ const nextConfig: NextConfig = {
   // `devIndicators` no oculta los Insights: para eso, solo se validan las rutas que exportan `instant`.
   devIndicators: false,
   experimental: { instantInsights: { validationLevel: "manual-warning" } },
-  // `next dev` registra cada URL: las que llevan un token (invitación o gestión) quedan afuera.
-  logging: { incomingRequests: { ignore: [/\/api\/v1\/(invitations|owner-invitations|manage)\//, /\/(invitacion|invitacion-negocio|gestion)\//] } },
+  // `next dev` registra cada URL: las que llevan un token (invitación o gestión) o una búsqueda del
+  // super-admin (etapa 9, S-3) quedan afuera.
+  logging: { incomingRequests: { ignore: [/\/api\/v1\/(invitations|owner-invitations|manage)\//, /\/(invitacion|invitacion-negocio|gestion)\//, /\/(api\/v1\/admin|admin)\/[^?]*\?/] } },
   async headers() {
     // La regla posterior gana: el link de gestión no sale en el referer, ni se guarda, ni se indexa (I16).
     return [

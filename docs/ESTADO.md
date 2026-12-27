@@ -3,15 +3,14 @@
 Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
 
 ## Paso actual
-**Etapa 8 (agenda del dueño) + DIR-06..08: construida, auditada y probada; entregada al Director para su revisión.** Rama `etapa-8/agenda` (desde main `b1f12ef`) en el worktree `BENi-wt-backend`. Sin merge a main (lo autoriza el Director). Migraciones nuevas: 0011 y 0012.
-- Desde el 2026-12-27 rige D-71: Seguridad y QA auditan una sola vez al final (etapas 8 y 9). La etapa 9 NO empieza hasta que el Director lo indique.
-- main = `b1f12ef`.
+**Etapa 9 (panel de super-admin sin pagos) construida y entregada al Director.** Rama `etapa-9/super-admin` (desde main `34d83ab`) en el worktree `BENi-wt-backend`. Sin merge. Sin migraciones nuevas. Sigue D-71: la ronda única de Seguridad y QA es lo próximo, cuando el Director lo indique.
+- La PC del Director corre la etapa 8 en 3100/5435: no tocar.
 
 ## Para la revisión final (D-71)
 **No se publica ni se cargan datos reales de clientes antes de esta revisión.**
 - Etapa 8 (ya auditada antes de D-71: Seguridad "Apto" tras re-auditoría; QA "Aprobado con reservas"; se re-verifica en la ronda final):
-  - QA8-06 (Baja, Frontend): en la vista Semana de escritorio la etiqueta "Cancelado por el negocio" (y "Confirmado" a 1024 px) se sale de la tarjeta. Evidencia `docs/evidencia/etapa-8-qa-retest-semana-badge.png`.
-  - Detalle del turno: "Ver ficha del cliente" pegado al nombre del cliente (Baja, Frontend).
+  - QA8-06 (Baja, Frontend): corregido en etapa 9 (`3c2e7a1`); se re-verifica en la ronda final. Era: en la vista Semana de escritorio la etiqueta "Cancelado por el negocio" (y "Confirmado" a 1024 px) se sale de la tarjeta. Evidencia `docs/evidencia/etapa-8-qa-retest-semana-badge.png`.
+  - Detalle del turno: "Ver ficha del cliente" pegado al nombre del cliente (Baja, Frontend). Corregido en etapa 9 (`3c2e7a1`).
   - Cambio visible sin aprobar: badges partidos en dos renglones en la semana (`globals.css`, `.grilla--semana .turno__marcas .badge`).
   - QA8-P2 (`gestion.spec.ts:239` intermitente en celular) y QA8-P3 (axe `target-size` en `.wordmark`): no se repitieron; no cerrados.
   - SEG-E8-02 (D-68: el link viejo sigue vivo al mover; confirmar con el Director), SEG-E8-03 (anonimizar no alcanza emails ya enviados ni respaldos: va al texto de privacidad), SEG-E8-04 (403 en vez de READ_ONLY, aceptado), SEG-E8-05 (ventana fija del tope D-70: hasta 60+60 en el borde) y un tope diario de altas manuales junto con SEG-E6-04.
@@ -24,7 +23,15 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
   - D-58: SEG-E7-03 (largo mínimo de `CRON_SECRET`) y SEG-E7-04 (remitente y "responder a"), antes de desplegar.
   - D-49 (CSP completa), D-50 (proxy y CGNAT), I15 (cabeceras privadas en `/ingresar/restablecer`), cookie Secure, `btree_gist` en el hosting, caché con varias instancias, cron programado (D-53), dominio.
   - D-59: `npm audit` con 4 moderadas de `drizzle-kit`/`esbuild` (herramientas de desarrollo).
-- Etapa 9: todo (todavía no construida).
+- Etapa 9 (construida, sin auditar): todo el alcance (spec `docs/specs/etapa-9.md`, contrato `docs/api/etapa-9.md`), con foco en permisos por ruta, privacidad de clientes finales (05.7), auditoría transaccional y fechas en hora argentina. Además:
+  - S-3: la búsqueda del listado viaja en la URL (registros del hosting).
+  - "1 confirmados" en la ventana de Suspender (plural sin ajustar, Baja, Frontend).
+  - En celular el menú del admin ocupa dos renglones; los filtros se desplazan en su fila. Chrome muestra los campos de fecha como mm/dd/aaaa.
+  - A 1024 px "Cancelado por el negocio" se parte dentro de la palabra en la vista Semana (queda dentro de la tarjeta; visible, a confirmar).
+  - Sin E2E del caso `changed:false` al extender. El estado previo a reactivar se calcula en el navegador.
+  - `admin_audit_log` conserva filas de pruebas en las bases de desarrollo (la tabla no permite borrar).
+  - La base `beni_qa` (5433) está sin migrar: migrarla antes de la ronda de QA.
+  - Textos nuevos fuera de la spec: listados en el informe de Frontend y en `docs/api/etapa-9-implementacion.md`.
 - Limpieza pendiente (la hace una persona; a Backend se lo frenó el control de permisos): contenedores detenidos `beni-be-hc1` a `beni-be-hc5` con sus volúmenes de prueba. Desde el worktree: `docker compose -p beni-be-hc1 down -v` (y 2 a 5).
 
 ## Puertos y bases
@@ -39,6 +46,7 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
 ## Procesos levantados
 - Del Director, levantados por el coordinador, no por los agentes: `npm run dev` en 3100 y `beni-fe-db-1` en 5435.
 - Los agentes anotan acá lo que levantan y lo paran al terminar.
+- Backend, etapa 9 (2026-12-27): `next start` en 127.0.0.1:3101 (PID 21056, parado) y app de E2E en 3105 (la levanta y cierra Playwright). Bases propias `beni_be_e9` y `beni_be_e9e2e`, borradas; `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) detenidos (`docker compose --profile test stop`). No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
 - Backend (2026-12-26): `next start` en 127.0.0.1:3101 (PID 14412, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
 - Frontend (2026-12-26): `next start` (build de producción) en 127.0.0.1:3111 (PID 8696, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados para las E2E, parados y eliminados, volúmenes conservados. No quedó nada levantado.
 - Backend, etapa 7 (2026-12-26): `next start` en 127.0.0.1:3102 (PID 20848 y 19752) y 3103 (PID 2772), y el de las E2E de QA en 3130 (lo cierra Playwright); todos parados. `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
@@ -49,6 +57,7 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
 - QA, etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 8044, parado). `beni-wt-db-1` (5433, base `beni_qa`) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 - Frontend, QA-E7-01 (2026-12-26): `beni-wt-db-1` (5433, base propia `beni_fe_e7q`, borrada al terminar) parado y eliminado, volumen conservado. Apps de prueba en 3111 (E2E de Frontend) y 3130 (`npm run test:e2e`), levantadas y cerradas por Playwright. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 - Frontend, etapa 8 agenda (2026-12-26/27): `next dev` en 127.0.0.1:3110 (PID 15712) y `next start` (build de producción) en 127.0.0.1:3112 (PID 11908, 18836, 15964, 21812, 21592 y 7888, uno por build), todos parados; app de las E2E en 3111 (la levanta y cierra Playwright). `beni-wt-db-1` (5433, base `beni`) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. Los negocios y cuentas de prueba se borran por id (Tracker, verificado en el afterAll). No quedó nada levantado. No se tocó el 3100 ni el 5435.
+- Frontend, etapa 9 (2026-12-27): `next dev` en 127.0.0.1:3110 (PID 18564) y `next start` (build de producción) en 127.0.0.1:3112 (PID 400), parados; apps de las E2E en 3111 y 3113, levantadas y cerradas por Playwright (3113 con un config temporal que solo cambiaba el puerto, ya borrado). Recorrido de la guía: clon aparte con `npm ci`, `npm run dev -- -p 3115` (PID 23628, parado) y su propio proyecto compose `beni-fe-guia` en 5436, borrado con `down -v` junto con el clon. `beni-wt-db-1` (5433, base `beni`) eliminado con `docker compose --profile test down`, volumen conservado; `beni-wt-db-test-1` no se usó. Datos de prueba borrados por id; quedan las filas de `admin_audit_log` (tabla solo de agregado). No quedó nada levantado. No se tocó el checkout principal, el 3100, el 5435, los supabase_* ni beni-be-hc*.
 - Seguridad, re-auditoría D-70 (2026-12-27): `next start` (build de producción) en 127.0.0.1:3120 (PID 14412 y, con el stub de HIBP para las E2E, PID 6948), parados. `beni-wt-db-1` (5433, base propia `beni_seg_r8`, borrada) y `beni-wt-db-test-1` (5434, `test:db` de panel) eliminados con `docker compose --profile test down`, volúmenes conservados. Se borraron por nombre los 64 emails del outbox de la sesión. No quedó nada levantado. No se tocó el checkout principal, el 3100, el 5435 ni los supabase_*.
 - QA, re-test etapa 7 (2026-12-26): app en 127.0.0.1:3130 (la levanta y cierra Playwright) y `next start` propio en 3131 (PID 3284, parado). `beni-wt-db-1` (5433, base propia `beni_qa_r7`, borrada al terminar) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado. No se tocó el 3100 ni el 5435.
 

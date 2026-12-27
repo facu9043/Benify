@@ -183,7 +183,7 @@ const SESSION_ROUTES = [
 ];
 const SESSION_HANDLERS = [business.POST, slugCheck.GET, me.GET, activeBusiness.PUT, accept.POST, acceptOwner.POST];
 
-/** Super-admin con 2FA: sin negocio; el guard y sus 404 se prueban en duenos.test.ts. */
+/** Super-admin con 2FA: sin negocio; el guard y sus 404 se prueban en duenos.test.ts y admin-negocios.test.ts. */
 const ADMIN_ROUTES = [
   "GET admin/access-requests",
   "POST admin/access-requests/[id]/invite",
@@ -192,6 +192,13 @@ const ADMIN_ROUTES = [
   "POST admin/owner-invitations",
   "POST admin/owner-invitations/[id]/resend",
   "POST admin/owner-invitations/[id]/cancel",
+  "GET admin/audit",
+  "GET admin/businesses",
+  "GET admin/businesses/[id]",
+  "GET admin/businesses/[id]/extension-preview",
+  "POST admin/businesses/[id]/extend",
+  "POST admin/businesses/[id]/suspend",
+  "POST admin/businesses/[id]/reactivate",
 ];
 
 /** Sin sesión: el negocio sale del slug (publico.test.ts) o del token (invitacion.test.ts). */

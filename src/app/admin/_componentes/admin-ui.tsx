@@ -9,7 +9,10 @@ import { Icono } from "@/ui/components";
 import { formatDateTime } from "@/ui/format";
 import { salirYReingresar } from "./admin-root";
 
-export type AdminLoad<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
+export type AdminLoad<T> =
+  | { status: "loading" }
+  | { status: "error"; message: string; httpStatus: number | null; path: string }
+  | { status: "ready"; data: T; path: string };
 
 /**
  * GET de la administración. Un 401 del guard es una sesión que no pasó el segundo factor (B3):
@@ -24,11 +27,11 @@ export function useAdminGet<T>(path: string) {
     let alive = true;
     api
       .get<T>(path)
-      .then((data) => alive && setLoad({ status: "ready", data }))
+      .then((data) => alive && setLoad({ status: "ready", data, path }))
       .catch((error) => {
         if (!alive) return;
         if (error instanceof ApiError && error.status === 401) return void salirYReingresar(pathname);
-        setLoad({ status: "error", message: generalMessage(error) });
+        setLoad({ status: "error", message: generalMessage(error), httpStatus: error instanceof ApiError ? error.status : null, path });
       });
     return () => {
       alive = false;

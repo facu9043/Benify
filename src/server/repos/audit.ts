@@ -6,6 +6,7 @@ type Executor = Pick<typeof db, "insert">;
 export interface AuditEntry {
   actorUserId: string;
   action: string;
+  businessId?: string;
   targetTable: string;
   targetId: string;
   before?: Record<string, unknown>;

@@ -8,7 +8,7 @@ Si algún paso da error, podés pedirle al agente: "seguí docs/PROBAR-EN-TU-PC.
 
 1. Abrí **Docker Desktop** y esperá a que diga que está corriendo.
 2. Abrí una terminal (PowerShell) en la carpeta `C:\Users\facundo\Desktop\tiendas web\BENi`.
-3. Revisá que estés en la rama correcta. Este comando tiene que mostrar `etapa-8/agenda`. Si muestra otra, pedile al Líder que la prepare:
+3. Revisá que estés en la rama correcta. Este comando tiene que mostrar `etapa-9/super-admin`. Si muestra otra, pedile al Líder que la prepare:
    ```
    git branch --show-current
    ```
@@ -44,7 +44,11 @@ npm run admin:crear
 ```
 Te pide email, nombre y la contraseña dos veces. Usá un email que todavía no tenga cuenta en tu BENi local. Mientras la escribís no se ve nada en pantalla. No la mandes por el chat ni la guardes en un archivo.
 
-**Apenas termine, ingresá en http://127.0.0.1:3100/ingresar.** El primer ingreso te pide configurar la verificación en dos pasos con una app de autenticación del celular, por ejemplo Google Authenticator. Escribís a mano la clave que te muestra la pantalla; desde el celular también podés tocar "Abrir en la app". Guardá los códigos de respaldo: si perdés el celular, son la única forma de volver a entrar.
+**Apenas termine, ingresá en http://127.0.0.1:3100/ingresar.** El primer ingreso te pide configurar la verificación en dos pasos con una app de autenticación del celular, por ejemplo Google Authenticator:
+1. En la app del celular, agregá una cuenta nueva y escaneá el código QR que aparece en la pantalla de la PC.
+2. Si no podés escanearlo, en la app elegí la opción de escribir una clave y copiá la que aparece en la pantalla, debajo del QR.
+3. Escribí en la pantalla el código de 6 números que te muestra la app.
+4. Guardá los códigos de respaldo: si perdés el celular, son la única forma de volver a entrar.
 
 ## Qué probar
 
@@ -92,6 +96,43 @@ Con tu cuenta de dueño (la del amigo que aceptó la invitación), entrá a **Ag
 
 Si invitás a un profesional (en **Equipo**), primero crea su cuenta y confirma su email; al ingresar ve solo su agenda. El link de su invitación lo ves con `npm run ultimo-link -- email-del-profesional@example.com`.
 
+## Panel de administración (etapa 9)
+
+Ingresá con tu usuario de administración en http://127.0.0.1:3100/ingresar. Arriba vas a ver cuatro secciones: **Pedidos de acceso**, **Invitaciones**, **Negocios** y **Auditoría**.
+
+Para estas pruebas te conviene tener el negocio del amigo que aceptó la invitación (la sección de arriba), con al menos un servicio y su horario cargados.
+
+### Ver los negocios
+1. Tocá **Negocios**. Aparecen todos: los de demo y el de tu amigo. Los de demo dicen "Sin dueño", porque no los cargó nadie.
+2. Cada negocio muestra su estado (por ejemplo "En prueba"), cuándo vence y cuántos días le quedan.
+3. Probá el buscador: escribí parte del nombre, por ejemplo `DEMO`, y tocá **Buscar**. No importan las mayúsculas ni las tildes.
+4. Tocá los filtros (**En prueba**, **Vencidas**, **Suspendidas**…): cada uno dice cuántos negocios tiene. Cambiá el orden con **Ordenar por**.
+
+### Abrir un negocio
+1. Tocá el negocio de tu amigo. Se abre su ficha con **Suscripción**, **Actividad**, **Negocio**, **Dueño** e **Historial**.
+2. Tocá **Negocios** (arriba, con la flecha) para volver: la búsqueda y el filtro que tenías siguen ahí.
+
+### Regalar días (Extender gratis)
+1. En la ficha del negocio de tu amigo tocá **Extender gratis**.
+2. Elegí **Sumar días**, escribí `10` y esperá: abajo aparece "Va a pasar de … a …" con la fecha nueva.
+3. Escribí un motivo (por ejemplo "Le regalo diez días") y tocá **Extender**.
+4. Arriba aparece "Listo: ahora vence el …", y en **Historial** queda anotado lo que hiciste.
+
+### Suspender
+1. En la misma ficha tocá **Suspender**. La ventana explica qué va a pasar. Escribí un motivo y tocá **Suspender negocio**.
+2. El estado pasa a "Suspendida".
+3. En una ventana de incógnito abrí la página pública de tu amigo (`http://127.0.0.1:3100/<la-direccion-de-su-negocio>`): se ve el negocio, pero dice "Los turnos online no están disponibles" y no deja reservar. El motivo no aparece en ningún lado.
+4. En esa misma ventana de incógnito entrá a http://127.0.0.1:3100/ingresar con la cuenta de tu amigo: el panel muestra "Tu negocio está suspendido" y no deja guardar cambios.
+
+### Reactivar
+1. Volvé a la ficha en tu ventana de administración y tocá **Reactivar** y después **Reactivar negocio**. El motivo es opcional.
+2. Recargá la página pública en la ventana de incógnito: vuelve a ofrecer turnos. El panel de tu amigo vuelve a la normalidad.
+
+### Ver la auditoría
+1. En la ficha del negocio tocá **Ver en auditoría**: aparece todo lo que hiciste con ese negocio, lo más nuevo primero.
+2. Probá los filtros **Tipo**, **Desde** y **Hasta**. Con **Borrar filtros** volvés a ver todo.
+3. En **Tipo** elegí **Intentos denegados**: aparecen las veces que alguien sin permiso intentó entrar a la administración.
+
 ## Apagar
 
 1. En cada terminal donde corre algo (la app y `cron:local`), apretá `Ctrl + C`.
@@ -102,6 +143,5 @@ Si invitás a un profesional (en **Equipo**), primero crea su cuenta y confirma 
    Los datos quedan guardados para la próxima vez.
 
 ## Qué todavía no está
-- El resto del panel de super-admin: negocios, extensiones y auditoría (etapa 9).
 - Emails de verdad: se conectan antes de publicar.
 - Todo lo relacionado con pagos, que quedó postergado por decisión tuya.
