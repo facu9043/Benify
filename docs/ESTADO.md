@@ -127,3 +127,17 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - `bcdd29c`: `can.attendance` vuelve a ser `true` en un `no_vino` empezado (regla `admitsAttendance`, separada de la ocupación). Lint, typecheck, `npm test` 301/301, `test:db` 599/599 y build bien (final de `docs/evidencia/etapa-8-backend.txt`). E2E no corridos.
 - Frontend: el `[hallazgo]` de `tests/e2e/frontend/agenda.spec.ts` pasa a informar `true`.
 - Procesos: `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados y eliminados con `docker compose --profile test down`, volúmenes conservados. No se levantó servidor de app. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## Seguridad, etapa 8 + DIR-06..08 (2026-12-27)
+- Informe: `docs/security/etapa-8.md`. **Apto con reservas.** Sin críticos, altos ni medios.
+  - SEG-E8-01 (Baja, Backend; el tope lo decide el Líder con SEG-E6-04): el turno manual manda confirmaciones a cualquier dirección sin límite de altas.
+  - SEG-E8-02 (Informativa, Director): costo de D-68.
+  - SEG-E8-03 (Informativa, Líder): anonimizar no alcanza emails enviados, proveedor ni respaldos; va al texto de privacidad.
+  - SEG-E8-04 (Informativa, Backend, opcional): FORBIDDEN antes que READ_ONLY.
+  - Preexistente: SEG-E8-P1 (Informativa): `two-factor/enable` sin `no-store`.
+- Evidencia: `docs/evidencia/etapa-8-seg-*.txt` (dinámico, navegador, deps y scripts). E2E de Frontend contra build de producción: 72/72.
+- Procesos de Seguridad:
+  - `next start` (build de producción) en 127.0.0.1:3120, dos arranques: PID 23120 (padre cmd 20880) y PID 12680 (padre cmd 22588, con stub HIBP); los dos parados.
+  - `beni-wt-db-1` (5433, base propia `beni_seg_e8`, borrada) eliminado con `docker compose --profile test down`, volúmenes conservados; `beni-wt-db-test-1` no se usó.
+  - Se borraron los 90 emails del outbox de la sesión (todos a `@example.com`).
+  - No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.

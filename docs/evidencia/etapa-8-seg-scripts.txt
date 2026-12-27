@@ -1,0 +1,1260 @@
+# Seguridad, etapa 8: scripts usados (solo local, datos de prueba, base beni_seg_e8)
+
+===== lib.mjs
+import { randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend";
+const nm = (p) => import(pathToFileURL(`${WT}/node_modules/${p}`).href);
+const postgres = (await nm("postgres/src/index.js")).default;
+const { hashPassword } = await nm("better-auth/dist/crypto/index.mjs");
+export const BASE = "http://127.0.0.1:3120";
+export const sql = postgres("postgres://beni:beni_dev_only@localhost:5433/beni_seg_e8", { max: 4, onnotice: () => {} });
+export const PASS = "seg-e8-clave-de-prueba-58";
+export const OUTBOX = `${WT}/.data/outbox`;
+let ipSeq = Math.floor(Math.random() * 200) * 250;
+export const nextIp = () => `10.98.${Math.floor(ipSeq / 250) % 250}.${(ipSeq++ % 250) + 1}`;
+export const out = (label, value) => console.log(`${label}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+export const redact = (s) => String(s).replace(/(gestion\/|manage\/)[A-Za-z0-9_-]{40,}/g, "$1<token>");
+
+export class Actor {
+  constructor(email) { this.email = email; this.cookies = new Map(); this.ip = nextIp(); }
+  cookieHeader() { return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "); }
+  absorb(res) {
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(";"); const i = pair.indexOf("=");
+      const k = pair.slice(0, i), v = pair.slice(i + 1);
+      if (/max-age=0/i.test(c) || v === "") this.cookies.delete(k); else this.cookies.set(k, v);
+    }
+  }
+  async api(method, path, { body, origin = BASE, type = "application/json", headers = {}, ip = this.ip } = {}) {
+    const h = { "x-real-ip": ip, ...headers };
+    if (this.cookies.size) h.cookie = this.cookieHeader();
+    if (origin) h.origin = origin;
+    if (body !== undefined) h["content-type"] = type;
+    const t0 = performance.now();
+    const r = await fetch(BASE + path, { method, headers: h, redirect: "manual", body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+    const ms = Math.round(performance.now() - t0);
+    this.absorb(r);
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch {}
+    return { status: r.status, json, text, ms, headers: r.headers };
+  }
+  signIn(password = PASS) { return this.api("POST", "/api/auth/sign-in/email", { body: { email: this.email, password } }); }
+}
+
+export async function createAccount(email, name = "Persona Seg E8") {
+  const id = `seg-e8-${randomUUID()}`;
+  await sql`insert into "user" (id, name, email, email_verified, can_own_business, is_super_admin)
+    values (${id}, ${name}, ${email.toLowerCase()}, true, true, false)`;
+  await sql`insert into account (id, account_id, provider_id, user_id, password, updated_at)
+    values (${randomUUID()}, ${id}, 'credential', ${id}, ${await hashPassword(PASS)}, now())`;
+  return id;
+}
+
+export async function member(slug, email, role, professionalName = null) {
+  const [b] = await sql`select id from business where slug = ${slug}`;
+  const userId = await createAccount(email);
+  let proId = null;
+  if (professionalName) {
+    [{ id: proId }] = await sql`select id from professional where business_id = ${b.id} and display_name = ${professionalName}`;
+  }
+  await sql`insert into membership (business_id, user_id, role, professional_id) values (${b.id}, ${userId}, ${role}, ${proId})`;
+  const actor = new Actor(email);
+  actor.userId = userId; actor.businessId = b.id; actor.professionalId = proId;
+  const s = await actor.signIn();
+  if (s.status !== 200) throw new Error(`signin ${email} ${s.status} ${s.text}`);
+  const a = await actor.api("PUT", "/api/v1/panel/active-business", { body: { businessId: b.id } });
+  if (a.status !== 200) throw new Error(`active ${email} ${a.status} ${a.text}`);
+  return actor;
+}
+
+export const tz = "America/Argentina/Buenos_Aires";
+export function arDay(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d);
+}
+export const at = (day, hhmm) => `${day}T${hhmm}:00-03:00`;
+
+===== common.mjs
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { Actor, sql, arDay, at } from "./lib.mjs";
+
+const stateUrl = new URL("./state.json", import.meta.url);
+export function loadActors() {
+  const state = JSON.parse(readFileSync(stateUrl, "utf8"));
+  const actors = {};
+  for (const [k, v] of Object.entries(state)) {
+    const a = new Actor(v.email);
+    a.cookies = new Map(v.cookies); a.ip = v.ip; a.userId = v.userId; a.businessId = v.businessId; a.professionalId = v.professionalId;
+    actors[k] = a;
+  }
+  return actors;
+}
+
+export const SVC = {
+  corte: "3fc53b94-9711-4e7b-acdb-e8f5d58e7cc4",
+  corteBarba: "9cee84f4-f392-42af-aeb8-9dd5d7936cde",
+  unasSemi: "a9e049cc-c9c0-4771-9be7-6a41bb2bf9fa",
+  pestPerfilado: "92f910f6-74fd-4015-ad9d-85e085415838",
+};
+export const PRO = {
+  uno: "80706e76-f01d-402c-a858-d13e97d6e1bc",
+  dos: "1baf9df6-8b60-4c43-85e3-7e5328600762",
+  tres: "29888699-0fed-4a89-92dc-170caffc8327",
+  cuatro: "d98466c8-5f0c-49b2-9ab3-181558bc67b4",
+};
+
+let phoneSeq = Number(process.env.PHONE_BASE ?? 8000);
+export const phone = () => `+54 9 11 0000-${phoneSeq++}`;
+
+export async function manual(actor, { name = "Cliente Seg", email = null, svc = SVC.corte, pro, startsAt, comment = null, clientId, ...rest }) {
+  const client = clientId ? { id: clientId } : { name, phone: rest.phone ?? phone(), email };
+  delete rest.phone;
+  return actor.api("POST", "/api/v1/panel/appointments", {
+    body: { client, serviceId: svc, professionalId: pro, startsAt, comment, allowOutsideHours: true, ...rest },
+  });
+}
+
+export { sql, arDay, at };
+
+===== setup.mjs
+import { writeFileSync } from "node:fs";
+import { member, sql, out } from "./lib.mjs";
+
+const actors = {
+  OA: await member("demo-barberia", "seg-e8-oa@example.com", "dueno"),
+  P1: await member("demo-barberia", "seg-e8-p1@example.com", "profesional", "Profesional Demo Uno"),
+  P2: await member("demo-barberia", "seg-e8-p2@example.com", "profesional", "Profesional Demo Dos"),
+  OB: await member("demo-unas", "seg-e8-ob@example.com", "dueno"),
+  OS: await member("demo-pestanas", "seg-e8-os@example.com", "dueno"),
+  PS: await member("demo-pestanas", "seg-e8-ps@example.com", "profesional", "Profesional Demo Cuatro"),
+};
+const state = Object.fromEntries(
+  Object.entries(actors).map(([k, a]) => [k, { email: a.email, userId: a.userId, businessId: a.businessId, professionalId: a.professionalId, ip: a.ip, cookies: [...a.cookies] }]),
+);
+writeFileSync(new URL("./state.json", import.meta.url), JSON.stringify(state, null, 1));
+for (const [k, a] of Object.entries(state)) out(k, { userId: a.userId, businessId: a.businessId, professionalId: a.professionalId });
+await sql.end();
+
+===== t1-permisos.mjs
+import { writeFileSync } from "node:fs";
+import { loadActors, manual, SVC, PRO, sql, arDay, at } from "./common.mjs";
+import { out } from "./lib.mjs";
+
+const A = loadActors();
+const { OA, P1, P2, OB, OS, PS } = A;
+const D3 = arDay(3), TODAY = arDay(0);
+const ids = {};
+
+console.log(`=== 0. Datos: D3=${D3}, hoy=${TODAY}`);
+const mk = async (key, actor, args) => {
+  const r = await manual(actor, args);
+  if (r.status !== 201) throw new Error(`${key}: ${r.status} ${r.text}`);
+  ids[key] = { id: r.json.appointment.id, clientId: r.json.appointment.client.id, version: r.json.appointment.version };
+  out(`creado ${key}`, { status: r.status, pro: r.json.appointment.professional.displayName, startsAt: r.json.appointment.startsAt });
+};
+await mk("T1", OA, { name: "Zzuno Seg", email: "seg-e8-c1@example.com", pro: PRO.uno, startsAt: at(D3, "10:00"), comment: "coment-c1-secreto" });
+await mk("T2", OA, { name: "Zzdos Seg", email: "seg-e8-c2@example.com", pro: PRO.dos, startsAt: at(D3, "10:00"), comment: "coment-c2-secreto" });
+await mk("TP1", OA, { name: "Zzpasado Uno", pro: PRO.uno, startsAt: at(TODAY, "00:05") });
+await mk("TP2", OA, { name: "Zzpasado Dos", pro: PRO.dos, startsAt: at(TODAY, "00:05") });
+await mk("TB", OB, { name: "Zzotro Negocio", email: "seg-e8-cb@example.com", svc: SVC.unasSemi, pro: PRO.tres, startsAt: at(D3, "10:00") });
+await mk("TS", OS, { name: "Zzsusp Seg", email: "seg-e8-cs@example.com", svc: SVC.pestPerfilado, pro: PRO.cuatro, startsAt: at(D3, "10:00") });
+await mk("TSP", OS, { name: "Zzsusp Pasado", svc: SVC.pestPerfilado, pro: PRO.cuatro, startsAt: at(TODAY, "00:05") });
+await sql`update notification set status = 'fallido' where appointment_id in (${ids.T1.id}, ${ids.T2.id}, ${ids.TS.id}) and kind = 'confirmacion'`;
+const notif = async (key) => (await sql`select id from notification where appointment_id = ${ids[key].id} and kind = 'confirmacion'`)[0].id;
+ids.N1 = await notif("T1"); ids.N2 = await notif("T2"); ids.NS = await notif("TS"); ids.NB = await notif("TB");
+await sql`update subscription set status = 'suspendida' where business_id = ${OS.businessId}`;
+out("negocio demo-pestanas", "suspendida");
+
+const snap = async () => Object.fromEntries((await sql`select id, status, starts_at, professional_id, client_name from appointment where id in ${sql(Object.values(ids).filter((v) => v.id).map((v) => v.id))}`).map((r) => [r.id, `${r.status}|${r.starts_at.toISOString()}|${r.professional_id}|${r.client_name}`]));
+const before = await snap();
+
+const T = (k) => ids[k];
+const rows = [];
+const check = async (label, actor, method, path, body, expect) => {
+  const r = await actor.api(method, path, body === undefined ? {} : { body });
+  const code = r.json?.error?.code ?? "";
+  const ok = expect === undefined ? "" : String(r.status) === String(expect).split(" ")[0] && (!String(expect).includes(" ") || code === String(expect).split(" ")[1]) ? "OK" : "FALLA";
+  rows.push(`${ok.padEnd(5)} ${label.padEnd(62)} ${r.status} ${code}`);
+  return r;
+};
+
+console.log("=== 1. Profesional ajeno (P2 sobre turnos de P1) y propio (P1)");
+await check("P1 GET detalle T1 (propio)", P1, "GET", `/api/v1/panel/appointments/${T("T1").id}`, undefined, 200);
+await check("P2 GET detalle T1 (ajeno)", P2, "GET", `/api/v1/panel/appointments/${T("T1").id}`, undefined, "403 FORBIDDEN");
+await check("P2 cancel T1", P2, "POST", `/api/v1/panel/appointments/${T("T1").id}/cancel`, { version: T("T1").version }, "403 FORBIDDEN");
+await check("P2 attendance TP1", P2, "POST", `/api/v1/panel/appointments/${T("TP1").id}/attendance`, { version: T("TP1").version, value: "asistio" }, "403 FORBIDDEN");
+await check("P2 move T1", P2, "POST", `/api/v1/panel/appointments/${T("T1").id}/move`, { version: T("T1").version, startsAt: at(D3, "15:00"), professionalId: PRO.uno }, "403 FORBIDDEN");
+await check("P1 move T1 (propio; PP-8: no mueve)", P1, "POST", `/api/v1/panel/appointments/${T("T1").id}/move`, { version: T("T1").version, startsAt: at(D3, "15:00"), professionalId: PRO.uno }, "403 FORBIDDEN");
+await check("P2 resend N1 (email de T1)", P2, "POST", `/api/v1/panel/notifications/${ids.N1}/resend`, { version: T("T1").version }, "403 FORBIDDEN");
+await check("P1 crear turno en agenda de P2", P1, "POST", "/api/v1/panel/appointments", { client: { name: "Zzforzado", phone: "+54 9 11 0000-8990" }, serviceId: SVC.corte, professionalId: PRO.dos, startsAt: at(D3, "16:00"), allowOutsideHours: true }, "403 FORBIDDEN");
+await check("P1 crear turno con client.id de cliente de P2", P1, "POST", "/api/v1/panel/appointments", { client: { id: T("T2").clientId }, serviceId: SVC.corte, professionalId: PRO.uno, startsAt: at(D3, "16:00"), allowOutsideHours: true }, "404 NOT_FOUND");
+await check("P1 agenda ?professionalId=P2", P1, "GET", `/api/v1/panel/agenda?from=${D3}&days=1&professionalId=${PRO.dos}`, undefined, "403 FORBIDDEN");
+const ag = await check("P1 agenda sin filtro (D3, 7 dias)", P1, "GET", `/api/v1/panel/agenda?from=${D3}&days=7`, undefined, 200);
+out("P1 agenda: profesionales", ag.json.professionals.map((p) => p.displayName));
+out("P1 agenda: contiene T2 / Zzdos / P2", { T2: ag.text.includes(T("T2").id), nombre: ag.text.includes("Zzdos"), proDos: ag.text.includes(PRO.dos) });
+const agToday = await P1.api("GET", `/api/v1/panel/agenda?from=${TODAY}&days=1`);
+out("P1 agenda hoy: contiene TP2 / Zzpasado Dos", { TP2: agToday.text.includes(T("TP2").id), nombre: agToday.text.includes("Zzpasado Dos") });
+for (const [label, actor] of [["P1", P1], ["OA", OA]]) {
+  for (const q of ["Zzdos", "zzdos", "0000-8001", "1100008001", "+5491100008001", "Zz"]) {
+    const r = await actor.api("GET", `/api/v1/panel/client-lookup?q=${encodeURIComponent(q)}`);
+    rows.push(`      ${`${label} client-lookup q=${q}`.padEnd(62)} ${r.status} -> ${JSON.stringify(r.json.clients.map((c) => c.name))}`);
+  }
+}
+const d1 = await P1.api("GET", `/api/v1/panel/appointments/${T("T1").id}`);
+out("P1 detalle T1: claves client / clientHistory / fileName / can", { client: Object.keys(d1.json.client), history: d1.json.clientHistory?.length, fileName: d1.json.client.fileName, can: d1.json.can, internalNote: "internalNote" in d1.json.client });
+
+console.log("=== 2. Seccion Clientes con profesional (PP-12)");
+await check("P1 GET /clients", P1, "GET", "/api/v1/panel/clients", undefined, "403 FORBIDDEN");
+await check("P1 GET /clients/{cliente de T1, propio}", P1, "GET", `/api/v1/panel/clients/${T("T1").clientId}`, undefined, "403 FORBIDDEN");
+await check("P1 PATCH /clients/{propio} nota", P1, "PATCH", `/api/v1/panel/clients/${T("T1").clientId}`, { internalNote: "x" }, "403 FORBIDDEN");
+await check("P1 cancel-future", P1, "POST", `/api/v1/panel/clients/${T("T1").clientId}/cancel-future`, { appointments: [{ id: T("T1").id, version: T("T1").version }] }, "403 FORBIDDEN");
+await check("P1 anonymize", P1, "POST", `/api/v1/panel/clients/${T("TP1").clientId}/anonymize`, { confirm: true }, "403 FORBIDDEN");
+
+console.log("=== 3. Otro negocio (OB sobre recursos de demo-barberia)");
+await check("OB GET detalle T1", OB, "GET", `/api/v1/panel/appointments/${T("T1").id}`, undefined, "404 NOT_FOUND");
+await check("OB cancel T1", OB, "POST", `/api/v1/panel/appointments/${T("T1").id}/cancel`, { version: T("T1").version }, "404 NOT_FOUND");
+await check("OB move T1", OB, "POST", `/api/v1/panel/appointments/${T("T1").id}/move`, { version: T("T1").version, startsAt: at(D3, "15:00"), professionalId: PRO.tres }, "404 NOT_FOUND");
+await check("OB attendance TP1", OB, "POST", `/api/v1/panel/appointments/${T("TP1").id}/attendance`, { version: T("TP1").version, value: "asistio" }, "404 NOT_FOUND");
+await check("OB resend N1", OB, "POST", `/api/v1/panel/notifications/${ids.N1}/resend`, { version: T("T1").version }, "404 NOT_FOUND");
+await check("OB GET /clients/{cliente A}", OB, "GET", `/api/v1/panel/clients/${T("T1").clientId}`, undefined, "404 NOT_FOUND");
+await check("OB PATCH /clients/{cliente A}", OB, "PATCH", `/api/v1/panel/clients/${T("T1").clientId}`, { internalNote: "x" }, "404 NOT_FOUND");
+await check("OB cancel-future cliente A", OB, "POST", `/api/v1/panel/clients/${T("T1").clientId}/cancel-future`, { appointments: [{ id: T("T1").id, version: T("T1").version }] }, "404 NOT_FOUND");
+await check("OB cancel-future cliente propio + turno de A", OB, "POST", `/api/v1/panel/clients/${T("TB").clientId}/cancel-future`, { appointments: [{ id: T("TB").id, version: T("TB").version }, { id: T("T1").id, version: T("T1").version }] }, "404 NOT_FOUND");
+await check("OB anonymize cliente A (TP1)", OB, "POST", `/api/v1/panel/clients/${T("TP1").clientId}/anonymize`, { confirm: true }, "404 NOT_FOUND");
+await check("OB agenda ?professionalId=uno (de A)", OB, "GET", `/api/v1/panel/agenda?from=${D3}&days=1&professionalId=${PRO.uno}`, undefined, "404 NOT_FOUND");
+await check("OB crear turno con pro de A", OB, "POST", "/api/v1/panel/appointments", { client: { name: "Zzcruce", phone: "+54 9 11 0000-8991" }, serviceId: SVC.unasSemi, professionalId: PRO.uno, startsAt: at(D3, "16:00"), allowOutsideHours: true }, "404 NOT_FOUND");
+await check("OB crear turno con servicio de A", OB, "POST", "/api/v1/panel/appointments", { client: { name: "Zzcruce", phone: "+54 9 11 0000-8991" }, serviceId: SVC.corte, professionalId: PRO.tres, startsAt: at(D3, "16:00"), allowOutsideHours: true }, "404 NOT_FOUND");
+await check("OB crear turno con client.id de A", OB, "POST", "/api/v1/panel/appointments", { client: { id: T("T1").clientId }, serviceId: SVC.unasSemi, professionalId: PRO.tres, startsAt: at(D3, "16:00"), allowOutsideHours: true }, "404 NOT_FOUND");
+const obList = await OB.api("GET", "/api/v1/panel/clients?q=Zz");
+out("OB /clients?q=Zz", obList.json.clients.map((c) => c.name));
+const obLook = await OB.api("GET", "/api/v1/panel/client-lookup?q=Zzuno");
+out("OB client-lookup q=Zzuno", obLook.json.clients);
+const obCur = await OB.api("GET", `/api/v1/panel/clients?cursor=${T("T1").clientId}`);
+out("OB /clients?cursor=<id de A>", { status: obCur.status, n: obCur.json?.clients?.length });
+
+console.log("=== 4. Negocio suspendido: lecturas y escrituras (OS dueno, PS profesional)");
+await check("OS GET agenda", OS, "GET", `/api/v1/panel/agenda?from=${D3}&days=1`, undefined, 200);
+const dS = await check("OS GET detalle TS", OS, "GET", `/api/v1/panel/appointments/${T("TS").id}`, undefined, 200);
+out("OS detalle TS can / canResend", { can: dS.json.can, canResend: dS.json.notifications.map((n) => n.canResend) });
+const fS = await check("OS GET ficha", OS, "GET", `/api/v1/panel/clients/${T("TS").clientId}`, undefined, 200);
+out("OS ficha can", fS.json.can);
+const agS = await OS.api("GET", `/api/v1/panel/agenda?from=${TODAY}&days=1`);
+out("OS agenda hoy canCreate / can", { canCreate: agS.json.canCreate, pros: agS.json.professionals.map((p) => p.canCreate), can: agS.json.appointments.map((a) => a.can) });
+for (const [who, actor] of [["OS", OS], ["PS", PS]]) {
+  await check(`${who} crear turno`, actor, "POST", "/api/v1/panel/appointments", { client: { name: "Zzsusp Nuevo", phone: "+54 9 11 0000-8992" }, serviceId: SVC.pestPerfilado, professionalId: PRO.cuatro, startsAt: at(D3, "16:00"), allowOutsideHours: true }, "403 READ_ONLY");
+  await check(`${who} cancel TS`, actor, "POST", `/api/v1/panel/appointments/${T("TS").id}/cancel`, { version: T("TS").version }, "403 READ_ONLY");
+  await check(`${who} move TS`, actor, "POST", `/api/v1/panel/appointments/${T("TS").id}/move`, { version: T("TS").version, startsAt: at(D3, "15:00"), professionalId: PRO.cuatro }, "403 READ_ONLY");
+  await check(`${who} attendance TSP`, actor, "POST", `/api/v1/panel/appointments/${T("TSP").id}/attendance`, { version: T("TSP").version, value: "asistio" }, "403 READ_ONLY");
+  await check(`${who} resend NS`, actor, "POST", `/api/v1/panel/notifications/${ids.NS}/resend`, { version: T("TS").version }, "403 READ_ONLY");
+  await check(`${who} PATCH ficha`, actor, "PATCH", `/api/v1/panel/clients/${T("TS").clientId}`, { internalNote: "x" }, "403 READ_ONLY");
+  await check(`${who} cancel-future`, actor, "POST", `/api/v1/panel/clients/${T("TS").clientId}/cancel-future`, { appointments: [{ id: T("TS").id, version: T("TS").version }] }, "403 READ_ONLY");
+  await check(`${who} anonymize`, actor, "POST", `/api/v1/panel/clients/${T("TSP").clientId}/anonymize`, { confirm: true }, "403 READ_ONLY");
+}
+
+console.log("=== 5. can* del duenio y del profesional vs lo que acepta el servidor");
+const dOA = await OA.api("GET", `/api/v1/panel/appointments/${T("TP2").id}`);
+const dP1p = await P1.api("GET", `/api/v1/panel/appointments/${T("TP1").id}`);
+const dP1f = await P1.api("GET", `/api/v1/panel/appointments/${T("T1").id}`);
+out("OA can TP2 (pasado)", dOA.json.can);
+out("P1 can TP1 (propio pasado)", dP1p.json.can);
+out("P1 can T1 (propio futuro) / canResend", { can: dP1f.json.can, canResend: dP1f.json.notifications.map((n) => `${n.kind}:${n.status}:${n.canResend}`) });
+const dOAf = await OA.api("GET", `/api/v1/panel/appointments/${T("T1").id}`);
+out("OA can T1 (futuro)", dOAf.json.can);
+await check("P1 attendance TP1 antes de... (propio pasado, can=true)", P1, "POST", `/api/v1/panel/appointments/${T("TP1").id}/attendance`, { version: T("TP1").version, value: "asistio" }, 200);
+await check("P1 attendance T1 (futuro, can=false)", P1, "POST", `/api/v1/panel/appointments/${T("T1").id}/attendance`, { version: T("T1").version, value: "asistio" }, "409 ACTION_NOT_ALLOWED");
+await check("OA move TP2 (pasado, can.move=false)", OA, "POST", `/api/v1/panel/appointments/${T("TP2").id}/move`, { version: T("TP2").version, startsAt: at(D3, "17:00"), professionalId: PRO.dos }, "409 ACTION_NOT_ALLOWED");
+await check("OA cancel TP2 (terminado, can.cancel=false)", OA, "POST", `/api/v1/panel/appointments/${T("TP2").id}/cancel`, { version: T("TP2").version }, "409 ACTION_NOT_ALLOWED");
+
+console.log("=== 6. Filas sin cambios tras los rechazos");
+const after = await snap();
+const diff = Object.keys(before).filter((k) => before[k] !== after[k]);
+out("turnos cambiados", diff.map((id) => Object.entries(ids).find(([, v]) => v.id === id)?.[0]));
+const notes = await sql`select count(*)::int n from client where internal_note is not null and business_id in (${OA.businessId}, ${OS.businessId})`;
+out("notas escritas por los rechazos", notes[0].n);
+const nstat = await sql`select status from notification where id in (${ids.N1}, ${ids.N2}, ${ids.NS})`;
+out("estado de N1, N2, NS (deben seguir fallido)", nstat.map((r) => r.status));
+
+console.log("=== Tabla");
+for (const r of rows) console.log(r);
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(ids, null, 1));
+await sql.end();
+
+===== t2-turnos.mjs
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { loadActors, manual, SVC, PRO, sql, arDay, at } from "./common.mjs";
+import { Actor, out, redact, nextIp, OUTBOX } from "./lib.mjs";
+
+const { OA, P1, P2 } = loadActors();
+const D4 = arDay(4), D5 = arDay(5), D6 = arDay(6), D7 = arDay(7), TODAY = arDay(0);
+const created = JSON.parse(readFileSync(new URL("./ids.json", import.meta.url)));
+const track = (k, r) => { if (r.json?.appointment?.id) created[k] = { id: r.json.appointment.id, clientId: r.json.appointment.client.id, version: r.json.appointment.version }; };
+const short = (r) => ({ status: r.status, code: r.json?.error?.code, msg: r.json?.error?.message, canConfirm: r.json?.canConfirm, conflict: r.json?.conflict });
+const anon = new Actor("anonimo@example.com");
+let ph = 8200;
+const book = (pro, startsAt, email, svc = SVC.corte, ip = nextIp()) =>
+  anon.api("POST", "/api/v1/public/demo-barberia/appointments", {
+    origin: null, ip,
+    body: { serviceId: svc, professionalId: pro, startsAt, client: { name: "Zzpublico Seg", phone: `+54 9 11 0000-${ph++}`, email }, comment: null, acceptPrivacy: true },
+  });
+const tok = (url) => url.split("/").pop();
+
+console.log(`=== 1. Turno manual: saltear horario y bloqueos, por rol (D4=${D4})`);
+let r = await P1.api("POST", "/api/v1/panel/time-off", { body: { professionalId: PRO.uno, startsAt: at(D4, "10:00"), endsAt: at(D4, "12:00"), kind: "bloqueo", reason: null } });
+out("P1 crea bloqueo propio 10-12", r.status); created.BLK1 = r.json?.id ?? r.json?.timeOff?.id;
+r = await OA.api("POST", "/api/v1/panel/time-off", { body: { professionalId: PRO.uno, startsAt: at(D4, "14:00"), endsAt: at(D4, "16:00"), kind: "bloqueo", reason: null } });
+out("OA crea bloqueo sobre P1 14-16", r.status); created.BLK2 = r.json?.id ?? r.json?.timeOff?.id;
+r = await OA.api("POST", "/api/v1/panel/time-off", { body: { professionalId: null, startsAt: at(D4, "17:00"), endsAt: at(D4, "18:00"), kind: "bloqueo", reason: null } });
+out("OA crea bloqueo de todo el negocio 17-18", r.status); created.BLK3 = r.json?.id ?? r.json?.timeOff?.id;
+
+r = await manual(P1, { pro: PRO.uno, startsAt: at(D4, "10:00"), allowOutsideHours: false });
+out("P1 sobre su bloqueo, sin confirmar", short(r));
+r = await manual(P1, { pro: PRO.uno, startsAt: at(D4, "10:00"), allowOverTimeOff: true }); track("M1", r);
+out("P1 sobre su bloqueo, allowOverTimeOff", short(r));
+r = await manual(P1, { pro: PRO.uno, startsAt: at(D4, "14:00"), allowOverTimeOff: true });
+out("P1 sobre bloqueo del duenio, allowOverTimeOff", short(r));
+r = await manual(P1, { pro: PRO.uno, startsAt: at(D4, "17:00"), allowOverTimeOff: true });
+out("P1 sobre bloqueo de todo el negocio, allowOverTimeOff", short(r));
+r = await manual(OA, { pro: PRO.uno, startsAt: at(D4, "14:00"), allowOverTimeOff: true }); track("M2", r);
+out("OA sobre bloqueo (suyo) de P1, allowOverTimeOff", short(r));
+r = await manual(OA, { pro: PRO.uno, startsAt: at(D4, "11:00"), allowOverTimeOff: true }); track("M3", r);
+out("OA sobre bloqueo de P1 (creado por P1), allowOverTimeOff", short(r));
+r = await manual(P1, { pro: PRO.uno, startsAt: at(D4, "21:00"), allowOutsideHours: false });
+out("P1 fuera de horario sin confirmar", short(r));
+r = await manual(P1, { pro: PRO.uno, startsAt: at(D4, "21:00") }); track("M4", r);
+out("P1 fuera de horario con allowOutsideHours", short(r));
+r = await manual(P1, { pro: PRO.uno, startsAt: at(D4, "21:10"), allowOverTimeOff: true });
+out("P1 superposicion con flags (no se puede forzar)", short(r));
+r = await manual(OA, { pro: PRO.uno, startsAt: at(arDay(-1), "10:00") });
+out("OA dia pasado (PP-6)", short(r));
+r = await manual(OA, { pro: PRO.uno, startsAt: at(arDay(366), "10:00") });
+out("OA a 366 dias (PP-7)", short(r));
+r = await manual(OA, { pro: PRO.uno, startsAt: at(D4, "08:03") });
+out("OA inicio no multiplo de 5", short(r));
+r = await OA.api("POST", "/api/v1/panel/appointments", { body: { client: { name: "Zzextra", phone: "+54 9 11 0000-8299" }, serviceId: SVC.corte, professionalId: PRO.uno, startsAt: at(D4, "08:00"), source: "online", priceCents: 1, status: "asistio" } });
+out("OA con campos extra (source, priceCents, status)", short(r));
+r = await manual(OA, { name: "Zzctrl\u0007", pro: PRO.uno, startsAt: at(D4, "08:00") });
+out("OA nombre con caracter de control", short(r));
+r = await manual(OA, { name: "<img src=x onerror=alert(1)>", pro: PRO.uno, startsAt: at(D4, "08:00"), comment: "<script>alert(1)</script>" }); track("MX", r);
+out("OA nombre con HTML (se guarda; se escapa al mostrar)", { status: r.status, name: r.json?.appointment?.client?.name });
+
+console.log(`=== 2. Carreras: 6 reservas online + 6 turnos manuales al mismo hueco (${D5} 11:00, P2)`);
+const racers = [];
+for (let i = 0; i < 6; i++) racers.push(book(PRO.dos, at(D5, "11:00"), null).then((x) => ({ who: "online", ...short(x), id: x.json?.appointmentId })));
+for (let i = 0; i < 6; i++) racers.push(manual(OA, { name: `Zzcarrera ${i}`, pro: PRO.dos, startsAt: at(D5, "11:00") }).then((x) => ({ who: "panel", ...short(x), id: x.json?.appointment?.id })));
+const res = await Promise.all(racers);
+out("resultados", res.map((x) => `${x.who}:${x.status}:${x.code ?? ""}`));
+const won = await sql`select id, source, status from appointment where professional_id = ${PRO.dos} and starts_at = ${new Date(at(D5, "11:00"))} and status in ('confirmado','asistio')`;
+out("turnos activos en ese hueco", won.map((w) => w.source));
+won.forEach((w, i) => (created[`RACE${i}`] = { id: w.id }));
+
+console.log("=== 3. version vieja (E8-05)");
+const bv = await book(PRO.uno, at(D6, "10:00"), "seg-e8-ver@example.com");
+const vId = bv.json.appointmentId; created.V = { id: vId };
+let det = await OA.api("GET", `/api/v1/panel/appointments/${vId}`);
+const oldVersion = det.json.version;
+r = await OA.api("POST", `/api/v1/panel/appointments/${vId}/move`, { body: { version: oldVersion, startsAt: at(D6, "11:00"), professionalId: PRO.uno, allowOutsideHours: true } });
+out("OA mueve V", short(r));
+r = await OA.api("POST", `/api/v1/panel/appointments/${vId}/cancel`, { body: { version: oldVersion } });
+out("OA cancela V con la version vieja", short(r));
+r = await OA.api("POST", `/api/v1/panel/appointments/${vId}/cancel`, { body: { version: "x" } });
+out("OA cancela V con version basura", short(r));
+
+console.log("=== 4. cancelAppointment('negocio'): motivo, email, link e invalidacion");
+const bc = await book(PRO.uno, at(D6, "15:00"), "seg-e8-cancel@example.com");
+const cId = bc.json.appointmentId; const cTok = tok(bc.json.manageUrl); created.C = { id: cId };
+let av = await anon.api("GET", `/api/v1/public/demo-barberia/availability?serviceId=${SVC.corte}&professionalId=${PRO.uno}&from=${D6}&days=1`);
+const has = (a, t) => JSON.stringify(a.json).includes(new Date(at(D6, t)).toISOString().slice(0, 16)) || JSON.stringify(a.json).includes(`${D6}T${t}`);
+out("hueco 15:00 ofrecido antes de cancelar", has(av, "15:00"));
+det = await OA.api("GET", `/api/v1/panel/appointments/${cId}`);
+const before = Date.now();
+r = await OA.api("POST", `/api/v1/panel/appointments/${cId}/cancel`, { body: { version: det.json.version, reason: "motivo-interno-SECRETO" } });
+out("OA cancela C", { ...short(r), changed: r.json?.changed, emailSent: r.json?.emailSent, status: r.json?.appointment?.status, cancelledBy: r.json?.appointment?.cancelledBy, reason: r.json?.appointment?.cancelReason });
+r = await OA.api("POST", `/api/v1/panel/appointments/${cId}/cancel`, { body: { version: det.json.version } });
+out("OA cancela C otra vez", { ...short(r), changed: r.json?.changed });
+av = await anon.api("GET", `/api/v1/public/demo-barberia/availability?serviceId=${SVC.corte}&professionalId=${PRO.uno}&from=${D6}&days=1`);
+out("hueco 15:00 ofrecido despues de cancelar", has(av, "15:00"));
+r = await anon.api("GET", `/api/v1/manage/${cTok}`);
+out("link del cliente tras cancelar", { status: r.status, estado: r.json?.appointment?.status, cancelledBy: r.json?.appointment?.cancelledBy, actions: r.json?.actions ?? r.json?.can });
+const nC = await sql`select kind, status, to_email from notification where appointment_id = ${cId} order by created_at`;
+out("emails de C", nC.map((n) => `${n.kind}:${n.status}`));
+const mails = readdirSync(OUTBOX).filter((f) => f >= new Date(before - 1000).toISOString().replace(/[:.]/g, "-"));
+const cMail = mails.map((f) => readFileSync(`${OUTBOX}/${f}`, "utf8")).filter((t) => t.includes("seg-e8-cancel@example.com"));
+out("emails en el outbox para C (cantidad, alguno con el motivo)", { n: cMail.length, motivo: cMail.some((t) => t.includes("SECRETO")) });
+r = await P1.api("POST", `/api/v1/panel/appointments/${created.T1.id}/cancel`, { body: { version: created.T1.version, reason: "propio" } });
+out("P1 cancela T1 (propio)", { ...short(r), changed: r.json?.changed });
+
+console.log("=== 5. Mover con D-68 y BE-2 (expectedStartsAt)");
+const bm = await book(PRO.uno, at(D7, "10:00"), "seg-e8-move@example.com");
+const mId = bm.json.appointmentId; const mTok = tok(bm.json.manageUrl); created.MV = { id: mId };
+const linkView = await anon.api("GET", `/api/v1/manage/${mTok}`);
+out("cliente ve su turno", { status: linkView.status, startsAt: linkView.json?.appointment?.startsAt });
+det = await OA.api("GET", `/api/v1/panel/appointments/${mId}`);
+r = await OA.api("POST", `/api/v1/panel/appointments/${mId}/move`, { body: { version: det.json.version, startsAt: at(D7, "12:00"), professionalId: PRO.uno, allowOutsideHours: true } });
+out("OA mueve a 12:00", { ...short(r), changed: r.json?.changed, emailSent: r.json?.emailSent });
+r = await anon.api("GET", `/api/v1/manage/${mTok}`);
+out("link viejo despues de mover (D-68)", { status: r.status, startsAt: r.json?.appointment?.startsAt });
+const tokRow = await sql`select expires_at, revoked_at from manage_token where appointment_id = ${mId}`;
+out("manage_token del turno", tokRow.map((t) => ({ expires: t.expires_at.toISOString(), revoked: t.revoked_at })));
+r = await anon.api("POST", `/api/v1/manage/${mTok}/reschedule`, { body: { startsAt: at(D7, "15:00"), professionalId: PRO.uno } });
+out("cliente reprograma sin expectedStartsAt", short(r));
+r = await anon.api("POST", `/api/v1/manage/${mTok}/reschedule`, { body: { startsAt: at(D7, "15:00"), expectedStartsAt: linkView.json.appointment.startsAt, professionalId: PRO.uno } });
+out("cliente reprograma con la pantalla vieja (10:00)", short(r));
+const st = await sql`select starts_at from appointment where id = ${mId}`;
+out("horario en la base", st[0].starts_at.toISOString());
+r = await anon.api("POST", `/api/v1/manage/${mTok}/reschedule`, { body: { startsAt: at(D7, "15:00"), expectedStartsAt: at(D7, "12:00"), professionalId: PRO.uno } });
+out("cliente reprograma con la pantalla nueva (12:00)", { ...short(r), startsAt: r.json?.appointment?.startsAt });
+
+console.log("=== 5b. Carrera: el cliente cancela por link mientras el duenio mueve");
+const br = await book(PRO.dos, at(D7, "10:00"), "seg-e8-race@example.com");
+const rId = br.json.appointmentId; const rTok = tok(br.json.manageUrl); created.RC = { id: rId };
+det = await OA.api("GET", `/api/v1/panel/appointments/${rId}`);
+const [mv, cl] = await Promise.all([
+  OA.api("POST", `/api/v1/panel/appointments/${rId}/move`, { body: { version: det.json.version, startsAt: at(D7, "16:00"), professionalId: PRO.dos, allowOutsideHours: true } }),
+  anon.api("POST", `/api/v1/manage/${rTok}/cancel`, { body: { reason: null } }),
+]);
+out("mover / cancelar por link", { move: short(mv), cancel: short(cl) });
+const fin = await sql`select status, starts_at from appointment where id = ${rId}`;
+const nR = await sql`select kind, status from notification where appointment_id = ${rId} order by created_at`;
+out("estado final y emails", { status: fin[0].status, startsAt: fin[0].starts_at.toISOString(), emails: nR.map((n) => `${n.kind}:${n.status}`) });
+
+console.log("=== 6. Reenviar: tope de 3 por turno, doble toque, D-54 y destinatario fijo");
+const bn = await book(PRO.dos, at(D6, "16:00"), "seg-e8-resend@example.com");
+const nId0 = bn.json.appointmentId; created.RS = { id: nId0 };
+const [nConf] = await sql`select id from notification where appointment_id = ${nId0} and kind = 'confirmacion'`;
+const fail = () => sql`update notification set status = 'fallido', last_error = 'simulado' where id = ${nConf.id}`;
+det = await OA.api("GET", `/api/v1/panel/appointments/${nId0}`);
+r = await OA.api("POST", `/api/v1/panel/notifications/${nConf.id}/resend`, { body: { version: det.json.version } });
+out("reenviar un email ya enviado", short(r));
+await fail();
+r = await OA.api("POST", `/api/v1/panel/notifications/${nConf.id}/resend`, { body: { version: det.json.version, toEmail: "otro@example.com" } });
+out("reenviar con toEmail extra", short(r));
+const dbl = await Promise.all([0, 1, 2].map(() => OA.api("POST", `/api/v1/panel/notifications/${nConf.id}/resend`, { body: { version: det.json.version } })));
+out("triple toque simultaneo", dbl.map((x) => `${x.status}:${x.json?.status ?? x.json?.error?.code}`));
+const rl = await sql`select key, count from app_rate_limit where key = ${`resend:${nId0}`}`;
+out("contador resend del turno", rl);
+for (let i = 2; i <= 4; i++) {
+  await fail();
+  r = await OA.api("POST", `/api/v1/panel/notifications/${nConf.id}/resend`, { body: { version: det.json.version } });
+  out(`reenvio ${i}`, { status: r.status, res: r.json?.status ?? r.json?.error?.code });
+}
+const sentTo = await sql`select to_email, status from notification where id = ${nConf.id}`;
+out("destinatario del email reenviado", sentTo[0]);
+const bt = await book(PRO.dos, at(D6, "17:00"), "seg-e8-tope@example.com");
+const tId = bt.json.appointmentId; created.TOPE = { id: tId };
+const [tConf] = await sql`select id from notification where appointment_id = ${tId} and kind = 'confirmacion'`;
+const [bizA] = await sql`select business_id from appointment where id = ${tId}`;
+const fakeIds = [];
+for (let i = 0; i < 10; i++) {
+  const [f] = await sql`insert into notification (business_id, appointment_id, kind, to_email, status, scheduled_for, sent_at, dedupe_key)
+    values (${bizA.business_id}, ${tId}, 'recordatorio', 'seg-e8-tope@example.com', 'enviado', now(), now(), ${`seg-e8-tope-${i}-${Date.now()}`}) returning id`;
+  fakeIds.push(f.id);
+}
+await sql`update notification set status = 'fallido' where id = ${tConf.id}`;
+det = await OA.api("GET", `/api/v1/panel/appointments/${tId}`);
+r = await OA.api("POST", `/api/v1/panel/notifications/${tConf.id}/resend`, { body: { version: det.json.version } });
+const tState = await sql`select status, cancel_reason from notification where id = ${tConf.id}`;
+out("reenvio con 10 emails ya enviados a esa direccion hoy (D-54)", { status: r.status, res: r.json?.status, db: tState[0] });
+await sql`delete from notification where id in ${sql(fakeIds)}`;
+
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(created, null, 1));
+await sql.end();
+
+===== t2b-turnos.mjs
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { loadActors, manual, SVC, PRO, sql, arDay, at } from "./common.mjs";
+import { Actor, out, redact, nextIp, OUTBOX } from "./lib.mjs";
+
+const { OA, P1, P2 } = loadActors();
+const D4 = arDay(4), D5 = arDay(5), D6 = arDay(6), D7 = arDay(7), D8 = arDay(8), TODAY = arDay(0);
+const created = JSON.parse(readFileSync(new URL("./ids.json", import.meta.url)));
+const track = (k, r) => { if (r.json?.appointment?.id) created[k] = { id: r.json.appointment.id, clientId: r.json.appointment.client.id, version: r.json.appointment.version }; };
+const short = (r) => ({ status: r.status, code: r.json?.error?.code, msg: r.json?.error?.message, canConfirm: r.json?.canConfirm, conflict: r.json?.conflict });
+const anon = new Actor("anonimo@example.com");
+let ph = 8500; let det, r;
+const book = (pro, startsAt, email, svc = SVC.corte, ip = nextIp()) =>
+  anon.api("POST", "/api/v1/public/demo-barberia/appointments", {
+    origin: null, ip,
+    body: { serviceId: svc, professionalId: pro, startsAt, client: { name: "Zzpublico Seg", phone: `+54 9 11 0000-${ph++}`, email }, comment: null, acceptPrivacy: true },
+  });
+const tok = (url) => url.split("/").pop();
+
+console.log("=== 4. cancelAppointment('negocio'): motivo, email, link e invalidacion");
+const bc = await book(PRO.uno, at(D6, "18:00"), "seg-e8-cancel@example.com");
+const cId = bc.json.appointmentId; const cTok = tok(bc.json.manageUrl); created.C = { id: cId };
+let av = await anon.api("GET", `/api/v1/public/demo-barberia/availability?serviceId=${SVC.corte}&professionalId=${PRO.uno}&from=${D6}&days=1`);
+const has = (a, t) => a.json.days[0].slots.some((s) => s.startsAt.slice(11, 16) === t);
+out("hueco 18:00 ofrecido antes de cancelar", has(av, "18:00"));
+det = await OA.api("GET", `/api/v1/panel/appointments/${cId}`);
+const before = Date.now();
+r = await OA.api("POST", `/api/v1/panel/appointments/${cId}/cancel`, { body: { version: det.json.version, reason: "motivo-interno-SECRETO" } });
+out("OA cancela C", { ...short(r), changed: r.json?.changed, emailSent: r.json?.emailSent, status: r.json?.appointment?.status, cancelledBy: r.json?.appointment?.cancelledBy, reason: r.json?.appointment?.cancelReason });
+r = await OA.api("POST", `/api/v1/panel/appointments/${cId}/cancel`, { body: { version: det.json.version } });
+out("OA cancela C otra vez", { ...short(r), changed: r.json?.changed });
+av = await anon.api("GET", `/api/v1/public/demo-barberia/availability?serviceId=${SVC.corte}&professionalId=${PRO.uno}&from=${D6}&days=1`);
+out("hueco 18:00 ofrecido despues de cancelar", has(av, "18:00"));
+r = await anon.api("GET", `/api/v1/manage/${cTok}`);
+out("link del cliente tras cancelar", { status: r.status, estado: r.json?.appointment?.status, cancelledBy: r.json?.appointment?.cancelledBy, actions: r.json?.actions ?? r.json?.can });
+const nC = await sql`select kind, status, to_email from notification where appointment_id = ${cId} order by created_at`;
+out("emails de C", nC.map((n) => `${n.kind}:${n.status}`));
+const mails = readdirSync(OUTBOX).filter((f) => f >= new Date(before - 1000).toISOString().replace(/[:.]/g, "-"));
+const cMail = mails.map((f) => readFileSync(`${OUTBOX}/${f}`, "utf8")).filter((t) => t.includes("seg-e8-cancel@example.com"));
+out("emails en el outbox para C (cantidad, alguno con el motivo)", { n: cMail.length, motivo: cMail.some((t) => t.includes("SECRETO")) });
+r = await P1.api("POST", `/api/v1/panel/appointments/${created.T1.id}/cancel`, { body: { version: created.T1.version, reason: "propio" } });
+out("P1 cancela T1 (propio)", { ...short(r), changed: r.json?.changed });
+
+console.log("=== 5. Mover con D-68 y BE-2 (expectedStartsAt)");
+const bm = await book(PRO.uno, at(D8, "10:00"), "seg-e8-move@example.com");
+const mId = bm.json.appointmentId; const mTok = tok(bm.json.manageUrl); created.MV = { id: mId };
+const linkView = await anon.api("GET", `/api/v1/manage/${mTok}`);
+out("cliente ve su turno", { status: linkView.status, startsAt: linkView.json?.appointment?.startsAt });
+det = await OA.api("GET", `/api/v1/panel/appointments/${mId}`);
+r = await OA.api("POST", `/api/v1/panel/appointments/${mId}/move`, { body: { version: det.json.version, startsAt: at(D8, "12:00"), professionalId: PRO.uno, allowOutsideHours: true } });
+out("OA mueve a 12:00", { ...short(r), changed: r.json?.changed, emailSent: r.json?.emailSent });
+r = await anon.api("GET", `/api/v1/manage/${mTok}`);
+out("link viejo despues de mover (D-68)", { status: r.status, startsAt: r.json?.appointment?.startsAt });
+const tokRow = await sql`select expires_at, revoked_at from manage_token where appointment_id = ${mId}`;
+out("manage_token del turno", tokRow.map((t) => ({ expires: t.expires_at.toISOString(), revoked: t.revoked_at })));
+r = await anon.api("POST", `/api/v1/manage/${mTok}/reschedule`, { body: { startsAt: at(D8, "15:00"), professionalId: PRO.uno } });
+out("cliente reprograma sin expectedStartsAt", short(r));
+r = await anon.api("POST", `/api/v1/manage/${mTok}/reschedule`, { body: { startsAt: at(D8, "15:00"), expectedStartsAt: linkView.json.appointment.startsAt, professionalId: PRO.uno } });
+out("cliente reprograma con la pantalla vieja (10:00)", short(r));
+const st = await sql`select starts_at from appointment where id = ${mId}`;
+out("horario en la base", st[0].starts_at.toISOString());
+r = await anon.api("POST", `/api/v1/manage/${mTok}/reschedule`, { body: { startsAt: at(D8, "15:00"), expectedStartsAt: at(D8, "12:00"), professionalId: PRO.uno } });
+out("cliente reprograma con la pantalla nueva (12:00)", { ...short(r), startsAt: r.json?.appointment?.startsAt });
+
+console.log("=== 5b. Carrera: el cliente cancela por link mientras el duenio mueve");
+const br = await book(PRO.dos, at(D8, "10:00"), "seg-e8-race@example.com");
+const rId = br.json.appointmentId; const rTok = tok(br.json.manageUrl); created.RC = { id: rId };
+det = await OA.api("GET", `/api/v1/panel/appointments/${rId}`);
+const [mv, cl] = await Promise.all([
+  OA.api("POST", `/api/v1/panel/appointments/${rId}/move`, { body: { version: det.json.version, startsAt: at(D8, "16:00"), professionalId: PRO.dos, allowOutsideHours: true } }),
+  anon.api("POST", `/api/v1/manage/${rTok}/cancel`, { body: { reason: null } }),
+]);
+out("mover / cancelar por link", { move: short(mv), cancel: short(cl) });
+const fin = await sql`select status, starts_at from appointment where id = ${rId}`;
+const nR = await sql`select kind, status from notification where appointment_id = ${rId} order by created_at`;
+out("estado final y emails", { status: fin[0].status, startsAt: fin[0].starts_at.toISOString(), emails: nR.map((n) => `${n.kind}:${n.status}`) });
+
+console.log("=== 6. Reenviar: tope de 3 por turno, doble toque, D-54 y destinatario fijo");
+const bn = await book(PRO.dos, at(D6, "16:00"), "seg-e8-resend@example.com");
+const nId0 = bn.json.appointmentId; created.RS = { id: nId0 };
+const [nConf] = await sql`select id from notification where appointment_id = ${nId0} and kind = 'confirmacion'`;
+const fail = () => sql`update notification set status = 'fallido', last_error = 'simulado' where id = ${nConf.id}`;
+det = await OA.api("GET", `/api/v1/panel/appointments/${nId0}`);
+r = await OA.api("POST", `/api/v1/panel/notifications/${nConf.id}/resend`, { body: { version: det.json.version } });
+out("reenviar un email ya enviado", short(r));
+await fail();
+r = await OA.api("POST", `/api/v1/panel/notifications/${nConf.id}/resend`, { body: { version: det.json.version, toEmail: "otro@example.com" } });
+out("reenviar con toEmail extra", short(r));
+const dbl = await Promise.all([0, 1, 2].map(() => OA.api("POST", `/api/v1/panel/notifications/${nConf.id}/resend`, { body: { version: det.json.version } })));
+out("triple toque simultaneo", dbl.map((x) => `${x.status}:${x.json?.status ?? x.json?.error?.code}`));
+const rl = await sql`select key, count from app_rate_limit where key = ${`resend:${nId0}`}`;
+out("contador resend del turno", rl);
+for (let i = 2; i <= 4; i++) {
+  await fail();
+  r = await OA.api("POST", `/api/v1/panel/notifications/${nConf.id}/resend`, { body: { version: det.json.version } });
+  out(`reenvio ${i}`, { status: r.status, res: r.json?.status ?? r.json?.error?.code });
+}
+const sentTo = await sql`select to_email, status from notification where id = ${nConf.id}`;
+out("destinatario del email reenviado", sentTo[0]);
+const bt = await book(PRO.dos, at(D6, "17:00"), "seg-e8-tope@example.com");
+const tId = bt.json.appointmentId; created.TOPE = { id: tId };
+const [tConf] = await sql`select id from notification where appointment_id = ${tId} and kind = 'confirmacion'`;
+const [bizA] = await sql`select business_id from appointment where id = ${tId}`;
+const fakeIds = [];
+for (let i = 0; i < 10; i++) {
+  const [f] = await sql`insert into notification (business_id, appointment_id, kind, to_email, status, scheduled_for, sent_at, dedupe_key)
+    values (${bizA.business_id}, ${tId}, 'recordatorio', 'seg-e8-tope@example.com', 'enviado', now(), now(), ${`seg-e8-tope-${i}-${Date.now()}`}) returning id`;
+  fakeIds.push(f.id);
+}
+await sql`update notification set status = 'fallido' where id = ${tConf.id}`;
+det = await OA.api("GET", `/api/v1/panel/appointments/${tId}`);
+r = await OA.api("POST", `/api/v1/panel/notifications/${tConf.id}/resend`, { body: { version: det.json.version } });
+const tState = await sql`select status, cancel_reason from notification where id = ${tConf.id}`;
+out("reenvio con 10 emails ya enviados a esa direccion hoy (D-54)", { status: r.status, res: r.json?.status, db: tState[0] });
+await sql`delete from notification where id in ${sql(fakeIds)}`;
+
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(created, null, 1));
+await sql.end();
+
+===== t3-d66.mjs
+import { readFileSync, writeFileSync } from "node:fs";
+import { loadActors, manual, SVC, PRO, sql, arDay } from "./common.mjs";
+import { Actor, out, nextIp } from "./lib.mjs";
+
+const { OA, P1 } = loadActors();
+const ids = JSON.parse(readFileSync(new URL("./ids.json", import.meta.url)));
+const anon = new Actor("anon@example.com");
+const TODAY = arDay(0);
+const [biz] = await sql`select id, min_advance_min, slot_interval_min from business where slug = 'demo-barberia'`;
+await sql`update business set min_advance_min = 0, slot_interval_min = 10 where id = ${biz.id}`;
+const [ws] = await sql`insert into weekly_schedule (business_id, professional_id, weekday, start_time, end_time) values (${biz.id}, ${PRO.uno}, 0, '00:00', '23:50') returning id`;
+out("preparacion (base propia)", "min_advance_min=0, slot_interval_min=10, horario domingo 00:00-23:50 para Profesional Demo Uno");
+
+if (ids.TV) await sql`update appointment set status = 'no_vino' where id = ${ids.TV.id}`;
+ids.TVold = ids.TV;
+const five = 5 * 60000;
+const start = new Date(Math.floor(Date.now() / five) * five - 2 * five);
+const iso = (d) => new Date(d.getTime() - 3 * 3600000).toISOString().replace(".000Z", "-03:00");
+let r = await manual(OA, { name: "Zzvino Seg", pro: PRO.uno, svc: SVC.corteBarba, startsAt: iso(start) });
+out("turno en curso (60 min) creado", { status: r.status, startsAt: r.json?.appointment?.startsAt, endsAt: r.json?.appointment?.endsAt, error: r.json?.error });
+const tv = r.json.appointment; ids.TV = { id: tv.id };
+r = await P1.api("POST", `/api/v1/panel/appointments/${tv.id}/attendance`, { body: { version: tv.version, value: "asistio" } });
+out("P1 marca Vino", { status: r.status, estado: r.json?.appointment?.status });
+let version = r.json.appointment.version;
+
+const ten = 10 * 60000;
+const target = new Date(Math.ceil((Date.now() + 60000) / ten) * ten);
+const slots = async () => (await anon.api("GET", `/api/v1/public/demo-barberia/availability?serviceId=${SVC.corte}&professionalId=${PRO.uno}&from=${TODAY}&days=1`)).json.days[0].slots.map((s) => s.startsAt.slice(11, 16));
+const inside = (list) => list.filter((h) => { const [hh, mm] = h.split(":").map(Number); const t = Date.UTC(2000, 0, 1, hh, mm); const s = new Date(start.getTime() - 3 * 3600000); const a = Date.UTC(2000, 0, 1, s.getUTCHours(), s.getUTCMinutes()); return t > a - 30 * 60000 && t < a + 60 * 60000; });
+out("horarios ofrecidos que se pisan con el turno Vino", inside(await slots()));
+const bookAt = (d) => anon.api("POST", "/api/v1/public/demo-barberia/appointments", { origin: null, ip: nextIp(), body: { serviceId: SVC.corte, professionalId: PRO.uno, startsAt: iso(d), client: { name: "Zzencima Seg", phone: "+54 9 11 0000-8701", email: null }, comment: null, acceptPrivacy: true } });
+r = await bookAt(target);
+out(`reserva online encima del Vino (${iso(target)})`, { status: r.status, code: r.json?.error?.code });
+r = await manual(OA, { name: "Zzencima Panel", pro: PRO.uno, startsAt: iso(target) });
+out("turno manual encima del Vino", { status: r.status, code: r.json?.error?.code });
+let pg = await sql`select count(*)::int n from appointment where professional_id = ${PRO.uno} and status in ('confirmado','asistio') and tstzrange(starts_at, occupied_until) && tstzrange(${start}, ${new Date(start.getTime() + 3600000)})`;
+out("turnos que ocupan ese tramo", pg[0].n);
+try {
+  await sql`insert into appointment (business_id, client_id, client_name, professional_id, service_id, starts_at, ends_at, occupied_until, duration_min, price_cents, source)
+    select business_id, client_id, 'Zzdirecto', professional_id, service_id, ${target}, ${new Date(target.getTime() + 1800000)}, ${new Date(target.getTime() + 1800000)}, 30, 0, 'manual' from appointment where id = ${tv.id}`;
+  out("INSERT directo encima del Vino", "ENTRO (mal)");
+} catch (e) { out("INSERT directo encima del Vino", `${e.code} ${e.constraint_name}`); }
+
+r = await OA.api("POST", `/api/v1/panel/appointments/${tv.id}/attendance`, { body: { version, value: "no_vino" } });
+out("OA marca No vino", { status: r.status, estado: r.json?.appointment?.status });
+version = r.json.appointment.version;
+out("horarios ofrecidos en ese tramo tras No vino", inside(await slots()));
+r = await bookAt(target);
+out("reserva online en el hueco liberado", { status: r.status, id: r.json?.appointmentId });
+ids.TV2 = { id: r.json?.appointmentId };
+r = await OA.api("POST", `/api/v1/panel/appointments/${tv.id}/attendance`, { body: { version, value: "asistio" } });
+out("corregir No vino -> Vino con el hueco ocupado (04.4)", { status: r.status, code: r.json?.error?.code, msg: r.json?.error?.message });
+r = await OA.api("POST", `/api/v1/panel/appointments/${tv.id}/attendance`, { body: { version, value: null } });
+out("quitar la marca con el hueco ocupado", { status: r.status, code: r.json?.error?.code });
+const cons = await sql`select pg_get_constraintdef(oid) d from pg_constraint where conname = 'appointment_no_overlap'`;
+out("restriccion", cons[0].d);
+
+await sql`delete from weekly_schedule where id = ${ws.id}`;
+await sql`update business set min_advance_min = ${biz.min_advance_min}, slot_interval_min = ${biz.slot_interval_min} where id = ${biz.id}`;
+out("preparacion revertida", "ok");
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(ids, null, 1));
+await sql.end();
+
+===== t4-clientes.mjs
+import { readFileSync, writeFileSync } from "node:fs";
+import { loadActors, manual, SVC, PRO, sql, arDay, at } from "./common.mjs";
+import { Actor, out, nextIp } from "./lib.mjs";
+
+const { OA, OB, P1 } = loadActors();
+const ids = JSON.parse(readFileSync(new URL("./ids.json", import.meta.url)));
+const anon = new Actor("anon@example.com");
+const D9 = arDay(9), D10 = arDay(10), D11 = arDay(11), TODAY = arDay(0);
+const short = (r) => ({ status: r.status, code: r.json?.error?.code, fields: r.json?.error?.fields });
+const book = (pro, startsAt, { name = "Zzpub", phone, email = null, comment = null } = {}) =>
+  anon.api("POST", "/api/v1/public/demo-barberia/appointments", { origin: null, ip: nextIp(), body: { serviceId: SVC.corte, professionalId: pro, startsAt, client: { name, phone, email }, comment, acceptPrivacy: true } });
+
+console.log("=== 1. Busqueda: comodines e inyeccion");
+const hours = ["09:00", "09:30", "10:00", "10:30", "11:00"];
+for (const [i, [name, ph]] of [["Zz100%off Seg", "+54 9 11 0000-8801"], ["Zz_under Seg", "+54 9 11 0000-8802"], ["Zzback\\slash Seg", "+54 9 11 0000-8803"], ["Zzcomilla' Seg", "+54 9 11 0000-8804"], ["Zzñandú Ágil", "+54 9 11 0000-8805"]].entries()) {
+  const r = await manual(OA, { name, phone: ph, pro: PRO.dos, startsAt: at(D9, hours[i]) });
+  if (r.status !== 201) out(`alta ${name}`, short(r));
+}
+const all = (await OA.api("GET", "/api/v1/panel/clients")).json.clients.length;
+out("total de fichas visibles para OA (primera pagina)", all);
+for (const q of ["%", "_", "\\", "'", "' OR '1'='1", "%' OR 1=1 --", "zz100%", "ZZÑANDU", "agil", "\u0000", "a".repeat(81), "1)--", "(11) 0000-8801", "8801"]) {
+  const r = await OA.api("GET", `/api/v1/panel/clients?q=${encodeURIComponent(q)}`);
+  out(`q=${JSON.stringify(q.length > 20 ? q.slice(0, 10) + "...(" + q.length + ")" : q)}`, { status: r.status, code: r.json?.error?.code, names: r.json?.clients?.map((c) => c.name) });
+}
+for (const c of ["not-a-uuid", "' or 1=1", "00000000-0000-0000-0000-000000000000"]) {
+  const r = await OA.api("GET", `/api/v1/panel/clients?cursor=${encodeURIComponent(c)}`);
+  out(`cursor=${c}`, { status: r.status, n: r.json?.clients?.length });
+}
+let r = await OA.api("GET", "/api/v1/panel/clients?q=a&extra=1");
+out("parametro extra", short(r));
+
+console.log("=== 2. Paginado (60 fichas en demo-unas, de a 50, sin repetir ni saltear)");
+const [bizB] = await sql`select id from business where slug = 'demo-unas'`;
+const bulk = [];
+for (let i = 0; i < 60; i++) bulk.push({ business_id: bizB.id, name: `Zzpag ${String(i).padStart(2, "0")}`, phone_e164: `+5491100009${String(i).padStart(3, "0")}` });
+await sql`insert into client ${sql(bulk)} on conflict do nothing`;
+ids.PAG = (await sql`select id from client where business_id = ${bizB.id} and name like 'Zzpag %' order by name`).map((x) => x.id);
+let page = await OB.api("GET", "/api/v1/panel/clients?q=zzpag");
+const p1 = page.json.clients.map((c) => c.name);
+page = await OB.api("GET", `/api/v1/panel/clients?q=zzpag&cursor=${page.json.nextCursor}`);
+const p2 = page.json.clients.map((c) => c.name);
+out("paginas", { p1: p1.length, p2: p2.length, next2: page.json.nextCursor, unicos: new Set([...p1, ...p2]).size, ordenado: [...p1, ...p2].join() === [...p1, ...p2].sort().join() });
+r = await OA.api("GET", `/api/v1/panel/clients?cursor=${ids.PAG[10]}`);
+out("OA con cursor = ficha de demo-unas", { status: r.status, n: r.json?.clients?.length, algunaDeB: r.json?.clients?.some((c) => c.name.startsWith("Zzpag")) });
+
+console.log("=== 3. Edicion con telefono duplicado");
+const t2c = ids.T2.clientId, t1c = ids.T1.clientId;
+const [t2phone] = await sql`select phone_e164 from client where id = ${t2c}`;
+for (const p of ["+54 9 11 0000-8001", "011 15 0000-8001", "11 0000 8001", "+54 11 0000-8001"]) {
+  r = await OA.api("PATCH", `/api/v1/panel/clients/${t1c}`, { body: { phone: p } });
+  out(`OA cambia telefono de T1 a ${p} (ficha de T2 tiene ${t2phone.phone_e164})`, { ...short(r), otro: r.json?.clientId ?? r.json?.error?.clientId ?? r.json?.existingClientId });
+}
+await sql`insert into client (business_id, name, phone_e164) values (${bizB.id}, 'Zzsolo B', '+5491100008950') on conflict do nothing`;
+const [bClient] = await sql`select id, phone_e164 from client where business_id = ${bizB.id} and phone_e164 = '+5491100008950'`;
+ids.BCLI = bClient.id;
+r = await OA.api("PATCH", `/api/v1/panel/clients/${t1c}`, { body: { phone: bClient.phone_e164 } });
+out("OA usa el telefono de una ficha de OTRO negocio (fichas separadas, 05.7)", { status: r.status, phone: r.json?.client?.phone });
+const race = await Promise.all([
+  OA.api("PATCH", `/api/v1/panel/clients/${t1c}`, { body: { phone: "+54 9 11 0000-8899" } }),
+  OA.api("PATCH", `/api/v1/panel/clients/${ids.TP1.clientId}`, { body: { phone: "+54 9 11 0000-8899" } }),
+]);
+out("dos fichas al mismo telefono a la vez", race.map((x) => `${x.status}:${x.json?.error?.code ?? "ok"}`));
+r = await OA.api("PATCH", `/api/v1/panel/clients/${t1c}`, { body: { internalNote: "n".repeat(501) } });
+out("nota de 501", short(r));
+r = await OA.api("PATCH", `/api/v1/panel/clients/${t1c}`, { body: { anonymizedAt: null, businessId: bizB.id } });
+out("PATCH con campos extra", short(r));
+
+console.log("=== 4. Cancelar en lote: limites y emails");
+const lotPhone = "+54 9 11 0000-8812";
+const lot = [];
+for (const [i, h] of ["09:00", "09:30", "10:00", "10:30"].entries()) {
+  const b = await manual(OA, { name: `Zzlote ${i}`, phone: lotPhone, email: `seg-e8-lote${i}@example.com`, pro: PRO.uno, startsAt: at(arDay(12), h) });
+  lot.push(b.json?.appointment?.id ?? b.text);
+}
+out("turnos del lote", lot.length);
+const ficha = (await sql`select client_id from appointment where id = ${lot[0]}`)[0].client_id;
+ids.LOTE = { clientId: ficha, ids: lot };
+const fileR = await OA.api("GET", `/api/v1/panel/clients/${ficha}`);
+const vers = Object.fromEntries(fileR.json.upcoming.map((u) => [u.id, u.version]));
+r = await OA.api("POST", `/api/v1/panel/clients/${ficha}/cancel-future`, { body: { appointments: Array.from({ length: 201 }, () => ({ id: lot[0], version: "x" })) } });
+out("201 elementos", short(r));
+r = await OA.api("POST", `/api/v1/panel/clients/${ficha}/cancel-future`, { body: { appointments: [{ id: lot[0], version: vers[lot[0]] }, { id: ids.T2.id, version: ids.T2.version }] } });
+out("con un turno de otra ficha del mismo negocio", short(r));
+const t2still = await sql`select status from appointment where id in (${lot[0]}, ${ids.T2.id})`;
+out("sin cambios", t2still.map((x) => x.status));
+await sql`update appointment set status = 'cancelado_por_cliente' where id = ${lot[3]}`;
+const beforeMails = await sql`select count(*)::int n from notification where appointment_id in ${sql(lot)} and kind = 'cancelacion'`;
+r = await OA.api("POST", `/api/v1/panel/clients/${ficha}/cancel-future`, { body: { appointments: [{ id: lot[0], version: vers[lot[0]] }, { id: lot[1], version: "vieja" }, { id: lot[3], version: vers[lot[3]] }], reason: "motivo-lote-SECRETO" } });
+out("lote: ok + version vieja + ya cancelado (desmarcado lot[2])", { status: r.status, body: r.json });
+const afterMails = await sql`select a.id, a.status, n.to_email, n.status as ns from appointment a left join notification n on n.appointment_id = a.id and n.kind = 'cancelacion' where a.id in ${sql(lot)} order by a.starts_at`;
+out("estado y email de cancelacion por turno", afterMails.map((x) => `${x.status}:${x.to_email ?? "-"}:${x.ns ?? "-"}`));
+out("emails de cancelacion nuevos", (await sql`select count(*)::int n from notification where appointment_id in ${sql(lot)} and kind = 'cancelacion'`)[0].n - beforeMails[0].n);
+const rlKey = `cancel-future:${OA.userId}`;
+let last;
+for (let i = 0; i < 10; i++) last = await OA.api("POST", `/api/v1/panel/clients/${ficha}/cancel-future`, { body: { appointments: [{ id: lot[0], version: "x" }] } });
+out("pedidos 3..12 en la hora: ultimo", short(last));
+out("contador", await sql`select count from app_rate_limit where key = ${rlKey}`);
+
+console.log("=== 5. Anonimizar (D-67)");
+const PH = "+54 9 11 0000-8822", EM = "seg-e8-borrar@example.com", NM = "Zzborrar Persona", CM = "comentario-PII-borrar", RS = "motivo-PII-borrar", NOTE = "nota-PII-borrar";
+const fut = await book(PRO.uno, at(D11, "10:00"), { name: NM, phone: PH, email: EM, comment: CM });
+const futId = fut.json.appointmentId; const futTok = fut.json.manageUrl.split("/").pop();
+const past = await manual(OA, { name: NM, phone: PH, email: EM, pro: PRO.dos, startsAt: at(TODAY, "00:10"), comment: CM });
+const pastId = past.json.appointment.id;
+const cid = past.json.appointment.client.id;
+ids.ANON = { clientId: cid, ids: [futId, pastId] };
+await OA.api("POST", `/api/v1/panel/appointments/${pastId}/attendance`, { body: { version: past.json.appointment.version, value: "asistio" } });
+await OA.api("PATCH", `/api/v1/panel/clients/${cid}`, { body: { internalNote: NOTE } });
+await sql`update notification set status = 'fallido', last_error = ${`fallo enviando a ${EM}`} where appointment_id = ${pastId} and kind = 'confirmacion'`;
+r = await OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: { confirm: true } });
+out("anonimizar con turno futuro", short(r));
+r = await OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: {} });
+out("anonimizar sin confirm", short(r));
+let det = await OA.api("GET", `/api/v1/panel/appointments/${futId}`);
+r = await OA.api("POST", `/api/v1/panel/appointments/${futId}/cancel`, { body: { version: det.json.version, reason: RS } });
+out("cancelo el futuro con motivo", r.status);
+const tokensBefore = await sql`select count(*)::int n from manage_token where appointment_id in (${futId}, ${pastId})`;
+r = await anon.api("GET", `/api/v1/manage/${futTok}`);
+out("link antes de anonimizar", { status: r.status, tokens: tokensBefore[0].n });
+const pendBefore = await sql`select kind, status from notification where appointment_id in (${futId}, ${pastId})`;
+out("emails antes", pendBefore.map((x) => `${x.kind}:${x.status}`));
+const [race1, race2] = await Promise.all([
+  OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: { confirm: true } }),
+  book(PRO.dos, at(D11, "15:00"), { name: "Zzvuelve", phone: PH, email: null }),
+]);
+out("anonimizar y, a la vez, reserva con ese telefono", { anon: short(race1), reserva: race2.status });
+if (race2.json?.appointmentId) ids.ANON.raceBooking = race2.json.appointmentId;
+const raceFile = race2.json?.appointmentId ? (await sql`select client_id from appointment where id = ${race2.json.appointmentId}`)[0].client_id : null;
+out("la reserva simultanea quedo en", raceFile === cid ? "la ficha anonimizada (MAL si anonimizar dio 200)" : "otra ficha");
+if (race1.status !== 200) {
+  const d2 = await OA.api("GET", `/api/v1/panel/appointments/${race2.json.appointmentId}`);
+  await OA.api("POST", `/api/v1/panel/appointments/${race2.json.appointmentId}/cancel`, { body: { version: d2.json.version } });
+  r = await OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: { confirm: true } });
+  out("anonimizar tras cancelar la reserva simultanea", short(r));
+}
+r = await OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: { confirm: true } });
+out("repetir", { status: r.status, at: r.json?.anonymizedAt });
+const c = await sql`select name, phone_e164, phone_key, email, internal_note, anonymized_at is not null anon, anonymized_by from client where id = ${cid}`;
+out("ficha", c[0]);
+const ap = await sql`select client_name, client_email, client_comment, cancel_reason, status, price_cents, duration_min from appointment where client_id = ${cid}`;
+out("turnos", ap);
+const nt = await sql`select kind, status, to_email, last_error, cancel_reason from notification where appointment_id in ${sql(ids.ANON.ids)} order by kind`;
+out("notification", nt);
+out("manage_token", (await sql`select count(*)::int n from manage_token where appointment_id in ${sql(ids.ANON.ids)}`)[0].n);
+r = await anon.api("GET", `/api/v1/manage/${futTok}`);
+out("link viejo", { status: r.status, body: r.text });
+r = await anon.api("POST", `/api/v1/manage/${futTok}/cancel`, { body: { reason: null } });
+out("link viejo, cancelar", r.status);
+for (const q of ["Zzborrar", "8822", "0000-8822"]) {
+  r = await OA.api("GET", `/api/v1/panel/clients?q=${q}`);
+  out(`busqueda ${q}`, r.json.clients.map((x) => x.name));
+}
+r = await OA.api("GET", `/api/v1/panel/clients/${cid}`);
+out("ficha por id", r.json);
+det = await OA.api("GET", `/api/v1/panel/appointments/${pastId}`);
+out("detalle del turno pasado", { client: det.json.client, notifications: det.json.notifications, can: det.json.can });
+r = await OA.api("PATCH", `/api/v1/panel/clients/${cid}`, { body: { name: "Reidentificar", phone: PH } });
+out("PATCH sobre la ficha anonimizada", short(r));
+r = await OA.api("POST", `/api/v1/panel/clients/${cid}/cancel-future`, { body: { appointments: [{ id: futId, version: "x" }] } });
+out("cancel-future sobre la anonimizada", { status: r.status, body: r.json });
+r = await manual(OA, { clientId: cid, pro: PRO.uno, startsAt: at(D11, "16:00") });
+out("turno manual con client.id anonimizado", short(r));
+const nb = await book(PRO.dos, at(D11, "17:00"), { name: "Zzvuelve2", phone: PH, email: null });
+const nf = (await sql`select client_id from appointment where id = ${nb.json.appointmentId}`)[0].client_id;
+ids.ANON.newBooking = nb.json.appointmentId;
+out("reserva nueva con ese telefono", { status: nb.status, nuevaFicha: nf !== cid });
+const rl = await sql`select key from app_rate_limit where key ilike ${"%8822%"} or key ilike ${"%borrar%"}`;
+out("app_rate_limit con el telefono o email en la clave", rl.length);
+const au = await sql`select count(*)::int n from admin_audit_log where target_id = ${cid} or cast(row_to_json(admin_audit_log) as text) ilike ${"%borrar%"}`;
+out("admin_audit_log", au[0].n);
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(ids, null, 1));
+writeFileSync(new URL("./pii.json", import.meta.url), JSON.stringify({ PH, EM, NM, CM, RS, NOTE, digits: "1100008822" }));
+await sql.end();
+
+===== t5-anon.mjs
+import { readFileSync, writeFileSync } from "node:fs";
+import { loadActors, manual, SVC, PRO, sql, arDay, at } from "./common.mjs";
+import { Actor, out, nextIp } from "./lib.mjs";
+
+const { OA, OB, P1 } = loadActors();
+const ids = JSON.parse(readFileSync(new URL("./ids.json", import.meta.url)));
+const anon = new Actor("anon@example.com");
+const D9 = arDay(9), D10 = arDay(10), D11 = arDay(11), TODAY = arDay(0);
+const short = (r) => ({ status: r.status, code: r.json?.error?.code, fields: r.json?.error?.fields });
+const book = (pro, startsAt, { name = "Zzpub", phone, email = null, comment = null } = {}) =>
+  anon.api("POST", "/api/v1/public/demo-barberia/appointments", { origin: null, ip: nextIp(), body: { serviceId: SVC.corte, professionalId: pro, startsAt, client: { name, phone, email }, comment, acceptPrivacy: true } });
+
+let r;
+console.log("=== 5. Anonimizar (D-67)");
+const PH = "+54 9 11 0000-8823", EM = "seg-e8-borrar@example.com", NM = "Zzborrar Persona", CM = "comentario-PII-borrar", RS = "motivo-PII-borrar", NOTE = "nota-PII-borrar";
+const fut = await book(PRO.uno, at(D11, "11:30"), { name: NM, phone: PH, email: EM, comment: CM });
+const futId = fut.json.appointmentId; const futTok = fut.json.manageUrl.split("/").pop();
+const past = await manual(OA, { name: NM, phone: PH, email: EM, pro: PRO.dos, startsAt: at(TODAY, "00:40"), comment: CM });
+const pastId = past.json.appointment.id;
+const cid = past.json.appointment.client.id;
+ids.ANON = { clientId: cid, ids: [futId, pastId] };
+await OA.api("POST", `/api/v1/panel/appointments/${pastId}/attendance`, { body: { version: past.json.appointment.version, value: "asistio" } });
+await OA.api("PATCH", `/api/v1/panel/clients/${cid}`, { body: { internalNote: NOTE } });
+await sql`update notification set status = 'fallido', last_error = ${`fallo enviando a ${EM}`} where appointment_id = ${pastId} and kind = 'confirmacion'`;
+r = await OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: { confirm: true } });
+out("anonimizar con turno futuro", short(r));
+r = await OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: {} });
+out("anonimizar sin confirm", short(r));
+let det; det = await OA.api("GET", `/api/v1/panel/appointments/${futId}`);
+r = await OA.api("POST", `/api/v1/panel/appointments/${futId}/cancel`, { body: { version: det.json.version, reason: RS } });
+out("cancelo el futuro con motivo", r.status);
+const tokensBefore = await sql`select count(*)::int n from manage_token where appointment_id in (${futId}, ${pastId})`;
+r = await anon.api("GET", `/api/v1/manage/${futTok}`);
+out("link antes de anonimizar", { status: r.status, tokens: tokensBefore[0].n });
+const pendBefore = await sql`select kind, status from notification where appointment_id in (${futId}, ${pastId})`;
+out("emails antes", pendBefore.map((x) => `${x.kind}:${x.status}`));
+const [race1, race2] = await Promise.all([
+  OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: { confirm: true } }),
+  book(PRO.dos, at(D11, "15:00"), { name: "Zzvuelve", phone: PH, email: null }),
+]);
+out("anonimizar y, a la vez, reserva con ese telefono", { anon: short(race1), reserva: race2.status });
+if (race2.json?.appointmentId) ids.ANON.raceBooking = race2.json.appointmentId;
+const raceFile = race2.json?.appointmentId ? (await sql`select client_id from appointment where id = ${race2.json.appointmentId}`)[0].client_id : null;
+out("la reserva simultanea quedo en", raceFile === cid ? "la ficha anonimizada (MAL si anonimizar dio 200)" : "otra ficha");
+if (race1.status !== 200) {
+  const d2 = await OA.api("GET", `/api/v1/panel/appointments/${race2.json.appointmentId}`);
+  await OA.api("POST", `/api/v1/panel/appointments/${race2.json.appointmentId}/cancel`, { body: { version: d2.json.version } });
+  r = await OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: { confirm: true } });
+  out("anonimizar tras cancelar la reserva simultanea", short(r));
+}
+r = await OA.api("POST", `/api/v1/panel/clients/${cid}/anonymize`, { body: { confirm: true } });
+out("repetir", { status: r.status, at: r.json?.anonymizedAt });
+const c = await sql`select name, phone_e164, phone_key, email, internal_note, anonymized_at is not null anon, anonymized_by from client where id = ${cid}`;
+out("ficha", c[0]);
+const ap = await sql`select client_name, client_email, client_comment, cancel_reason, status, price_cents, duration_min from appointment where client_id = ${cid}`;
+out("turnos", ap);
+const nt = await sql`select kind, status, to_email, last_error, cancel_reason from notification where appointment_id in ${sql(ids.ANON.ids)} order by kind`;
+out("notification", nt);
+out("manage_token", (await sql`select count(*)::int n from manage_token where appointment_id in ${sql(ids.ANON.ids)}`)[0].n);
+r = await anon.api("GET", `/api/v1/manage/${futTok}`);
+out("link viejo", { status: r.status, body: r.text });
+r = await anon.api("POST", `/api/v1/manage/${futTok}/cancel`, { body: { reason: null } });
+out("link viejo, cancelar", r.status);
+for (const q of ["Zzborrar", "8823", "0000-8823"]) {
+  r = await OA.api("GET", `/api/v1/panel/clients?q=${q}`);
+  out(`busqueda ${q}`, r.json.clients.map((x) => x.name));
+}
+r = await OA.api("GET", `/api/v1/panel/clients/${cid}`);
+out("ficha por id", r.json);
+det = await OA.api("GET", `/api/v1/panel/appointments/${pastId}`);
+out("detalle del turno pasado", { client: det.json.client, notifications: det.json.notifications, can: det.json.can });
+r = await OA.api("PATCH", `/api/v1/panel/clients/${cid}`, { body: { name: "Reidentificar", phone: PH } });
+out("PATCH sobre la ficha anonimizada", short(r));
+r = await OA.api("POST", `/api/v1/panel/clients/${cid}/cancel-future`, { body: { appointments: [{ id: futId, version: "x" }] } });
+out("cancel-future sobre la anonimizada", { status: r.status, body: r.json });
+r = await manual(OA, { clientId: cid, pro: PRO.uno, startsAt: at(D11, "16:00") });
+out("turno manual con client.id anonimizado", short(r));
+const nb = await book(PRO.dos, at(D11, "17:00"), { name: "Zzvuelve2", phone: PH, email: null });
+const nf = (await sql`select client_id from appointment where id = ${nb.json.appointmentId}`)[0].client_id;
+ids.ANON.newBooking = nb.json.appointmentId;
+out("reserva nueva con ese telefono", { status: nb.status, nuevaFicha: nf !== cid });
+const rl = await sql`select key from app_rate_limit where key ilike ${"%8823%"} or key ilike ${"%borrar%"}`;
+out("app_rate_limit con el telefono o email en la clave", rl.length);
+const au = await sql`select count(*)::int n from admin_audit_log where target_id = ${cid} or cast(row_to_json(admin_audit_log) as text) ilike ${"%borrar%"}`;
+out("admin_audit_log", au[0].n);
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(ids, null, 1));
+writeFileSync(new URL("./pii.json", import.meta.url), JSON.stringify({ PH, EM, NM, CM, RS, NOTE, digits: "1100008823" }));
+await sql.end();
+
+===== cleanup8822.mjs
+import { sql } from "./lib.mjs";
+const files = await sql`select id, name, phone_e164, anonymized_at from client where phone_e164 = '+5491100008822'`;
+console.log("fichas 8822 (corrida interrumpida):", JSON.stringify(files));
+for (const f of files) {
+  const ap = (await sql`select id from appointment where client_id = ${f.id}`).map((a) => a.id);
+  if (ap.length) {
+    const n = await sql`delete from notification where appointment_id in ${sql(ap)} returning id`;
+    const t = await sql`delete from manage_token where appointment_id in ${sql(ap)} returning id`;
+    const c = await sql`delete from appointment_change where appointment_id in ${sql(ap)} returning id`;
+    const a = await sql`delete from appointment where id in ${sql(ap)} returning id`;
+    console.log("borrado", { notification: n.length, manage_token: t.length, change: c.length, appointment: a.length });
+  }
+  await sql`delete from client where id = ${f.id}`;
+}
+await sql.end();
+
+===== t6-retencion.mjs
+import { readFileSync } from "node:fs";
+import { sql, out, BASE } from "./lib.mjs";
+
+const CRON = readFileSync(new URL("../cron.txt", import.meta.url), "utf8").trim();
+const [biz] = await sql`select id from business where slug = 'demo-barberia'`;
+const [ended] = await sql`select id from appointment where business_id = ${biz.id} and ends_at < now() - interval '10 minutes' order by ends_at limit 1`;
+const [future] = await sql`select id from appointment where business_id = ${biz.id} and starts_at > now() + interval '1 day' order by starts_at limit 1`;
+const [running] = await sql`select id from appointment where business_id = ${biz.id} and starts_at <= now() and ends_at > now() limit 1`;
+out("turnos usados", { terminado: !!ended, futuro: !!future, enCurso: !!running });
+
+const cases = [
+  ["N-a 6m+1d enviado, turno terminado (se borra)", ended.id, "enviado", "6 months 1 day"],
+  ["N-b 6m-1d enviado, turno terminado (se conserva)", ended.id, "enviado", "6 months -1 day"],
+  ["N-c 6m+1d enviado, turno FUTURO (se conserva)", future.id, "enviado", "6 months 1 day"],
+  ["N-d 6m+1d fallido, turno terminado (se borra)", ended.id, "fallido", "6 months 1 day"],
+  ["N-e 6m+1d cancelado, sin turno (se borra)", null, "cancelado", "6 months 1 day"],
+  ["N-f 6m+1d PENDIENTE, turno terminado (se conserva)", ended.id, "pendiente", "6 months 1 day"],
+  ["N-g 2 anios enviado, turno EN CURSO (se conserva)", running?.id ?? future.id, "enviado", "2 years"],
+  ["N-h 6m+1d enviado sin turno (se borra)", null, "enviado", "6 months 1 day"],
+];
+const nIds = {};
+for (const [label, appt, status, age] of cases) {
+  const [row] = await sql`insert into notification (business_id, appointment_id, kind, to_email, status, scheduled_for, sent_at, dedupe_key, created_at)
+    values (${biz.id}, ${appt}, ${appt ? "confirmacion" : "aviso_negocio_nueva"}, 'seg-e8-ret@example.com', ${status}, now() - ${age}::interval, now() - ${age}::interval,
+      ${`seg-e8-ret-${label.slice(0, 3)}-${Date.now()}`}, now() - ${age}::interval) returning id`;
+  nIds[label] = row.id;
+}
+const arCases = [
+  ["A-a descartado resuelto hace 6m+1d (se borra)", "descartado", "6 months 1 day"],
+  ["A-b descartado resuelto hace 6m-1d (se conserva)", "descartado", "6 months -1 day"],
+  ["A-c invitado resuelto hace 2 anios (se conserva)", "invitado", "2 years"],
+];
+const aIds = {};
+for (const [label, status, age] of arCases) {
+  const [row] = await sql`insert into access_request (name, email, business_name, category, status, resolved_at, created_at)
+    values ('Seg Ret', ${`seg-e8-ret-${label.slice(0, 3).toLowerCase()}@example.com`}, 'Negocio Ret', 'barberia', ${status}, now() - ${age}::interval, now() - ${age}::interval) returning id`;
+  aIds[label] = row.id;
+}
+const auditBefore = (await sql`select count(*)::int n from admin_audit_log`)[0].n;
+
+let r = await fetch(`${BASE}/api/cron/maintenance`, { method: "POST" });
+out("cron sin Authorization", r.status);
+r = await fetch(`${BASE}/api/cron/maintenance`, { method: "POST", headers: { authorization: "Bearer otro" } });
+out("cron con secreto equivocado", r.status);
+r = await fetch(`${BASE}/api/cron/maintenance`, { method: "POST", headers: { authorization: `Bearer ${CRON}` } });
+out("cron con secreto", { status: r.status, body: await r.text() });
+
+for (const [label, id] of Object.entries(nIds)) {
+  const left = (await sql`select count(*)::int n from notification where id = ${id}`)[0].n;
+  out(label, left ? "queda" : "borrada");
+}
+for (const [label, id] of Object.entries(aIds)) {
+  const left = (await sql`select count(*)::int n from access_request where id = ${id}`)[0].n;
+  out(label, left ? "queda" : "borrado");
+}
+out("admin_audit_log antes / despues", [auditBefore, (await sql`select count(*)::int n from admin_audit_log`)[0].n]);
+const st = await sql`select status from appointment where id in (${ended.id}, ${future.id})`;
+out("los turnos siguen existiendo", st.length);
+await sql`delete from notification where id in ${sql(Object.values(nIds))}`;
+await sql`delete from access_request where id in ${sql(Object.values(aIds))}`;
+out("filas de prueba restantes borradas por id", "ok");
+await sql.end();
+
+===== t7-navegador.mjs
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { createHmac } from "node:crypto";
+import { sql, out, BASE, PASS, createAccount } from "./lib.mjs";
+
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend";
+const { chromium } = await import(pathToFileURL(`${WT}/node_modules/playwright-core/index.mjs`).href);
+const qrcode = (await import(pathToFileURL(`${WT}/node_modules/qrcode-generator/dist/qrcode.mjs`).href)).default;
+const ids = JSON.parse(readFileSync(new URL("./ids.json", import.meta.url)));
+
+function totp(uri, atMs = Date.now()) {
+  const secret = new URL(uri).searchParams.get("secret");
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(atMs / 30000)));
+  const d = createHmac("sha1", key).update(counter).digest(); const o = d.at(-1) & 0x0f;
+  return String((d.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, "0");
+}
+function trazo(valor) {
+  const qr = qrcode(0, "M"); qr.addData(valor, "Byte"); qr.make();
+  const n = qr.getModuleCount(); let t = "";
+  for (let f = 0; f < n; f++) for (let c = 0; c < n; c++) if (qr.isDark(f, c)) t += `M${c + 4} ${f + 4}h1v1h-1z`;
+  return t;
+}
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires", extraHTTPHeaders: { "x-real-ip": "10.99.1.1" } });
+const page = await ctx.newPage();
+const traffic = [];
+page.on("request", (r) => traffic.push({ dir: "req", url: r.url(), method: r.method(), body: r.postData() ?? "" }));
+const responses = [];
+page.on("response", async (r) => { try { responses.push({ url: r.url(), status: r.status(), headers: r.headers(), body: /two-factor|admin/.test(r.url()) ? await r.text().catch(() => "") : "" }); } catch {} });
+const dialogs = [];
+page.on("dialog", async (d) => { dialogs.push(d.message()); await d.dismiss(); });
+
+console.log("=== 1. DIR-06: QR del 2FA en el navegador");
+const email = "seg-e8-admin@example.com";
+const adminId = await createAccount(email, "Admin Seg E8");
+await sql`update "user" set is_super_admin = true, can_own_business = false where id = ${adminId}`;
+ids.ADMIN = adminId;
+await page.goto(`${BASE}/ingresar`);
+await page.getByLabel("Email").fill(email);
+await page.getByLabel("Contraseña", { exact: true }).fill(PASS);
+await page.getByRole("button", { name: "Ingresar", exact: true }).click();
+await page.waitForURL(/\/admin$/);
+await page.getByLabel("Tu contraseña").fill(PASS);
+await page.getByRole("button", { name: "Continuar" }).click();
+const svg = page.getByRole("img", { name: /Código QR/ });
+await svg.waitFor();
+const d = await svg.locator("path").getAttribute("d");
+const enable = responses.find((r) => r.url.includes("/two-factor/enable"));
+const uri = JSON.parse(enable.body).totpURI;
+const secret = new URL(uri).searchParams.get("secret");
+out("QR dibujado como SVG de React (path) e igual al calculado para el totpURI", { tieneQr: !!d, igual: d === trazo(uri) });
+out("imagenes externas en la pagina", await page.evaluate(() => [...document.images].map((i) => i.src)));
+out("cabeceras de la respuesta de /two-factor/enable", { cache: enable.headers["cache-control"] ?? "(sin Cache-Control)", status: enable.status });
+await page.getByLabel("Código de 6 números que muestra la app").fill(totp(uri));
+await page.getByRole("button", { name: "Verificar y activar" }).click();
+await page.getByRole("heading", { name: "Guardá tus códigos de respaldo" }).waitFor();
+await page.getByRole("button", { name: "Ya los guardé, entrar" }).click();
+await page.getByRole("heading", { name: "Pedidos de acceso", level: 1 }).waitFor();
+const hosts = [...new Set(traffic.map((t) => new URL(t.url).host))];
+out("hosts contactados por la pagina", hosts);
+const leaks = traffic.filter((t) => /otpauth/i.test(decodeURIComponent(t.url) + t.body) || (t.url + t.body).includes(secret));
+out("pedidos que llevan otpauth o la clave (URL o cuerpo)", leaks.map((t) => `${t.method} ${new URL(t.url).pathname}`));
+const respWith = responses.filter((r) => r.body.includes("otpauth")).map((r) => new URL(r.url).pathname);
+out("respuestas con otpauth", respWith);
+const storage = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+out("otpauth o clave en localStorage/sessionStorage", storage.includes("otpauth") || storage.includes(secret));
+const html = await (await ctx.request.get(`${BASE}/admin`)).text();
+out("clave en el HTML de /admin", html.includes(secret) || html.includes("otpauth"));
+const cacheDir = `${WT}/.next`;
+await page.waitForTimeout(500);
+const log = readFileSync("C:/Users/facundo/AppData/Local/Temp/claude/s/196513330738/scratchpad/server.log", "utf8");
+out("clave u otpauth en el log del servidor", log.includes(secret) || log.includes("otpauth"));
+const { execSync } = await import("node:child_process");
+const inNext = execSync(`grep -rl "${secret}" "${cacheDir}" 2>/dev/null || true`).toString().trim();
+out("clave en .next (cache de Next)", inNext || "no");
+
+console.log("=== 1b. Ingresar de nuevo con 2FA (regresion)");
+await ctx.clearCookies();
+await page.goto(`${BASE}/ingresar`);
+await page.getByLabel("Email").fill(email);
+await page.getByLabel("Contraseña", { exact: true }).fill(PASS);
+await page.getByRole("button", { name: "Ingresar", exact: true }).click();
+await page.getByRole("heading", { name: "Verificación en dos pasos" }).waitFor();
+await page.getByLabel("Código de 6 números").fill("000000");
+await page.getByRole("button", { name: "Verificar" }).click();
+await page.waitForTimeout(800);
+out("codigo equivocado: sigue en la verificacion", await page.getByRole("heading", { name: "Verificación en dos pasos" }).isVisible());
+await page.waitForTimeout(31000 - (Date.now() % 30000) > 25000 ? 0 : 0);
+await page.getByLabel("Código de 6 números").fill(totp(uri, Date.now() + 30000 * (Date.now() % 30000 > 27000 ? 1 : 0)));
+await page.getByRole("button", { name: "Verificar" }).click();
+await page.getByRole("heading", { name: "Pedidos de acceso", level: 1 }).waitFor({ timeout: 15000 });
+out("codigo correcto: entra a /admin", page.url().replace(BASE, ""));
+
+console.log("=== 2. Panel en navegador: XSS en nombre y comentario, cabeceras, link de gestion");
+const ctx2 = await browser.newContext({ locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires", extraHTTPHeaders: { "x-real-ip": "10.99.1.2" } });
+const p2 = await ctx2.newPage();
+p2.on("dialog", async (dd) => { dialogs.push(dd.message()); await dd.dismiss(); });
+const navResp = [];
+p2.on("response", (r) => { if (r.request().resourceType() === "document" || r.url().includes("/api/v1/panel/")) navResp.push({ url: r.url().replace(BASE, ""), cache: r.headers()["cache-control"], csp: !!r.headers()["content-security-policy"], ref: r.headers()["referrer-policy"] }); });
+await p2.goto(`${BASE}/ingresar`);
+await p2.getByLabel("Email").fill("seg-e8-oa@example.com");
+await p2.getByLabel("Contraseña", { exact: true }).fill(PASS);
+await p2.getByRole("button", { name: "Ingresar", exact: true }).click();
+await p2.waitForURL(/\/panel/);
+const [mx] = await sql`select starts_at from appointment where id = ${ids.MX.id}`;
+const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(mx.starts_at);
+await p2.goto(`${BASE}/panel/agenda?dia=${dia}`);
+await p2.locator(`[data-turno="${ids.MX.id}"]`).first().waitFor();
+await p2.locator(`[data-turno="${ids.MX.id}"]`).first().click();
+const hoja = p2.getByRole("dialog");
+await hoja.waitFor();
+await p2.waitForTimeout(800);
+out("texto del detalle contiene el nombre literal", (await hoja.innerText()).includes("<img src=x onerror=alert(1)>"));
+out("elementos <img>/<script> inyectados en el detalle", await hoja.evaluate((el) => el.querySelectorAll("img[src='x'], script").length));
+const hojaHtml = await hoja.innerHTML();
+out("el detalle muestra algun link de gestion", /gestion\//.test(hojaHtml));
+await p2.goto(`${BASE}/panel/clientes/${ids.MX.clientId}`);
+await p2.waitForTimeout(1500);
+out("ficha: <img> inyectado", await p2.evaluate(() => document.querySelectorAll("img[src='x']").length));
+out("dialogos JS disparados (alert)", dialogs);
+out("cabeceras de documentos y API del panel", navResp.filter((v, i, a) => a.findIndex((x) => x.url.split("?")[0] === v.url.split("?")[0]) === i).slice(0, 12));
+const store2 = await p2.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+out("datos de clientes en localStorage/sessionStorage del panel", /Zz|@example\.com|\+549/.test(store2) ? store2.slice(0, 200) : "nada");
+
+await browser.close();
+const { writeFileSync } = await import("node:fs");
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(ids, null, 1));
+await sql.end();
+
+===== t7b-panel.mjs
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { createHmac } from "node:crypto";
+import { sql, out, BASE, PASS, createAccount } from "./lib.mjs";
+
+const WT = "C:/Users/facundo/Desktop/tiendas web/BENi-wt-backend";
+const { chromium } = await import(pathToFileURL(`${WT}/node_modules/playwright-core/index.mjs`).href);
+const qrcode = (await import(pathToFileURL(`${WT}/node_modules/qrcode-generator/dist/qrcode.mjs`).href)).default;
+const ids = JSON.parse(readFileSync(new URL("./ids.json", import.meta.url)));
+
+function totp(uri, atMs = Date.now()) {
+  const secret = new URL(uri).searchParams.get("secret");
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(atMs / 30000)));
+  const d = createHmac("sha1", key).update(counter).digest(); const o = d.at(-1) & 0x0f;
+  return String((d.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, "0");
+}
+function trazo(valor) {
+  const qr = qrcode(0, "M"); qr.addData(valor, "Byte"); qr.make();
+  const n = qr.getModuleCount(); let t = "";
+  for (let f = 0; f < n; f++) for (let c = 0; c < n; c++) if (qr.isDark(f, c)) t += `M${c + 4} ${f + 4}h1v1h-1z`;
+  return t;
+}
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires", extraHTTPHeaders: { "x-real-ip": "10.99.1.1" } });
+const page = await ctx.newPage();
+const traffic = []; const responses = []; const dialogs = [];
+page.on("request", (r) => traffic.push({ dir: "req", url: r.url(), method: r.method(), body: r.postData() ?? "" }));
+page.on("response", async (r) => { try { responses.push({ url: r.url(), status: r.status(), headers: r.headers(), body: /two-factor|admin/.test(r.url()) ? await r.text().catch(() => "") : "" }); } catch {} });
+page.on("dialog", async (d) => { dialogs.push(d.message()); await d.dismiss(); });
+
+const [mxRow] = await sql`select id, client_id from appointment where client_name like '<img%'`; ids.MX = { id: mxRow.id, clientId: mxRow.client_id };
+console.log("=== 2. Panel en navegador: XSS en nombre y comentario, cabeceras, link de gestion");
+const ctx2 = await browser.newContext({ locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires", extraHTTPHeaders: { "x-real-ip": "10.99.1.2" } });
+const p2 = await ctx2.newPage();
+p2.on("dialog", async (dd) => { dialogs.push(dd.message()); await dd.dismiss(); });
+const navResp = [];
+p2.on("response", (r) => { if (r.request().resourceType() === "document" || r.url().includes("/api/v1/panel/")) navResp.push({ url: r.url().replace(BASE, ""), cache: r.headers()["cache-control"], csp: !!r.headers()["content-security-policy"], ref: r.headers()["referrer-policy"] }); });
+await p2.goto(`${BASE}/ingresar`);
+await p2.getByLabel("Email").fill("seg-e8-oa@example.com");
+await p2.getByLabel("Contraseña", { exact: true }).fill(PASS);
+await p2.getByRole("button", { name: "Ingresar", exact: true }).click();
+await p2.waitForURL(/\/panel/);
+const [mx] = await sql`select starts_at from appointment where id = ${ids.MX.id}`;
+const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(mx.starts_at);
+await p2.goto(`${BASE}/panel/agenda?dia=${dia}`);
+await p2.locator(`[data-turno="${ids.MX.id}"]`).first().waitFor();
+await p2.locator(`[data-turno="${ids.MX.id}"]`).first().click();
+const hoja = p2.getByRole("dialog");
+await hoja.waitFor();
+await p2.waitForTimeout(800);
+out("texto del detalle contiene el nombre literal", (await hoja.innerText()).includes("<img src=x onerror=alert(1)>"));
+out("elementos <img>/<script> inyectados en el detalle", await hoja.evaluate((el) => el.querySelectorAll("img[src='x'], script").length));
+const hojaHtml = await hoja.innerHTML();
+out("el detalle muestra algun link de gestion", /gestion\//.test(hojaHtml));
+await p2.goto(`${BASE}/panel/clientes/${ids.MX.clientId}`);
+await p2.waitForTimeout(1500);
+out("ficha: <img> inyectado", await p2.evaluate(() => document.querySelectorAll("img[src='x']").length));
+out("dialogos JS disparados (alert)", dialogs);
+out("cabeceras de documentos y API del panel", navResp.filter((v, i, a) => a.findIndex((x) => x.url.split("?")[0] === v.url.split("?")[0]) === i).slice(0, 12));
+const store2 = await p2.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+out("datos de clientes en localStorage/sessionStorage del panel", /Zz|@example\.com|\+549/.test(store2) ? store2.slice(0, 200) : "nada");
+
+await browser.close();
+const { writeFileSync } = await import("node:fs");
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(ids, null, 1));
+await sql.end();
+
+===== t8-csrf-emails.mjs
+import { readFileSync, writeFileSync } from "node:fs";
+import { loadActors, manual, SVC, PRO, sql, arDay, at } from "./common.mjs";
+import { out } from "./lib.mjs";
+
+const { OA } = loadActors();
+const ids = JSON.parse(readFileSync(new URL("./ids.json", import.meta.url)));
+const [t1] = await sql`select id from appointment where id = ${ids.T2.id}`;
+const det = await OA.api("GET", `/api/v1/panel/appointments/${ids.T2.id}`);
+
+console.log("=== 1. CSRF en acciones nuevas del panel (Origin y Content-Type)");
+const targets = [
+  ["POST", "/api/v1/panel/appointments", { client: { name: "Zzcsrf", phone: "+54 9 11 0000-8980" }, serviceId: SVC.corte, professionalId: PRO.uno, startsAt: at(arDay(13), "10:00"), allowOutsideHours: true }],
+  ["POST", `/api/v1/panel/appointments/${ids.T2.id}/cancel`, { version: det.json.version }],
+  ["POST", `/api/v1/panel/appointments/${ids.T2.id}/move`, { version: det.json.version, startsAt: at(arDay(13), "11:00"), professionalId: PRO.dos }],
+  ["PATCH", `/api/v1/panel/clients/${ids.T2.clientId}`, { internalNote: "csrf" }],
+  ["POST", `/api/v1/panel/clients/${ids.T2.clientId}/anonymize`, { confirm: true }],
+  ["POST", `/api/v1/panel/notifications/${ids.N2}/resend`, { version: det.json.version }],
+];
+for (const [m, path, body] of targets) {
+  const res = {};
+  for (const [k, opts] of Object.entries({ sinOrigin: { origin: null }, originAjeno: { origin: "http://evil.example" }, textPlain: { type: "text/plain" }, form: { type: "application/x-www-form-urlencoded" } })) {
+    const r = await OA.api(m, path, { body: JSON.stringify(body), ...opts });
+    res[k] = `${r.status}${r.json?.error?.code ? ":" + r.json.error.code : ""}`;
+  }
+  out(`${m} ${path.replace(/[0-9a-f-]{36}/g, "{id}")}`, res);
+}
+const still = await sql`select status, starts_at from appointment where id = ${ids.T2.id}`;
+const note = await sql`select internal_note, anonymized_at from client where id = ${ids.T2.clientId}`;
+out("T2 y su ficha sin cambios", { status: still[0].status, nota: note[0].internal_note, anon: note[0].anonymized_at });
+
+console.log("=== 2. Turno manual como envio de emails a direcciones arbitrarias (sin limite de altas)");
+const D = arDay(14);
+const t0 = Date.now();
+const made = [];
+for (let i = 0; i < 15; i++) {
+  const h = 9 + Math.floor(i / 2), mm = (i % 2) * 30;
+  const r = await manual(OA, { name: `Zzmasivo ${i}`, phone: `+54 9 11 0000-${8900 + i}`, email: `seg-e8-masivo${i}@example.com`, pro: PRO.uno, startsAt: at(D, `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`) });
+  made.push(r);
+}
+out("altas", made.map((r) => r.status).join(","));
+out("emailSent", made.map((r) => r.json?.emailSent).join(","));
+out("segundos", ((Date.now() - t0) / 1000).toFixed(1));
+const sent = await sql`select count(*)::int n from notification where kind = 'confirmacion' and status = 'enviado' and to_email like 'seg-e8-masivo%'`;
+out("confirmaciones enviadas a 15 direcciones distintas", sent[0].n);
+ids.MASIVO = made.map((r) => r.json?.appointment?.id).filter(Boolean);
+writeFileSync(new URL("./ids.json", import.meta.url), JSON.stringify(ids, null, 1));
+await sql.end();
+
+===== t9.mjs
+import { loadActors, manual, PRO, sql, arDay, at } from "./common.mjs";
+import { out } from "./lib.mjs";
+const { OA, P1 } = loadActors();
+const r = await manual(OA, { name: "Zzlink Seg", phone: "+54 9 11 0000-8990", email: "seg-e8-link@example.com", pro: PRO.uno, startsAt: at(arDay(15), "10:00") });
+out("alta manual: respuesta con link de gestion o token", { status: r.status, gestion: /gestion\/|manageUrl|token/i.test(r.text) });
+const d = await P1.api("GET", `/api/v1/panel/appointments/${r.json.appointment.id}`);
+out("detalle (profesional): link de gestion o token", /gestion\/|manageUrl|token/i.test(d.text));
+const ag = await OA.api("GET", `/api/v1/panel/agenda?from=${arDay(15)}&days=7`);
+out("agenda: link de gestion o token", /gestion\/|manageUrl|token/i.test(ag.text));
+console.log("ID", r.json.appointment.id);
+await sql.end();

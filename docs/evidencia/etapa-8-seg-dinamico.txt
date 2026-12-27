@@ -1,0 +1,345 @@
+# Seguridad, etapa 8: pruebas dinamicas (2026-12-27)
+Entorno: rama etapa-8/agenda (HEAD 66116d0), next build + next start en 127.0.0.1:3120, BETTER_AUTH_URL=http://127.0.0.1:3120, TRUSTED_IP_HEADER=x-real-ip, EMAIL_DRIVER=outbox,
+CRON_SECRET aleatorio de la sesion, SUPPORT_EMAIL de prueba (@example.com). Base propia beni_seg_e8 en beni-wt-db-1 (5433), migrada (0000..0012) y con el seed demo.
+Cuentas creadas directo en la base (registro cerrado, D-61): OA duenio demo-barberia; P1 y P2 profesionales de demo-barberia (Profesional Demo Uno y Dos);
+OB duenio demo-unas; OS duenio y PS profesional de demo-pestanas (suspendida con subscription.status='suspendida' durante la seccion de permisos).
+Datos personales ficticios: telefonos +54 9 11 0000-8xxx/9xxx y emails seg-e8-*@example.com. Hora local del inicio: 2026-12-27 01:11 (Argentina).
+Scripts: docs/evidencia/etapa-8-seg-scripts.txt. La base beni_seg_e8 se borro al terminar.
+
+## 1. Tabla de permisos e IDOR (t1-permisos.mjs)
+=== 0. Datos: D3=2026-12-30, hoy=2026-12-27
+creado T1: {"status":201,"pro":"Profesional Demo Uno","startsAt":"2026-12-30T10:00:00.000-03:00"}
+creado T2: {"status":201,"pro":"Profesional Demo Dos","startsAt":"2026-12-30T10:00:00.000-03:00"}
+creado TP1: {"status":201,"pro":"Profesional Demo Uno","startsAt":"2026-12-27T00:05:00.000-03:00"}
+creado TP2: {"status":201,"pro":"Profesional Demo Dos","startsAt":"2026-12-27T00:05:00.000-03:00"}
+creado TB: {"status":201,"pro":"Profesional Demo Tres","startsAt":"2026-12-30T10:00:00.000-03:00"}
+creado TS: {"status":201,"pro":"Profesional Demo Cuatro","startsAt":"2026-12-30T10:00:00.000-03:00"}
+creado TSP: {"status":201,"pro":"Profesional Demo Cuatro","startsAt":"2026-12-27T00:05:00.000-03:00"}
+negocio demo-pestanas: suspendida
+=== 1. Profesional ajeno (P2 sobre turnos de P1) y propio (P1)
+P1 agenda: profesionales: ["Profesional Demo Uno"]
+P1 agenda: contiene T2 / Zzdos / P2: {"T2":false,"nombre":false,"proDos":false}
+P1 agenda hoy: contiene TP2 / Zzpasado Dos: {"TP2":false,"nombre":false}
+P1 detalle T1: claves client / clientHistory / fileName / can: {"client":["id","name","phone","email","comment","anonymizedAt","fileName"],"history":1,"fileName":null,"can":{"cancel":true,"move":false,"attendance":false},"internalNote":false}
+=== 2. Seccion Clientes con profesional (PP-12)
+=== 3. Otro negocio (OB sobre recursos de demo-barberia)
+OB /clients?q=Zz: ["Zzotro Negocio"]
+OB client-lookup q=Zzuno: []
+OB /clients?cursor=<id de A>: {"status":200,"n":0}
+=== 4. Negocio suspendido: lecturas y escrituras (OS dueno, PS profesional)
+OS detalle TS can / canResend: {"can":{"cancel":false,"move":false,"attendance":false},"canResend":[false,false]}
+OS ficha can: {"edit":false,"cancelFuture":false,"anonymize":false}
+OS agenda hoy canCreate / can: {"canCreate":false,"pros":[false,false],"can":[{"cancel":false,"move":false,"attendance":false}]}
+=== 5. can* del duenio y del profesional vs lo que acepta el servidor
+OA can TP2 (pasado): {"cancel":false,"move":false,"attendance":true}
+P1 can TP1 (propio pasado): {"cancel":false,"move":false,"attendance":true}
+P1 can T1 (propio futuro) / canResend: {"can":{"cancel":true,"move":false,"attendance":false},"canResend":["confirmacion:no_enviado:true","recordatorio:pendiente:false"]}
+OA can T1 (futuro): {"cancel":true,"move":true,"attendance":false}
+=== 6. Filas sin cambios tras los rechazos
+turnos cambiados: ["TP1"]
+notas escritas por los rechazos: 0
+estado de N1, N2, NS (deben seguir fallido): ["fallido","fallido","fallido"]
+=== Tabla
+OK    P1 GET detalle T1 (propio)                                     200 
+OK    P2 GET detalle T1 (ajeno)                                      403 FORBIDDEN
+OK    P2 cancel T1                                                   403 FORBIDDEN
+OK    P2 attendance TP1                                              403 FORBIDDEN
+OK    P2 move T1                                                     403 FORBIDDEN
+OK    P1 move T1 (propio; PP-8: no mueve)                            403 FORBIDDEN
+OK    P2 resend N1 (email de T1)                                     403 FORBIDDEN
+OK    P1 crear turno en agenda de P2                                 403 FORBIDDEN
+OK    P1 crear turno con client.id de cliente de P2                  404 NOT_FOUND
+OK    P1 agenda ?professionalId=P2                                   403 FORBIDDEN
+OK    P1 agenda sin filtro (D3, 7 dias)                              200 
+      P1 client-lookup q=Zzdos                                       200 -> []
+      P1 client-lookup q=zzdos                                       200 -> []
+      P1 client-lookup q=0000-8001                                   200 -> []
+      P1 client-lookup q=1100008001                                  200 -> []
+      P1 client-lookup q=+5491100008001                              200 -> []
+      P1 client-lookup q=Zz                                          200 -> ["Zzpasado Uno","Zzuno Seg"]
+      OA client-lookup q=Zzdos                                       200 -> ["Zzdos Seg"]
+      OA client-lookup q=zzdos                                       200 -> ["Zzdos Seg"]
+      OA client-lookup q=0000-8001                                   200 -> ["Zzdos Seg"]
+      OA client-lookup q=1100008001                                  200 -> ["Zzdos Seg"]
+      OA client-lookup q=+5491100008001                              200 -> ["Zzdos Seg"]
+      OA client-lookup q=Zz                                          200 -> ["Zzdos Seg","Zzpasado Dos","Zzpasado Uno","Zzuno Seg"]
+OK    P1 GET /clients                                                403 FORBIDDEN
+OK    P1 GET /clients/{cliente de T1, propio}                        403 FORBIDDEN
+OK    P1 PATCH /clients/{propio} nota                                403 FORBIDDEN
+OK    P1 cancel-future                                               403 FORBIDDEN
+OK    P1 anonymize                                                   403 FORBIDDEN
+OK    OB GET detalle T1                                              404 NOT_FOUND
+OK    OB cancel T1                                                   404 NOT_FOUND
+OK    OB move T1                                                     404 NOT_FOUND
+OK    OB attendance TP1                                              404 NOT_FOUND
+OK    OB resend N1                                                   404 NOT_FOUND
+OK    OB GET /clients/{cliente A}                                    404 NOT_FOUND
+OK    OB PATCH /clients/{cliente A}                                  404 NOT_FOUND
+OK    OB cancel-future cliente A                                     404 NOT_FOUND
+OK    OB cancel-future cliente propio + turno de A                   404 NOT_FOUND
+OK    OB anonymize cliente A (TP1)                                   404 NOT_FOUND
+OK    OB agenda ?professionalId=uno (de A)                           404 NOT_FOUND
+OK    OB crear turno con pro de A                                    404 NOT_FOUND
+OK    OB crear turno con servicio de A                               404 NOT_FOUND
+OK    OB crear turno con client.id de A                              404 NOT_FOUND
+OK    OS GET agenda                                                  200 
+OK    OS GET detalle TS                                              200 
+OK    OS GET ficha                                                   200 
+OK    OS crear turno                                                 403 READ_ONLY
+OK    OS cancel TS                                                   403 READ_ONLY
+OK    OS move TS                                                     403 READ_ONLY
+OK    OS attendance TSP                                              403 READ_ONLY
+OK    OS resend NS                                                   403 READ_ONLY
+OK    OS PATCH ficha                                                 403 READ_ONLY
+OK    OS cancel-future                                               403 READ_ONLY
+OK    OS anonymize                                                   403 READ_ONLY
+OK    PS crear turno                                                 403 READ_ONLY
+OK    PS cancel TS                                                   403 READ_ONLY
+FALLA PS move TS                                                     403 FORBIDDEN
+OK    PS attendance TSP                                              403 READ_ONLY
+OK    PS resend NS                                                   403 READ_ONLY
+FALLA PS PATCH ficha                                                 403 FORBIDDEN
+FALLA PS cancel-future                                               403 FORBIDDEN
+FALLA PS anonymize                                                   403 FORBIDDEN
+OK    P1 attendance TP1 antes de... (propio pasado, can=true)        200 
+OK    P1 attendance T1 (futuro, can=false)                           409 ACTION_NOT_ALLOWED
+OK    OA move TP2 (pasado, can.move=false)                           409 ACTION_NOT_ALLOWED
+OK    OA cancel TP2 (terminado, can.cancel=false)                    409 ACTION_NOT_ALLOWED
+
+## 2. Turno manual, carreras y version (t2-turnos.mjs, secciones 1 a 3)
+(La corrida se corto en la seccion 5 por un error del script: eligio un domingo sin horario. La seccion 4 de esta corrida tenia un chequeo de horarios mal escrito; las secciones 4 a 6 valen en la corrida t2b de abajo.)
+=== 1. Turno manual: saltear horario y bloqueos, por rol (D4=2026-12-31)
+P1 crea bloqueo propio 10-12: 201
+OA crea bloqueo sobre P1 14-16: 201
+OA crea bloqueo de todo el negocio 17-18: 201
+P1 sobre su bloqueo, sin confirmar: {"status":409,"code":"OVER_TIME_OFF","msg":"Ese horario está bloqueado. ¿Cargarlo igual?","canConfirm":true}
+P1 sobre su bloqueo, allowOverTimeOff: {"status":201}
+P1 sobre bloqueo del duenio, allowOverTimeOff: {"status":409,"code":"OVER_TIME_OFF","msg":"Ese horario está bloqueado.","canConfirm":false}
+P1 sobre bloqueo de todo el negocio, allowOverTimeOff: {"status":409,"code":"OVER_TIME_OFF","msg":"Ese horario está bloqueado.","canConfirm":false}
+OA sobre bloqueo (suyo) de P1, allowOverTimeOff: {"status":201}
+OA sobre bloqueo de P1 (creado por P1), allowOverTimeOff: {"status":201}
+P1 fuera de horario sin confirmar: {"status":409,"code":"OUTSIDE_WORKING_HOURS","msg":"Está fuera del horario de atención de Profesional Demo Uno. ¿Cargarlo igual?","canConfirm":true}
+P1 fuera de horario con allowOutsideHours: {"status":201}
+P1 superposicion con flags (no se puede forzar): {"status":409,"code":"SLOT_TAKEN","msg":"Ese horario se pisa con el turno de Cliente Seg, de 21:00 a 21:30. Elegí otro.","conflict":{"clientName":"Cliente Seg","startsAt":"2026-12-31T21:00:00.000-03:00","endsAt":"2026-12-31T21:30:00.000-03:00"}}
+OA dia pasado (PP-6): {"status":422,"code":"OUTSIDE_BOOKING_WINDOW","msg":"Se puede cargar desde hoy y hasta 365 días hacia adelante."}
+OA a 366 dias (PP-7): {"status":422,"code":"OUTSIDE_BOOKING_WINDOW","msg":"Se puede cargar desde hoy y hasta 365 días hacia adelante."}
+OA inicio no multiplo de 5: {"status":400,"code":"VALIDATION_ERROR","msg":"Revisá los datos ingresados."}
+OA con campos extra (source, priceCents, status): {"status":400,"code":"VALIDATION_ERROR","msg":"Revisá los datos ingresados."}
+OA nombre con caracter de control: {"status":400,"code":"VALIDATION_ERROR","msg":"Revisá los datos ingresados."}
+OA nombre con HTML (se guarda; se escapa al mostrar): {"status":201,"name":"<img src=x onerror=alert(1)>"}
+=== 2. Carreras: 6 reservas online + 6 turnos manuales al mismo hueco (2027-01-01 11:00, P2)
+resultados: ["online:409:SLOT_TAKEN","online:409:SLOT_TAKEN","online:409:SLOT_TAKEN","online:409:SLOT_TAKEN","online:409:SLOT_TAKEN","online:409:SLOT_TAKEN","panel:201:","panel:409:SLOT_TAKEN","panel:409:SLOT_TAKEN","panel:409:SLOT_TAKEN","panel:409:SLOT_TAKEN","panel:409:SLOT_TAKEN"]
+turnos activos en ese hueco: ["manual"]
+=== 3. version vieja (E8-05)
+OA mueve V: {"status":200}
+OA cancela V con la version vieja: {"status":409,"code":"APPOINTMENT_CHANGED","msg":"Este turno cambió mientras lo mirabas. Revisá los datos y probá de nuevo."}
+OA cancela V con version basura: {"status":409,"code":"APPOINTMENT_CHANGED","msg":"Este turno cambió mientras lo mirabas. Revisá los datos y probá de nuevo."}
+
+## 3. Cancelar por el negocio, mover (D-68, BE-2), carrera link/panel y reenviar (t2b-turnos.mjs)
+=== 4. cancelAppointment('negocio'): motivo, email, link e invalidacion
+hueco 18:00 ofrecido antes de cancelar: false
+OA cancela C: {"status":"cancelado_por_negocio","changed":true,"emailSent":true,"cancelledBy":"negocio","reason":"motivo-interno-SECRETO"}
+OA cancela C otra vez: {"status":200,"changed":false}
+hueco 18:00 ofrecido despues de cancelar: true
+link del cliente tras cancelar: {"status":200,"estado":"cancelado_por_negocio","actions":{"cancel":false,"reschedule":false}}
+emails de C: ["aviso_negocio_nueva:enviado","aviso_negocio_nueva:enviado","confirmacion:enviado","recordatorio:cancelado","cancelacion:enviado"]
+emails en el outbox para C (cantidad, alguno con el motivo): {"n":2,"motivo":false}
+P1 cancela T1 (propio): {"status":200,"changed":false}
+=== 5. Mover con D-68 y BE-2 (expectedStartsAt)
+cliente ve su turno: {"status":200,"startsAt":"2027-01-04T10:00:00.000-03:00"}
+OA mueve a 12:00: {"status":200,"changed":true,"emailSent":true}
+link viejo despues de mover (D-68): {"status":200,"startsAt":"2027-01-04T12:00:00.000-03:00"}
+manage_token del turno: [{"expires":"2027-01-11T15:30:00.000Z","revoked":null},{"expires":"2027-01-11T15:30:00.000Z","revoked":null},{"expires":"2027-01-11T15:30:00.000Z","revoked":null}]
+cliente reprograma sin expectedStartsAt: {"status":400,"code":"VALIDATION_ERROR","msg":"Revisá los datos ingresados."}
+cliente reprograma con la pantalla vieja (10:00): {"status":409,"code":"APPOINTMENT_CHANGED","msg":"Este turno cambió mientras lo mirabas. Revisá los datos y probá de nuevo."}
+horario en la base: 2027-01-04T15:00:00.000Z
+cliente reprograma con la pantalla nueva (12:00): {"status":200,"startsAt":"2027-01-04T15:00:00.000-03:00"}
+=== 5b. Carrera: el cliente cancela por link mientras el duenio mueve
+mover / cancelar por link: {"move":{"status":200},"cancel":{"status":200}}
+estado final y emails: {"status":"cancelado_por_cliente","startsAt":"2027-01-04T19:00:00.000Z","emails":["aviso_negocio_nueva:enviado","aviso_negocio_nueva:enviado","confirmacion:enviado","recordatorio:cancelado","reprogramacion:enviado","recordatorio:cancelado","aviso_negocio_cancelacion:enviado","aviso_negocio_cancelacion:enviado","cancelacion:enviado"]}
+=== 6. Reenviar: tope de 3 por turno, doble toque, D-54 y destinatario fijo
+reenviar un email ya enviado: {"status":200}
+reenviar con toEmail extra: {"status":400,"code":"VALIDATION_ERROR","msg":"Revisá los datos ingresados."}
+triple toque simultaneo: ["200:enviado","200:pendiente","200:pendiente"]
+contador resend del turno: [{"key":"resend:9a4ac27b-d7ab-442c-8523-77c3a8cb7039","count":1}]
+reenvio 2: {"status":200,"res":"enviado"}
+reenvio 3: {"status":200,"res":"enviado"}
+reenvio 4: {"status":429,"res":"RATE_LIMITED"}
+destinatario del email reenviado: {"to_email":"seg-e8-resend@example.com","status":"fallido"}
+reenvio con 10 emails ya enviados a esa direccion hoy (D-54): {"status":200,"res":"no_enviado","db":{"status":"cancelado","cancel_reason":"tope_destinatario"}}
+
+## 4. D-66: turno Vino en curso y No vino (t3-d66.mjs)
+(Primera corrida descartada: la reserva se pidio a las 01:25, fuera de la grilla de 10 min, y dio 422 por eso. Esta es la segunda.)
+preparacion (base propia): min_advance_min=0, slot_interval_min=10, horario domingo 00:00-23:50 para Profesional Demo Uno
+turno en curso (60 min) creado: {"status":201,"startsAt":"2026-12-27T01:05:00.000-03:00","endsAt":"2026-12-27T02:05:00.000-03:00"}
+P1 marca Vino: {"status":200,"estado":"asistio"}
+horarios ofrecidos que se pisan con el turno Vino: []
+reserva online encima del Vino (2026-12-27T01:20:00-03:00): {"status":409,"code":"SLOT_TAKEN"}
+turno manual encima del Vino: {"status":409,"code":"SLOT_TAKEN"}
+turnos que ocupan ese tramo: 1
+INSERT directo encima del Vino: 23P01 appointment_no_overlap
+OA marca No vino: {"status":200,"estado":"no_vino"}
+horarios ofrecidos en ese tramo tras No vino: ["01:20","01:30","01:40","01:50","02:00"]
+reserva online en el hueco liberado: {"status":201,"id":"d066ae88-73ad-499b-af38-437f9dfa4b68"}
+corregir No vino -> Vino con el hueco ocupado (04.4): {"status":409,"code":"SLOT_TAKEN","msg":"Ese horario ya tiene otro turno: no se puede cambiar la marca de este."}
+quitar la marca con el hueco ocupado: {"status":409,"code":"SLOT_TAKEN"}
+restriccion: EXCLUDE USING gist (professional_id WITH =, tstzrange(starts_at, occupied_until, '[)'::text) WITH &&) WHERE ((status = ANY (ARRAY['confirmado'::appointment_status, 'asistio'::appointment_status])))
+preparacion revertida: ok
+
+## 5. Clientes: busqueda, paginado, telefono duplicado y cancelacion en lote (t4-clientes.mjs)
+(Corrida final; la seccion 5 de este script fallo por un hueco ocupado y se repitio aparte como t5-anon.mjs.)
+=== 1. Busqueda: comodines e inyeccion
+alta Zz100%off Seg: {"status":200}
+alta Zz_under Seg: {"status":200}
+alta Zzback\slash Seg: {"status":200}
+alta Zzcomilla' Seg: {"status":200}
+alta Zzñandú Ágil: {"status":200}
+total de fichas visibles para OA (primera pagina): 26
+q="%": {"status":200,"names":["Zz100%off Seg"]}
+q="_": {"status":200,"names":["Zz_under Seg"]}
+q="\\": {"status":200,"names":["Zzback\\slash Seg"]}
+q="'": {"status":200,"names":["Zzcomilla' Seg"]}
+q="' OR '1'='1": {"status":200,"names":[]}
+q="%' OR 1=1 --": {"status":200,"names":[]}
+q="zz100%": {"status":200,"names":["Zz100%off Seg"]}
+q="ZZÑANDU": {"status":200,"names":["Zzñandú Ágil"]}
+q="agil": {"status":200,"names":["Zzñandú Ágil"]}
+q="\u0000": {"status":400,"code":"VALIDATION_ERROR"}
+q="aaaaaaaaaa...(81)": {"status":400,"code":"VALIDATION_ERROR"}
+q="1)--": {"status":200,"names":[]}
+q="(11) 0000-8801": {"status":200,"names":["Zz100%off Seg"]}
+q="8801": {"status":200,"names":["Zz100%off Seg"]}
+cursor=not-a-uuid: {"status":400}
+cursor=' or 1=1: {"status":400}
+cursor=00000000-0000-0000-0000-000000000000: {"status":200,"n":0}
+parametro extra: {"status":400,"code":"VALIDATION_ERROR","fields":{"extra":"Campo no permitido"}}
+=== 2. Paginado (60 fichas en demo-unas, de a 50, sin repetir ni saltear)
+paginas: {"p1":50,"p2":10,"next2":null,"unicos":60,"ordenado":true}
+OA con cursor = ficha de demo-unas: {"status":200,"n":0,"algunaDeB":false}
+=== 3. Edicion con telefono duplicado
+OA cambia telefono de T1 a +54 9 11 0000-8001 (ficha de T2 tiene +5491100008001): {"status":409,"code":"PHONE_TAKEN","otro":"f08aa89a-2810-4db6-9ae2-3e4cf526ee27"}
+OA cambia telefono de T1 a 011 15 0000-8001 (ficha de T2 tiene +5491100008001): {"status":409,"code":"PHONE_TAKEN","otro":"f08aa89a-2810-4db6-9ae2-3e4cf526ee27"}
+OA cambia telefono de T1 a 11 0000 8001 (ficha de T2 tiene +5491100008001): {"status":409,"code":"PHONE_TAKEN","otro":"f08aa89a-2810-4db6-9ae2-3e4cf526ee27"}
+OA cambia telefono de T1 a +54 11 0000-8001 (ficha de T2 tiene +5491100008001): {"status":409,"code":"PHONE_TAKEN","otro":"f08aa89a-2810-4db6-9ae2-3e4cf526ee27"}
+OA usa el telefono de una ficha de OTRO negocio (fichas separadas, 05.7): {"status":200,"phone":"+5491100008950"}
+dos fichas al mismo telefono a la vez: ["409:PHONE_TAKEN","200:ok"]
+nota de 501: {"status":400,"code":"VALIDATION_ERROR","fields":{"internalNote":"Demasiado grande: se esperaba que texto tuviera <=500 caracteres"}}
+PATCH con campos extra: {"status":400,"code":"VALIDATION_ERROR","fields":{"anonymizedAt":"Campo no permitido","businessId":"Campo no permitido"}}
+=== 4. Cancelar en lote: limites y emails
+turnos del lote: 4
+201 elementos: {"status":400,"code":"VALIDATION_ERROR","fields":{"appointments":"Demasiado grande: se esperaba que arreglo tuviera <=200 elementos"}}
+con un turno de otra ficha del mismo negocio: {"status":404,"code":"NOT_FOUND"}
+sin cambios: ["confirmado","confirmado"]
+lote: ok + version vieja + ya cancelado (desmarcado lot[2]): {"status":200,"body":{"requested":3,"cancelled":1,"skipped":[{"id":"dbe78928-edd6-42ba-b4de-9fcf8fe023db","reason":"changed"},{"id":"673e56ba-c7cb-4fe8-a80a-a906ecdb62dc","reason":"changed"}]}}
+estado y email de cancelacion por turno: ["cancelado_por_negocio:seg-e8-lote0@example.com:enviado","confirmado:-:-","confirmado:-:-","cancelado_por_cliente:-:-"]
+emails de cancelacion nuevos: 1
+pedidos 3..12 en la hora: ultimo: {"status":429,"code":"RATE_LIMITED"}
+contador: [{"count":11}]
+
+## 6. Anonimizar, D-67 (t5-anon.mjs)
+Antes de esta corrida se borraron por id los restos de una corrida interrumpida con el telefono 0000-8822 (cleanup8822.mjs): 1 ficha, 1 turno, 4 notification, 2 manage_token.
+=== 5. Anonimizar (D-67)
+anonimizar con turno futuro: {"status":409,"code":"HAS_FUTURE_APPOINTMENTS"}
+anonimizar sin confirm: {"status":400,"code":"VALIDATION_ERROR","fields":{"confirm":"Tenés que confirmar el borrado"}}
+cancelo el futuro con motivo: 200
+link antes de anonimizar: {"status":200,"tokens":3}
+emails antes: ["aviso_negocio_nueva:enviado","aviso_negocio_nueva:enviado","confirmacion:enviado","confirmacion:fallido","recordatorio:cancelado","cancelacion:enviado"]
+anonimizar y, a la vez, reserva con ese telefono: {"anon":{"status":200},"reserva":201}
+la reserva simultanea quedo en: otra ficha
+repetir: {"status":200,"at":"2026-12-27T01:18:05.473-03:00"}
+ficha: {"name":"Cliente eliminado","phone_e164":null,"phone_key":null,"email":null,"internal_note":null,"anon":true,"anonymized_by":"seg-e8-5f0dc895-2822-45e9-98f2-689e54bc59ae"}
+turnos: [{"client_name":"Cliente eliminado","client_email":null,"client_comment":null,"cancel_reason":null,"status":"asistio","price_cents":800000,"duration_min":30},{"client_name":"Cliente eliminado","client_email":null,"client_comment":null,"cancel_reason":null,"status":"cancelado_por_negocio","price_cents":800000,"duration_min":30}]
+notification: [{"kind":"confirmacion","status":"enviado","to_email":"","last_error":null,"cancel_reason":null},{"kind":"confirmacion","status":"fallido","to_email":"","last_error":null,"cancel_reason":null},{"kind":"recordatorio","status":"cancelado","to_email":"","last_error":null,"cancel_reason":"turno_cambiado"},{"kind":"cancelacion","status":"enviado","to_email":"","last_error":null,"cancel_reason":null},{"kind":"aviso_negocio_nueva","status":"enviado","to_email":"demo-barberia@example.com","last_error":null,"cancel_reason":null},{"kind":"aviso_negocio_nueva","status":"enviado","to_email":"seg-e8-p1@example.com","last_error":null,"cancel_reason":null}]
+manage_token: 0
+link viejo: {"status":404,"body":"{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Este link no es válido.\"}}"}
+link viejo, cancelar: 404
+busqueda Zzborrar: ["Zzborrar Persona"]
+busqueda 8823: ["Zzvuelve"]
+busqueda 0000-8823: ["Zzvuelve"]
+ficha por id: {"client":{"id":"b012ebe7-eb0b-48d8-85fe-7a5257d59794","name":"Cliente eliminado","phone":null,"email":null,"internalNote":null,"createdAt":"2026-12-27T01:18:04.693-03:00","anonymizedAt":"2026-12-27T01:18:05.473-03:00"},"counts":null,"upcoming":[],"history":[],"nextHistoryCursor":null,"can":{"edit":false,"cancelFuture":false,"anonymize":false}}
+detalle del turno pasado: {"client":{"id":"b012ebe7-eb0b-48d8-85fe-7a5257d59794","name":"Cliente eliminado","phone":null,"email":null,"comment":null,"anonymizedAt":"2026-12-27T01:18:05.473-03:00","fileName":null},"notifications":[{"id":"ebcd0b41-460d-4f07-b28a-21fbb4305b91","kind":"confirmacion","status":"no_enviado","at":"2026-12-27T01:18:04.920-03:00","canResend":false}],"can":{"cancel":false,"move":false,"attendance":true}}
+PATCH sobre la ficha anonimizada: {"status":409,"code":"ACTION_NOT_ALLOWED"}
+cancel-future sobre la anonimizada: {"status":429,"body":{"error":{"code":"RATE_LIMITED","message":"Demasiados intentos, probá de nuevo en un rato."}}}
+turno manual con client.id anonimizado: {"status":404,"code":"NOT_FOUND"}
+reserva nueva con ese telefono: {"status":201,"nuevaFicha":true}
+app_rate_limit con el telefono o email en la clave: 0
+admin_audit_log: 0
+
+## Busqueda de los datos borrados en toda la base (pg_dump --data-only de beni_seg_e8) y en el log del servidor
+bytes del volcado: 188070
+seg-e8-borrar@example.com: volcado=0 logs=0
+Zzborrar Persona: volcado=0 logs=0
+comentario-PII-borrar: volcado=0 logs=0
+motivo-PII-borrar: volcado=0 logs=0
+nota-PII-borrar: volcado=0 logs=0
+1100008823: volcado=1 logs=0
+Filas con 1100008823 (son las fichas NUEVAS creadas al volver a reservar con ese telefono, 08.6):
+12f50f31-3511-4503-b0b5-c26a5d99fece Zzvuelve +5491100008823
+
+## Log completo del servidor (dos arranques)
+--- arranque 1 (sin stub HIBP)
+▲ Next.js 16.5.3
+- Local:         http://127.0.0.1:3120
+- Network:       http://127.0.0.1:3120
+✓ Ready in 294ms
+✓ Running next.config.ts took 58ms
+--- arranque 2 (con stub HIBP, para las E2E)
+▲ Next.js 16.5.3
+- Local:         http://127.0.0.1:3120
+- Network:       http://127.0.0.1:3120
+✓ Ready in 281ms
+✓ Running next.config.ts took 51ms
+[api] error no previsto | Error: aborted
+    at abortIncoming (node:_http_server:921:17)
+    at socketOnClose (node:_http_server:914:3)
+    at Socket.emit (node:events:526:24)
+    at TCP.<anonymous> (node:net:362:12)
+Conteos de datos personales en los logs:
+@example.com: 0
++549: 0
+Zz: 0
+SECRETO: 0
+coment: 0
+nota-: 0
+otpauth: 0
+gestion/: 0
+
+## 7. DIR-07: retencion con sus bordes (t6-retencion.mjs)
+turnos usados: {"terminado":true,"futuro":true,"enCurso":true}
+cron sin Authorization: 401
+cron con secreto equivocado: 401
+cron con secreto: {"status":200,"body":"{\"sessionsDeleted\":0,\"sessionsCleared\":0}"}
+N-a 6m+1d enviado, turno terminado (se borra): borrada
+N-b 6m-1d enviado, turno terminado (se conserva): queda
+N-c 6m+1d enviado, turno FUTURO (se conserva): queda
+N-d 6m+1d fallido, turno terminado (se borra): borrada
+N-e 6m+1d cancelado, sin turno (se borra): borrada
+N-f 6m+1d PENDIENTE, turno terminado (se conserva): queda
+N-g 2 anios enviado, turno EN CURSO (se conserva): queda
+N-h 6m+1d enviado sin turno (se borra): borrada
+A-a descartado resuelto hace 6m+1d (se borra): borrado
+A-b descartado resuelto hace 6m-1d (se conserva): queda
+A-c invitado resuelto hace 2 anios (se conserva): queda
+admin_audit_log antes / despues: [0,0]
+los turnos siguen existiendo: 2
+filas de prueba restantes borradas por id: ok
+
+## 8. CSRF en las acciones nuevas y turno manual como envio de emails (t8-csrf-emails.mjs, t9.mjs)
+=== 1. CSRF en acciones nuevas del panel (Origin y Content-Type)
+POST /api/v1/panel/appointments: {"sinOrigin":"403:FORBIDDEN","originAjeno":"403:FORBIDDEN","textPlain":"415:UNSUPPORTED_MEDIA_TYPE","form":"415:UNSUPPORTED_MEDIA_TYPE"}
+POST /api/v1/panel/appointments/{id}/cancel: {"sinOrigin":"403:FORBIDDEN","originAjeno":"403:FORBIDDEN","textPlain":"415:UNSUPPORTED_MEDIA_TYPE","form":"415:UNSUPPORTED_MEDIA_TYPE"}
+POST /api/v1/panel/appointments/{id}/move: {"sinOrigin":"403:FORBIDDEN","originAjeno":"403:FORBIDDEN","textPlain":"415:UNSUPPORTED_MEDIA_TYPE","form":"415:UNSUPPORTED_MEDIA_TYPE"}
+PATCH /api/v1/panel/clients/{id}: {"sinOrigin":"403:FORBIDDEN","originAjeno":"403:FORBIDDEN","textPlain":"415:UNSUPPORTED_MEDIA_TYPE","form":"415:UNSUPPORTED_MEDIA_TYPE"}
+POST /api/v1/panel/clients/{id}/anonymize: {"sinOrigin":"403:FORBIDDEN","originAjeno":"403:FORBIDDEN","textPlain":"415:UNSUPPORTED_MEDIA_TYPE","form":"415:UNSUPPORTED_MEDIA_TYPE"}
+POST /api/v1/panel/notifications/{id}/resend: {"sinOrigin":"403:FORBIDDEN","originAjeno":"403:FORBIDDEN","textPlain":"415:UNSUPPORTED_MEDIA_TYPE","form":"415:UNSUPPORTED_MEDIA_TYPE"}
+T2 y su ficha sin cambios: {"status":"confirmado","nota":null,"anon":null}
+=== 2. Turno manual como envio de emails a direcciones arbitrarias (sin limite de altas)
+altas: 201,201,201,201,201,201,201,201,201,201,201,201,201,201,201
+emailSent: true,true,true,true,true,true,true,true,true,true,true,true,true,true,true
+segundos: 2.4
+confirmaciones enviadas a 15 direcciones distintas: 15
+
+(t9.mjs; esta es su segunda corrida, por eso el alta responde 200 = reintento del mismo pedido, 02.12. La primera dio 201 con gestion:false.)
+alta manual: respuesta con link de gestion o token: {"status":200,"gestion":false}
+detalle (profesional): link de gestion o token: false
+agenda: link de gestion o token: false
