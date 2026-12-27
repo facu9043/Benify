@@ -6,3 +6,4 @@ export * from "./booking";
 export * from "./billing";
 export * from "./security";
 export * from "./owners";
+export * from "./notices";

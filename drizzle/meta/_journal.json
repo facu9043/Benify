@@ -92,6 +92,20 @@
       "when": 1798337048440,
       "tag": "0012_no_vino_libera_el_horario",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798394763467,
+      "tag": "0013_campanita",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798394800503,
+      "tag": "0014_redaccion_auditoria",
+      "breakpoints": true
     }
   ]
 }
