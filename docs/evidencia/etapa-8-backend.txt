@@ -153,3 +153,29 @@ Cache-Control: no-store
 ## control: GET get-session (fuera de two-factor, sin cambios)
 HTTP/1.1 200 OK
 cache-control: no-store
+
+## Búsqueda de clientes con ñ y tildes, y QA8-P1 (2026-12-27)
+-- npm run lint: exit 0
+-- npm run typecheck: exit 0
+-- npm test: exit 0
+ Test Files  23 passed (23)
+      Tests  301 passed (301)
+-- npm run test:db: exit 0
+ Test Files  21 passed (21)
+      Tests  601 passed (601)
+-- npm run build: exit 0
+✓ Compiled successfully
+✓ Generating static pages (50/50)
+
+# Clave de búsqueda sobre 2000 nombres generados (explain analyze, base local; no incluye HTTP ni la consulta real sobre client)
+ Function Scan on generate_series g  (actual time=0.434..12.637 rows=2000 loops=1)
+ Execution Time: 12.764 ms
+
+# QA8-P1: 5 proyectos compose nuevos (beni-be-hc1..5, puerto 5438), cada uno con volumen nuevo
+# Por cada uno: docker compose up -d --wait db ; npm run db:migrate ; docker compose stop db
+intento 1: up=0  Migraciones aplicadas  stop=0
+intento 2: up=0  Migraciones aplicadas  stop=0
+intento 3: up=0  Migraciones aplicadas  stop=0
+intento 4: up=0  Migraciones aplicadas  stop=0
+intento 5: up=0  Migraciones aplicadas  stop=0
+# Referencia previa (QA, healthcheck anterior): 57P03 en 3 de 5 intentos. No repetí ese control.
