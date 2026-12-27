@@ -328,7 +328,7 @@ function VerTurno({
           {c.name}
           {c.fileName ? <span className="t-muted block text-body">En la ficha: {c.fileName}</span> : null}
           {isOwner ? (
-            <Link className="enlace-dato text-body" href={`/panel/clientes/${c.id}`}>
+            <Link className="enlace-dato flex w-fit text-body" href={`/panel/clientes/${c.id}`}>
               Ver ficha del cliente
             </Link>
           ) : null}

@@ -684,7 +684,8 @@
   .grilla__ahora { align-self: start; height: 0; border-top: 2px solid var(--color-ink); position: relative; z-index: 2; pointer-events: none; }
   .grilla__ahora::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-ink); }
   .grilla--semana .turno { padding: 6px 8px 6px 10px; border-left-width: 3px; }
-  .grilla--semana .turno__marcas .badge { white-space: normal; padding-inline: 6px; }
+  /* QA8-06: en columnas angostas toda etiqueta (estado y marcas) envuelve dentro de la tarjeta. */
+  .grilla--semana .turno .badge { white-space: normal; padding-inline: 6px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 
   /* Hoja de detalle: abajo en el celular, panel lateral en escritorio. */
   .hoja {

@@ -761,3 +761,112 @@ test("BE-2: la gestión manda expectedStartsAt y, si el turno cambió, avisa y v
     await revisar(page, "agenda-gestion-cambiado", info);
   });
 });
+
+/** El día elegido de la tira del celular entra entero en lo visible de la tira. */
+async function diaElegidoVisible(page: Page, dia: string) {
+  const tira = page.getByRole("navigation", { name: "Días de la semana" });
+  const elegido = tira.locator('a[aria-current="date"]');
+  await expect(elegido).toHaveAttribute("href", new RegExp(`dia=${dia}`));
+  await expect
+    .poll(async () => {
+      const [t, e] = await Promise.all([tira.boundingBox(), elegido.boundingBox()]);
+      return !!t && !!e && e.x >= t.x - 0.5 && e.x + e.width <= t.x + t.width + 0.5;
+    }, { message: `el ${dia} queda fuera de la tira` })
+    .toBe(true);
+}
+
+test("tira de días (celular): el día elegido queda visible al cargar y al cambiar de día", async ({ browser, baseURL }, info) => {
+  test.skip(!esMovil(info), "La tira de días es del celular");
+  const n = await negocio(browser, baseURL!, info);
+  const page = n.dueno.page;
+  const hoy = diaAR(0);
+  const lunes = (() => {
+    const semana = new Date(`${hoy}T12:00:00Z`).getUTCDay();
+    return diaFmt.format(new Date(Date.parse(`${hoy}T12:00:00Z`) - ((semana + 6) % 7) * 86_400_000));
+  })();
+  const sumar = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const domingo = sumar(lunes, 6);
+
+  await aAgenda(page, `dia=${domingo}`);
+  await diaElegidoVisible(page, domingo);
+  await page.reload();
+  await expect(page.locator("[data-agenda-lista]")).toBeVisible();
+  await diaElegidoVisible(page, domingo);
+
+  await aAgenda(page, `dia=${lunes}`);
+  await diaElegidoVisible(page, lunes);
+  for (let i = 1; i <= 7; i += 1) {
+    await page.getByRole("button", { name: "Día siguiente" }).click();
+    await expect(page).toHaveURL(new RegExp(`dia=${sumar(lunes, i)}`));
+    await diaElegidoVisible(page, sumar(lunes, i));
+  }
+  for (let i = 6; i >= 4; i -= 1) {
+    await page.getByRole("button", { name: "Día anterior" }).click();
+    await diaElegidoVisible(page, sumar(lunes, i));
+  }
+  await page.getByRole("navigation", { name: "Días de la semana" }).locator("a").first().click();
+  await diaElegidoVisible(page, lunes);
+});
+
+test("QA8-06: en la semana de escritorio ninguna etiqueta se sale de su tarjeta (1024, 1280 y 1440)", async ({ browser, baseURL }, info) => {
+  test.skip(esMovil(info), "La grilla de la semana es de escritorio");
+  test.setTimeout(180_000);
+  const n = await negocio(browser, baseURL!, info, "-qa806");
+  const page = n.dueno.page;
+  const dia = diaAR(2);
+  const confirmado = await cargar(n, { servicio: 5, pro: 0, dia, hora: "10:00", nombre: `Confirmada ${MARCA}` });
+  const cancelado = await cargar(n, { servicio: 5, pro: 0, dia, hora: "11:00", nombre: `Cancelada ${MARCA}` });
+  const fuera = await cargar(n, { servicio: 5, pro: 0, dia, hora: "20:00", nombre: `Tarde ${MARCA}` });
+  const c = await n.dueno.post(`/api/v1/panel/appointments/${cancelado.id}/cancel`, { version: cancelado.version, reason: null });
+  expect(c.status, JSON.stringify(c.json)).toBe(200);
+
+  for (const ancho of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await aAgenda(page, `dia=${dia}&vista=semana`);
+    const semana = page.locator(".grilla--semana");
+    await expect(semana.locator(`[data-turno="${cancelado.id}"]`).getByText("Cancelado por el negocio")).toBeVisible();
+    await expect(semana.locator(`[data-turno="${confirmado.id}"]`).getByText("Confirmado")).toBeVisible();
+    await expect(semana.locator(`[data-turno="${fuera.id}"]`).getByText("Fuera de horario")).toBeVisible();
+    const desbordes = await semana.evaluate((grilla) => {
+      const out: string[] = [];
+      for (const turno of grilla.querySelectorAll<HTMLElement>(".turno")) {
+        const t = turno.getBoundingClientRect();
+        for (const badge of turno.querySelectorAll<HTMLElement>(".badge")) {
+          const b = badge.getBoundingClientRect();
+          if (b.left < t.left - 0.5 || b.right > t.right + 0.5 || badge.scrollWidth > badge.clientWidth + 1) {
+            out.push(`"${badge.textContent?.trim()}" ${Math.round(b.left)}-${Math.round(b.right)} fuera de ${Math.round(t.left)}-${Math.round(t.right)}`);
+          }
+        }
+      }
+      return out;
+    });
+    expect(desbordes, `semana a ${ancho} px`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test("detalle del turno: 'Ver ficha del cliente' va en su propio renglón, separado del nombre", async ({ browser, baseURL }, info) => {
+  const n = await negocio(browser, baseURL!, info);
+  const page = n.dueno.page;
+  const dia = diaAR(4);
+  const t = await cargar(n, { servicio: 5, pro: 0, dia, hora: "12:00", nombre: `Ficha ${MARCA}` });
+  for (const ancho of esMovil(info) ? [390] : [1280]) {
+    await page.setViewportSize({ width: ancho, height: esMovil(info) ? 844 : 800 });
+    await aAgenda(page, `dia=${dia}`);
+    const hoja = await abrirDetalle(page, t.id);
+    const enlace = hoja.getByRole("link", { name: "Ver ficha del cliente" });
+    await expect(enlace).toBeVisible();
+    const separacion = await enlace.evaluate((link) => {
+      const valor = link.closest(".dato__val")!;
+      const nombre = document.createRange();
+      nombre.selectNodeContents(valor.firstChild!);
+      const n = nombre.getBoundingClientRect();
+      const l = link.getBoundingClientRect();
+      return { arriba: l.top - n.bottom, mismaFila: l.top < n.bottom && l.left < n.right + 8 };
+    });
+    expect(separacion.mismaFila, `a ${ancho} px el enlace sigue pegado al nombre`).toBe(false);
+    expect(separacion.arriba).toBeGreaterThanOrEqual(0);
+    await hoja.getByRole("button", { name: "Cerrar" }).click();
+  }
+  await page.setViewportSize(esMovil(info) ? { width: 375, height: 812 } : { width: 1280, height: 800 });
+});

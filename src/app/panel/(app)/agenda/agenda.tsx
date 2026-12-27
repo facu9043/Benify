@@ -3,7 +3,7 @@
 import { CalendarX2, ChevronLeft, ChevronRight, Lock, Plus, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useRef, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import type { AgendaAppointmentDto, AgendaDto } from "@/contracts/agenda";
 import {
   aHora,
@@ -543,22 +543,7 @@ function VistaDia({
         )}
       </p>
 
-      <nav className="tira-dias solo-movil" aria-label="Días de la semana">
-        {Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i)).map((d) => (
-          <Link
-            key={d}
-            href={hrefAgenda({ ...params, dia: d, turno: null })}
-            replace
-            scroll={false}
-            aria-current={d === dia ? "date" : undefined}
-            title={capital(diaLargo(d))}
-            className={d === hoy ? "hoy" : undefined}
-          >
-            <span className="sem">{diaSemanaCorto(d)}</span> <span className="num-dia">{Number(d.slice(8))}</span>
-            {d === hoy ? <span className="sr-only">, hoy</span> : null}
-          </Link>
-        ))}
-      </nav>
+      <TiraDias lunes={lunes} dia={dia} hoy={hoy} params={params} />
 
       <div className="solo-escritorio">
         {enGrilla.length === 0 ? (
@@ -658,6 +643,39 @@ function VistaDia({
         </section>
       ) : null}
     </>
+  );
+}
+
+/** Días deslizables del celular: el día elegido queda siempre a la vista, al cargar y al cambiarlo. */
+function TiraDias({ lunes, dia, hoy, params }: { lunes: string; dia: string; hoy: string; params: ParamsAgenda }) {
+  const tira = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const nav = tira.current;
+    const elegido = nav?.querySelector<HTMLElement>('[aria-current="date"]');
+    if (!nav || !elegido || nav.clientWidth === 0) return;
+    const inicio = elegido.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    if (inicio >= nav.scrollLeft && inicio + elegido.offsetWidth <= nav.scrollLeft + nav.clientWidth) return;
+    nav.scrollLeft = inicio - (nav.clientWidth - elegido.offsetWidth) / 2;
+  }, [dia]);
+
+  return (
+    <nav ref={tira} className="tira-dias solo-movil" aria-label="Días de la semana">
+      {Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i)).map((d) => (
+        <Link
+          key={d}
+          href={hrefAgenda({ ...params, dia: d, turno: null })}
+          replace
+          scroll={false}
+          aria-current={d === dia ? "date" : undefined}
+          title={capital(diaLargo(d))}
+          className={d === hoy ? "hoy" : undefined}
+        >
+          <span className="sem">{diaSemanaCorto(d)}</span> <span className="num-dia">{Number(d.slice(8))}</span>
+          {d === hoy ? <span className="sr-only">, hoy</span> : null}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
