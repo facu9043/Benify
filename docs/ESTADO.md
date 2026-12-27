@@ -3,8 +3,10 @@
 Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en git (`docs/ESTADO.md` en `b6c8dc3`).
 
 ## Paso actual
-**Etapa 9 (panel de super-admin sin pagos) construida y entregada al Director.** Rama `etapa-9/super-admin` (desde main `34d83ab`) en el worktree `BENi-wt-backend`. Sin merge. Sin migraciones nuevas. Sigue D-71: la ronda única de Seguridad y QA es lo próximo, cuando el Director lo indique.
-- La PC del Director corre la etapa 8 en 3100/5435: no tocar.
+**Revisión v1** (DIR-15), rama `revision/v1` desde main `d3b1b30`, worktree `BENi-wt-backend`.
+- Fase 1 (construir): campanita del dueño, redacción de auditoría (DIR-14) y plural en Suspender. Contrato `docs/api/revision-v1-fase-1.md`. En curso: Backend.
+- Fase 2 (pendiente): Seguridad audita toda la v1 + lista de abajo; QA regresión completa (incluye Firefox y WebKit de Playwright) y la guía entera; una ronda general de correcciones; `docs/ANTES-DE-PUBLICAR.md`.
+- La PC del Director corre la etapa 9 en 3100/5435: no tocar.
 
 ## Para la revisión final (D-71)
 **No se publica ni se cargan datos reales de clientes antes de esta revisión.**
