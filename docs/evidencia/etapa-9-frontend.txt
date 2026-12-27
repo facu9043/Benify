@@ -1,0 +1,288 @@
+Etapa 9 - Frontend (super-admin sin cobros + 4 correcciones de etapa 8)
+Rama etapa-9/super-admin. Fecha 2026-12-27. Windows 11, Chromium de Playwright.
+Base: contenedor beni-wt-db-1 (5433), base beni con todas las migraciones.
+
+=== 1. Suite frontend completa: npx playwright test -c playwright.frontend.config.ts
+    (build de producción + next start en 3111; proyectos escritorio-1280 y movil-375)
+  8 skipped
+  108 passed (8.9m)
+exit 0
+    Las 8 omitidas están marcadas así en el código: en movil-375, cuenta.spec.ts (3) y siguiente.spec.ts (3), que corren
+    solo en escritorio, y QA8-06 (solo escritorio); en escritorio-1280, la tira de días (solo celular).
+
+    Esta corrida fue antes de 1eb9e67 (paso a 360 px y espera de la ficha); la versión nueva de admin-negocios.spec.ts
+    corre en la suite 2 (después de 1eb9e67) y en la corrida 3.
+
+=== 2. Suite completa npm run test:e2e (playwright.config.ts: escritorio, movil-pixel, movil-iphone)
+    El puerto 3130 del config compartido no está en mi rango: se corrió con un config temporal
+    (importa playwright.config y solo cambia el puerto a 3113; borrado después) y
+    E2E_DATABASE_URL=postgres://beni_app:...@localhost:5433/beni, porque beni_qa está sin migrar
+    (primer intento: 'column "can_own_business" of relation "user" does not exist').
+  196 skipped
+  428 passed (24.1m)
+exit 0
+
+=== 3. admin-negocios.spec.ts con CAPTURAS=1 contra next start en 3112 (build de producción)
+  ok 1 [escritorio-1280] listado: 27 negocios, filtros con cantidad, orden, páginas, búsqueda con tildes, estados vacíos y error (8.1s)
+  ok 2 [escritorio-1280] detalle, extender (con 409), suspender, reactivar y auditoría, con la página pública y el panel del dueño (15.0s)
+  ok 3 [movil-375] listado ... (10.2s)
+  ok 4 [movil-375] detalle ... (21.2s)
+  4 passed (57.4s)
+  Inestable antes del arreglo (commit 1eb9e67): en movil-375 el 'volver' a veces corría antes de que
+  la ficha terminara de navegar (goBack sin entrada previa en el historial). Después: 3/3 pasadas seguidas.
+
+=== 4. Correcciones de etapa 8: prueba en rojo con los arreglos revertidos (agenda.spec.ts)
+  tira de días (celular): falla 'el 2026-12-27 queda fuera de la tira'
+  QA8-06: falla en 'semana a 1024 px' (etiqueta fuera de la tarjeta)
+  Ver ficha del cliente: falla 'a 1280/390 px el enlace sigue pegado al nombre'
+  Con los arreglos (commit 3c2e7a1) las tres pasan; también dentro de las suites 1 y 2.
+
+=== 5. npm run lint
+> beni@0.1.0 lint
+> eslint
+lint exit 0
+
+=== 6. npm run typecheck
+Generating route types...
+✓ Types generated successfully
+typecheck exit 0
+
+=== 7. npm test
+ Test Files  24 passed (24)
+      Tests  337 passed (337)
+test exit 0
+
+=== 8. npm run build
+✓ Compiled successfully in 1997ms
+├ ○ /admin/auditoria
+├ ○ /admin/negocios
+├   /admin/negocios/[id]
+│ └ ◐ /admin/negocios/[id]
+build exit 0
+
+=== 9. Recorrido de docs/PROBAR-EN-TU-PC.md en un clon limpio
+  git clone --branch etapa-9/super-admin <worktree> (carpeta temporal, sin enlazar node_modules); npm ci (424 paquetes).
+  .env: COMPOSE_PROJECT_NAME=beni-fe-guia, DB_PORT=5436, DB_TEST_PORT=5437 (no 5435).
+  .env.local copiado de .env.example con puertos 5436/5437, BETTER_AUTH_URL=http://127.0.0.1:3115 y secretos nuevos.
+  npm run db:up -> 'Container beni-fe-guia-db-1 Healthy'; npm run db:migrate -> 'Migraciones aplicadas';
+  npm run db:seed -> 'plan BENi creado / demo-barberia: creado / demo-unas: creado / demo-pestanas: creado'.
+  npm run dev -- -p 3115 -> Next 16.5.3 Ready en http://127.0.0.1:3115 (ver nota de puertos abajo).
+  npm run admin:crear NO se pudo correr: pide terminal interactiva (process.stdin.isTTY); el usuario se creó
+  con createAccount de tests/e2e/support (mismo camino que las pruebas). Los pasos de pantalla se hicieron
+  con Playwright siguiendo la guía al pie de la letra; servicio y horario del amigo por la API con su sesión.
+  Salida (1 passed, 24.5s; base vacía recién creada):
+[guia] usuario de administración creado en la base (admin:crear no corre sin terminal interactiva)
+[guia] 2FA: QR visible, clave debajo, código aceptado, códigos de respaldo y entrada a Pedidos de acceso
+[guia] /no-existe muestra 'No encontramos este negocio'
+[guia] demo-barberia abre
+[guia] Solicitar acceso enviado
+[guia] Invitar desde Pedidos de acceso
+[guia] npm run ultimo-link -- amigo@example.com: devolvió una línea http:// (/invitacion-negocio/…)
+[guia] cuenta del amigo y alta del negocio por pantalla
+[guia] servicio y horario del amigo cargados (por la API con su sesión)
+[guia] página pública del amigo toma reservas
+[guia] Negocios: 4 (3 de demo con 'Sin dueño' y el del amigo)
+[guia] buscador con DEMO (3), filtros con cantidad y orden
+[guia] ficha del amigo con sus 5 bloques; 'Negocios' vuelve con filtro y orden
+[guia] Extender gratis 10 días: vista previa, 'Listo: ahora vence el …' e Historial
+[guia] Suspender: página pública sin reservas y sin el motivo; panel del amigo con 'Tu negocio está suspendido'
+[guia] Reactivar: vuelve a ofrecer turnos y el panel del amigo vuelve a la normalidad
+[guia] Auditoría: 3 movimientos del negocio, filtro Tipo, Borrar filtros e Intentos denegados
+  ok 1 [escritorio] › tests\e2e\guia\recorrido.spec.ts:13:1 › recorrido de docs/PROBAR-EN-TU-PC.md (23.6s)
+  1 passed (24.5s)
+  Primer intento: falló en el alta del amigo porque el script no cargó WhatsApp ni teléfono
+  ('Cargá un teléfono o WhatsApp de contacto'); es un error del script, no de la guía. Se agregó y se repitió
+  desde una base nueva (docker compose down -v + db:up + migrate + seed).
+  Notas de la guía encontradas en el recorrido y ya corregidas en 196f534: el ejemplo del buscador ahora usa DEMO
+  (los negocios demo se llaman 'Barberia Demo', 'Unas Demo', 'Pestanas Demo', sin tildes).
+  Nota de puertos: 'npm run dev' tiene -p 3100 fijo; 'npm run dev -- -p 3115' funciona porque el último -p gana.
+  Al final: dev de 3115 parado, docker compose down -v del proyecto beni-fe-guia y clon borrado.
+
+--- script del recorrido (tests/e2e/guia/recorrido.spec.ts del clon) ---
+import { execSync } from "node:child_process";
+import { expect, test } from "@playwright/test";
+import { openSql } from "../support/db";
+import { createAccount, totpFromUri } from "../support/owners";
+
+const CLAVE = "clave-guia-local-2026";
+const ADMIN = "director-guia@example.com";
+const AMIGO = "amigo@example.com";
+const log = (paso: string) => console.log(`[guia] ${paso}`);
+
+test.describe.configure({ mode: "serial" });
+
+test("recorrido de docs/PROBAR-EN-TU-PC.md", async ({ browser }, info) => {
+  test.skip(info.project.name !== "escritorio", "El recorrido completo se hace una vez; el celular recorre el panel después");
+  const sql = openSql();
+  // admin:crear necesita una terminal interactiva: el usuario se crea igual que en las pruebas (base, por id).
+  await createAccount(sql, { email: ADMIN, name: "Director Guía", password: CLAVE, isSuperAdmin: true, canOwnBusiness: false });
+  log("usuario de administración creado en la base (admin:crear no corre sin terminal interactiva)");
+
+  const admin = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "es-AR" });
+  const p = await admin.newPage();
+  await p.goto("/ingresar");
+  await p.getByLabel("Email").fill(ADMIN);
+  await p.getByLabel("Contraseña", { exact: true }).fill(CLAVE);
+  await p.getByRole("button", { name: "Ingresar", exact: true }).click();
+  await expect(p.getByRole("heading", { name: "Configurá la verificación en dos pasos" })).toBeVisible();
+  await p.getByLabel("Tu contraseña").fill(CLAVE);
+  await p.getByRole("button", { name: "Continuar" }).click();
+  await expect(p.getByRole("img", { name: "Código QR para agregar BENi a tu app de autenticación" })).toBeVisible();
+  const secreto = (await p.locator(".clave-totp").textContent())!.replace(/\s/g, "");
+  await p.getByLabel("Código de 6 números que muestra la app").fill(totpFromUri(`otpauth://totp/BENi?secret=${secreto}`));
+  await p.getByRole("button", { name: "Verificar y activar" }).click();
+  await expect(p.getByRole("heading", { name: "Guardá tus códigos de respaldo" })).toBeVisible();
+  await p.getByRole("button", { name: "Ya los guardé, entrar" }).click();
+  await expect(p.getByRole("heading", { name: "Pedidos de acceso", level: 1 })).toBeVisible();
+  log("2FA: QR visible, clave debajo, código aceptado, códigos de respaldo y entrada a Pedidos de acceso");
+
+  const amigoCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "es-AR" });
+  const a = await amigoCtx.newPage();
+  await a.goto("/no-existe");
+  await expect(a.getByRole("heading", { name: "No encontramos este negocio" })).toBeVisible();
+  log("/no-existe muestra 'No encontramos este negocio'");
+  await a.goto("/demo-barberia");
+  await expect(a.getByRole("heading", { level: 1 })).toBeVisible();
+  log("demo-barberia abre");
+
+  await a.goto("/registro");
+  await expect(a.getByRole("heading", { name: "Solicitar acceso", level: 1 })).toBeVisible();
+  await a.getByLabel("Nombre y apellido").fill("Amigo Barbero");
+  await a.getByLabel("Email").fill(AMIGO);
+  await a.getByLabel("Nombre del negocio").fill("Barbería del Amigo");
+  await a.getByRole("radio", { name: "Barbería" }).check({ force: true });
+  await a.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(a.getByText(/Recibimos tu pedido/)).toBeVisible();
+  log("Solicitar acceso enviado");
+
+  await p.reload();
+  const fila = p.locator(".fila-admin", { hasText: AMIGO });
+  await fila.getByRole("button", { name: /^Invitar/ }).click();
+  await p.getByRole("dialog", { name: "Invitar a BENi" }).getByRole("button", { name: "Enviar invitación" }).click();
+  await expect(p.getByText(`Invitación enviada a ${AMIGO}.`)).toBeVisible();
+  log("Invitar desde Pedidos de acceso");
+
+  const salida = execSync(`npm run ultimo-link -- ${AMIGO}`, { encoding: "utf8" });
+  const link = salida.split(/\r?\n/).find((l) => l.trim().startsWith("http://"))!.trim();
+  log(`npm run ultimo-link -- ${AMIGO}: devolvió una línea http:// (${new URL(link).pathname.slice(0, 20)}…)`);
+  await a.goto(link);
+  await a.getByRole("button", { name: "Continuar" }).click();
+  await a.getByLabel("Elegí una contraseña").fill(CLAVE);
+  await a.getByLabel("Repetí la contraseña").fill(CLAVE);
+  await a.getByRole("button", { name: "Activar mi cuenta" }).click();
+  await expect(a).toHaveURL(/\/panel\/alta$/);
+  await a.getByLabel("Dirección de tu página").fill("barberia-del-amigo");
+  await expect(a.getByText("barberia-del-amigo está libre.")).toBeVisible();
+  await a.getByLabel("WhatsApp").fill("11 5555-0000");
+  await a.getByRole("button", { name: "Crear mi negocio" }).click();
+  await expect(a).toHaveURL(/\/panel\/agenda/);
+  log("cuenta del amigo y alta del negocio por pantalla");
+
+  // Servicio y horario: los pasos de etapas anteriores, por la API con la sesión del amigo.
+  const api = (method: string, path: string, body: unknown) =>
+    a.evaluate(async ({ method, path, body }) => {
+      const r = await fetch(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      return { status: r.status, json: await r.json().catch(() => null) };
+    }, { method, path, body });
+  const pros = await a.evaluate(async () => (await (await fetch("/api/v1/panel/professionals")).json()) as { id: string }[]);
+  const weekly = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "09:00", end: "19:00" }));
+  expect((await api("PUT", `/api/v1/panel/professionals/${pros[0]!.id}/schedule`, { weekly })).status).toBe(200);
+  expect((await api("POST", "/api/v1/panel/services", { name: "Corte", durationMin: 30, priceCents: 800000, professionalIds: [pros[0]!.id] })).status).toBe(201);
+  log("servicio y horario del amigo cargados (por la API con su sesión)");
+
+  const publico = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "es-AR" });
+  const pub = await publico.newPage();
+  await pub.goto("/barberia-del-amigo");
+  await expect(pub.getByRole("link", { name: "Reservar este horario" })).toBeVisible();
+  log("página pública del amigo toma reservas");
+
+  // Panel de administración (etapa 9)
+  const menu = p.getByRole("navigation", { name: "Secciones" });
+  await expect(menu.getByRole("link")).toHaveText(["Pedidos de acceso", "Invitaciones", "Negocios", "Auditoría"]);
+  await menu.getByRole("link", { name: "Negocios" }).click();
+  await expect(p.getByText("4 negocios · página 1 de 1")).toBeVisible();
+  await expect(p.locator(".tabla-negocios").getByText("Sin dueño")).toHaveCount(3);
+  log("Negocios: 4 (3 de demo con 'Sin dueño' y el del amigo)");
+  const buscador = p.getByRole("searchbox", { name: "Buscar por nombre o dirección de la página" });
+  await buscador.fill("DEMO");
+  await p.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(p.getByText("3 negocios · página 1 de 1")).toBeVisible();
+  await p.getByRole("group", { name: "Filtrar por estado" }).getByRole("button", { name: /^Vencidas/ }).click();
+  await expect(p.getByRole("heading", { name: "No hay negocios en este estado." })).toBeVisible();
+  await p.getByRole("group", { name: "Filtrar por estado" }).getByRole("button", { name: /^En prueba/ }).click();
+  await p.getByRole("combobox", { name: "Ordenar por" }).selectOption("nombre");
+  log("buscador con DEMO (3), filtros con cantidad y orden");
+  await buscador.fill("");
+  await p.getByRole("button", { name: "Buscar", exact: true }).click();
+  await p.getByRole("link", { name: "Barbería del Amigo" }).click();
+  await expect(p.locator(".bloque-admin > h2")).toHaveText(["Suscripción", "Actividad", "Negocio", "Dueño", "Historial"]);
+  await p.locator("a.volver").click();
+  await expect(p).toHaveURL(/estado=prueba&orden=nombre/);
+  log("ficha del amigo con sus 5 bloques; 'Negocios' vuelve con filtro y orden");
+  await p.getByRole("link", { name: "Barbería del Amigo" }).click();
+
+  await p.getByRole("button", { name: "Extender gratis" }).click();
+  const ext = p.getByRole("dialog", { name: "Extender gratis" });
+  await ext.getByRole("textbox", { name: "Días" }).fill("10");
+  await expect(ext.getByText(/^Va a pasar de \d\d\/\d\d\/\d{4} a \d\d\/\d\d\/\d{4} \(Quedan 40 días\)\.$/)).toBeVisible();
+  await ext.getByLabel("Motivo").fill("Le regalo diez días");
+  await ext.getByRole("button", { name: "Extender", exact: true }).click();
+  await expect(p.getByText(/^Listo: ahora vence el /)).toBeVisible();
+  await expect(p.getByRole("list", { name: "Historial" })).toContainText("Extendió el vencimiento");
+  log("Extender gratis 10 días: vista previa, 'Listo: ahora vence el …' e Historial");
+
+  await p.getByRole("button", { name: "Suspender", exact: true }).click();
+  const sus = p.getByRole("dialog", { name: "Suspender Barbería del Amigo" });
+  await sus.getByLabel("Motivo").fill("Prueba de la guía");
+  await sus.getByRole("button", { name: "Suspender negocio" }).click();
+  await expect(p.getByRole("region", { name: "Suscripción" }).getByText("Suspendida")).toBeVisible();
+  await pub.reload();
+  await expect(pub.getByText("Los turnos online no están disponibles")).toBeVisible();
+  await expect(pub.getByText("Prueba de la guía")).toHaveCount(0);
+  await a.goto("/panel/agenda");
+  await expect(a.getByText(/Tu negocio está suspendido/)).toBeVisible();
+  log("Suspender: página pública sin reservas y sin el motivo; panel del amigo con 'Tu negocio está suspendido'");
+
+  await p.getByRole("button", { name: "Reactivar", exact: true }).click();
+  await p.getByRole("dialog", { name: "Reactivar Barbería del Amigo" }).getByRole("button", { name: "Reactivar negocio" }).click();
+  await expect(p.getByRole("region", { name: "Suscripción" }).getByText("En prueba")).toBeVisible();
+  await pub.reload();
+  await expect(pub.getByRole("link", { name: "Reservar este horario" })).toBeVisible();
+  await a.reload();
+  await expect(a.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(a.getByText(/Tu negocio está suspendido/)).toHaveCount(0);
+  log("Reactivar: vuelve a ofrecer turnos y el panel del amigo vuelve a la normalidad");
+
+  await p.getByRole("link", { name: "Ver en auditoría" }).click();
+  const items = p.getByRole("list", { name: "Movimientos" }).getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  await expect(items).toHaveText([/Reactivó un negocio/, /Suspendió un negocio/, /Extendió el vencimiento/]);
+  await p.getByRole("combobox", { name: "Tipo" }).selectOption("negocios");
+  await expect(items).toHaveCount(3);
+  await p.getByRole("button", { name: "Borrar filtros" }).first().click();
+  await expect(p).toHaveURL(/\/admin\/auditoria$/);
+  await p.getByRole("combobox", { name: "Tipo" }).selectOption("denegados");
+  await expect(p.getByText("Si hay muchos intentos seguidos, no se anotan todos.")).toBeVisible();
+  log("Auditoría: 3 movimientos del negocio, filtro Tipo, Borrar filtros e Intentos denegados");
+
+  await admin.close();
+  await amigoCtx.close();
+  await publico.close();
+  await sql.end();
+});
+--- config del recorrido ---
+import { defineConfig, devices } from "@playwright/test";
+process.env.E2E_DATABASE_URL = "postgres://beni_app:beni_app_dev_only@localhost:5436/beni";
+export default defineConfig({
+  testDir: "tests/e2e/guia",
+  workers: 1,
+  timeout: 300_000,
+  expect: { timeout: 15_000 },
+  reporter: [["list"]],
+  outputDir: "test-results/guia",
+  use: { baseURL: "http://127.0.0.1:3115", locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires", trace: "off" },
+  projects: [
+    { name: "escritorio", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+    { name: "celular-360", use: { ...devices["Pixel 7"], viewport: { width: 360, height: 780 } } },
+  ],
+});
