@@ -8,11 +8,13 @@ import {
   type SubscriptionDates,
   type SubscriptionSnapshot,
 } from "@/domain/subscription-state";
+import type { OwnerNotificationContent } from "@/contracts/owner-notifications";
 import { daysBetween } from "@/domain/time";
 import { db } from "../db/client";
 import { freeExtension, subscription } from "../db/schema";
 import { businessNotFound, datesChanged, validationError } from "../http/errors";
 import { writeAudit } from "../repos/audit";
+import { createOwnerNotification } from "../repos/owner-notifications";
 
 /**
  * Acciones del super-admin sobre una suscripción. Cada una bloquea la fila, cambia y audita en la
@@ -34,11 +36,18 @@ async function lockSubscription(tx: Transaction, businessId: string) {
   return row;
 }
 
-function auditChange(
+const NOTICE_KINDS = {
+  "business.extend": "prueba_extendida",
+  "business.suspend": "negocio_suspendido",
+  "business.reactivate": "negocio_reactivado",
+} as const;
+
+/** La auditoría y el aviso al dueño (D-77), en la misma transacción que el cambio. */
+async function recordChange(
   tx: Transaction,
   entry: {
     admin: Admin;
-    action: "business.extend" | "business.suspend" | "business.reactivate";
+    action: keyof typeof NOTICE_KINDS;
     businessId: string;
     subscriptionId: string;
     before: SubscriptionSnapshot;
@@ -48,7 +57,7 @@ function auditChange(
 ) {
   const { before, after, reason } = entry;
   // Sin IP (PP9-11).
-  return writeAudit(
+  const auditId = await writeAudit(
     {
       actorUserId: entry.admin.userId,
       action: entry.action,
@@ -60,6 +69,11 @@ function auditChange(
     },
     tx,
   );
+  // Al dueño no le llega el motivo ni quién lo hizo (N-4).
+  const kind = NOTICE_KINDS[entry.action];
+  const content: OwnerNotificationContent =
+    kind === "prueba_extendida" ? { kind, data: { newEnd: after.currentEnd! } } : { kind, data: {} };
+  await createOwnerNotification(tx, { businessId: entry.businessId, auditId, ...content });
 }
 
 /** ¿Este mismo admin acaba de dejar esa fecha? Entonces es un doble toque o un reintento (06.10). */
@@ -111,7 +125,7 @@ export async function extendSubscription(
       grantedBy: admin.userId,
       createdAt: now,
     });
-    await auditChange(tx, {
+    await recordChange(tx, {
       admin,
       action: "business.extend",
       businessId,
@@ -139,7 +153,7 @@ export async function suspendBusiness(
       .update(subscription)
       .set({ status: "suspendida", suspendedReason: reason, updatedAt: now })
       .where(eq(subscription.id, row.id));
-    await auditChange(tx, {
+    await recordChange(tx, {
       admin,
       action: "business.suspend",
       businessId,
@@ -167,7 +181,7 @@ export async function reactivateBusiness(
       .set({ status, suspendedReason: null, updatedAt: now })
       .where(eq(subscription.id, row.id));
     const after = subscriptionSnapshot({ ...row, status }, now);
-    await auditChange(tx, {
+    await recordChange(tx, {
       admin,
       action: "business.reactivate",
       businessId,

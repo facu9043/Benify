@@ -14,7 +14,8 @@ export interface AuditEntry {
   ip?: string;
 }
 
-/** Solo inserta (D-16). Nunca recibe tokens, links ni contraseñas (CA-16.4). */
-export async function writeAudit(entry: AuditEntry, executor: Executor = db): Promise<void> {
-  await executor.insert(adminAuditLog).values(entry);
+/** Solo inserta (D-16). Nunca recibe tokens, links ni contraseñas (CA-16.4). Devuelve el id. */
+export async function writeAudit(entry: AuditEntry, executor: Executor = db): Promise<number> {
+  const [row] = await executor.insert(adminAuditLog).values(entry).returning({ id: adminAuditLog.id });
+  return row!.id;
 }

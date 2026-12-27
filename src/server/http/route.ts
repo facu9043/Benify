@@ -57,6 +57,19 @@ export function route<Context = unknown>(
   };
 }
 
+/** `route` para datos privados: toda respuesta, incluidos los errores, lleva `private, no-store`. */
+export function privateRoute<Context = unknown>(
+  handler: (request: Request, context: Context) => Promise<Response>,
+  options: RouteOptions = {},
+) {
+  const wrapped = route(handler, options);
+  return async (request: Request, context: Context): Promise<Response> => {
+    const response = await wrapped(request, context);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  };
+}
+
 export interface SlugContext {
   params: Promise<{ slug: string }>;
 }

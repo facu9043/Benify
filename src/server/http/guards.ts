@@ -88,10 +88,12 @@ export async function requireSuperAdmin(request: Request): Promise<AdminContext>
  *
  * Un negocio suspendido queda en solo lectura: todo pedido que no sea GET/HEAD se rechaza acá.
  * `writes: false` es para un POST que solo calcula y no guarda nada. El fin de la prueba no bloquea.
+ * `allowSuspended` es la única excepción (N-7, D-77): leer y marcar los avisos del dueño, que es como
+ * se entera de la suspensión. No usar en otra ruta.
  */
 export async function requireMembership(
   request: Request,
-  options: { roles?: readonly MembershipRole[]; writes?: boolean } = {},
+  options: { roles?: readonly MembershipRole[]; writes?: boolean; allowSuspended?: boolean } = {},
 ): Promise<MembershipContext> {
   const writes = options.writes ?? !["GET", "HEAD"].includes(request.method);
   const session = await requireSession(request);
@@ -100,7 +102,7 @@ export async function requireMembership(
   if (!membership) throw noActiveBusiness();
   if (options.roles && !options.roles.includes(membership.role)) throw forbidden();
   const suspended = membership.subscriptionStatus === "suspendida";
-  if (writes && suspended) throw readOnly();
+  if (writes && suspended && !options.allowSuspended) throw readOnly();
   return {
     ...session,
     businessId: session.activeBusinessId,
