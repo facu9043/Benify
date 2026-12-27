@@ -16,7 +16,6 @@ import * as clientsRoute from "@/app/api/v1/panel/clients/route";
 import * as fileRoute from "@/app/api/v1/panel/clients/[id]/route";
 import * as anonymizeRoute from "@/app/api/v1/panel/clients/[id]/anonymize/route";
 import * as cancelFutureRoute from "@/app/api/v1/panel/clients/[id]/cancel-future/route";
-import * as meRoute from "@/app/api/v1/panel/me/route";
 import * as resendRoute from "@/app/api/v1/panel/notifications/[id]/resend/route";
 import * as publicAvailabilityRoute from "@/app/api/v1/public/[slug]/availability/route";
 import * as publicBookingRoute from "@/app/api/v1/public/[slug]/appointments/route";
@@ -992,15 +991,6 @@ describe("retención (DIR-07)", () => {
     const res = await call(maintenanceRoute.POST, { method: "POST", origin: null, headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
     expect(res.status).toBe(200);
     expect(await sql`select 1 from notification where business_id = ${w.businessId}`).toHaveLength(0);
-  });
-});
-
-describe("contacto de soporte (DIR-08)", () => {
-  it("sale de SUPPORT_EMAIL", async () => {
-    const w = await world();
-    vi.stubEnv("SUPPORT_EMAIL", "soporte@example.com");
-    expect((await get(meRoute.GET, w)).json.supportEmail).toBe("soporte@example.com");
-    vi.unstubAllEnvs();
   });
 });
 

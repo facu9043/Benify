@@ -3,7 +3,7 @@
  * links `mailto:` en textos "Escribinos": no es remitente, cuenta ni dato de prueba.
  *
  * La variable se lee en el servidor. Un componente de cliente no la ve: recibe el valor como
- * propiedad o desde `GET /api/v1/panel/me` (`supportEmail`).
+ * propiedad desde un componente de servidor.
  */
 const PROVISIONAL = "facu785@gmail.com";
 

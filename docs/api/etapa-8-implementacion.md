@@ -32,7 +32,7 @@ Comunes: `401`, `403 FORBIDDEN` (rol, o turno de otro profesional), `403 READ_ON
 - `emailSent`: `null` significa que no había email que mandar ("Sin email: avisale vos" si el turno no tiene email), `false` que no salió.
 - El nombre en pantalla es el del turno (`clientName`, `client.name`), no el de la ficha. Con `client.anonymizedAt`, no ofrecer llamar ni WhatsApp.
 - WhatsApp solo en celulares: `isArMobile` de `@/domain/phone`.
-- "Escribinos": `supportEmail` de `GET /panel/me`, o `supportEmail()` de `@/config/support` en un componente de servidor. No importarlo desde un componente de cliente (no ve la variable).
+- "Escribinos": `supportEmail()` de `@/config/support` en un componente de servidor (p. ej. el layout), que se lo pasa a los de cliente como propiedad. No importarlo desde un componente de cliente (no ve la variable).
 - "Hoy" y la línea de ahora, en hora de Argentina (`timeZone`).
 - La agenda del día trae `appointments` y `cancelled` por separado; un turno que cruza la medianoche viene en los dos días.
 

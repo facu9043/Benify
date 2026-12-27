@@ -1,4 +1,3 @@
-import { supportEmail } from "@/config/support";
 import type { MeDto } from "@/contracts/business";
 import { requireSession } from "@/server/http/guards";
 import { route } from "@/server/http/route";
@@ -16,6 +15,5 @@ export const GET = route(async (request) => {
     canCreateBusiness: blocked === null,
     createBlockedReason: blocked,
     ownerInvitationPrefill: await ownerInvitationPrefill(user.id),
-    supportEmail: supportEmail(),
   } satisfies MeDto);
 });

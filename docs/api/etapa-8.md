@@ -188,7 +188,7 @@ Revisión del 2026-12-26 contra el código. Ejemplos y detalle en `etapa-8-imple
 - **BE-8. Ruta nueva `GET /panel/client-lookup`** (02.2): `/panel/clients` es solo del dueño. Al profesional le devuelve el nombre y email de SU último turno con cada cliente, no los de la ficha; si no, cargar un turno con un teléfono ajeno le mostraba después la ficha.
 - **BE-9. Anonimizado: "Cliente eliminado"** (spec), no "Cliente anonimizado" (§1).
 - **BE-10. Columnas nuevas no previstas:** `notification.created_at` (DIR-07 la pedía y no existía; las filas viejas toman su fecha de envío o programación) y `client.anonymized_by` (08.7).
-- **BE-11. Datos de más en las respuestas:** `outsideHours` y `overTimeOff` (01.6), `canCreate` y `hasBookableService` (01.8, 01.9), `fileName` (06.3), `supportEmail` en `/panel/me` (DIR-08).
+- **BE-11. Datos de más en las respuestas:** `outsideHours` y `overTimeOff` (01.6), `canCreate` y `hasBookableService` (01.8, 01.9), `fileName` (06.3).
 - **BE-12. Mover** también corre el vencimiento de los links vigentes al horario nuevo; sin esto, D-68 dejaba links vencidos antes del turno.
 
 **Valores e interpretaciones a confirmar**
