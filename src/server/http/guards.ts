@@ -20,6 +20,7 @@ export interface MembershipContext extends SessionContext {
   businessId: string;
   role: MembershipRole;
   professionalId: string | null;
+  suspended: boolean;
 }
 
 export async function requireSession(request: Request): Promise<SessionContext> {
@@ -98,12 +99,14 @@ export async function requireMembership(
   const membership = await findMembership(session.activeBusinessId, session.user.id);
   if (!membership) throw noActiveBusiness();
   if (options.roles && !options.roles.includes(membership.role)) throw forbidden();
-  if (writes && membership.subscriptionStatus === "suspendida") throw readOnly();
+  const suspended = membership.subscriptionStatus === "suspendida";
+  if (writes && suspended) throw readOnly();
   return {
     ...session,
     businessId: session.activeBusinessId,
     role: membership.role,
     professionalId: membership.professionalId,
+    suspended,
   };
 }
 

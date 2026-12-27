@@ -11,7 +11,7 @@ import {
 import { isArMobile } from "@/domain/phone";
 import { dayInZone, toZonedIso } from "@/domain/time";
 import { db } from "../db/client";
-import { appointment, appointmentChange, business, manageToken, professional, service, subscription } from "../db/schema";
+import { appointment, appointmentChange, business, client, manageToken, professional, service, subscription } from "../db/schema";
 import { actionNotAllowed, invalidLink, pgError, slotTaken, tooManyFutureAppointments, validationError } from "../http/errors";
 import {
   businessRecipients,
@@ -68,6 +68,7 @@ async function loadTurn(link: ManageLink, executor: Executor = db) {
     })
     .from(appointment)
     .innerJoin(business, eq(business.id, appointment.businessId))
+    .innerJoin(client, and(eq(client.id, appointment.clientId), isNull(client.anonymizedAt)))
     .leftJoin(subscription, eq(subscription.businessId, appointment.businessId))
     .innerJoin(service, eq(service.id, appointment.serviceId))
     .innerJoin(professional, eq(professional.id, appointment.professionalId))

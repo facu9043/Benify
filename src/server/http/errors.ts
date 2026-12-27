@@ -48,10 +48,43 @@ const ACTION_MESSAGES: Record<string, string> = {
   finished: "Este turno ya pasó.",
   deadline_passed: "Ya pasó el plazo para cambiar este turno. Comunicate con el negocio.",
   unavailable: "Por ahora no se puede cambiar el horario desde acá. Comunicate con el negocio.",
+  started: "Este turno ya empezó.",
+  not_started: "Todavía no empezó: no se puede marcar la asistencia.",
+  not_resendable: "Ese email ya no se puede reenviar.",
 };
 export const actionNotAllowed = (reason: keyof typeof ACTION_MESSAGES) =>
   new ApiError(409, "ACTION_NOT_ALLOWED", ACTION_MESSAGES[reason]!, undefined, undefined, { reason });
 export const invalidLink = () => new ApiError(404, "NOT_FOUND", "Este link no es válido.");
+/* Panel (etapa 8). */
+export const appointmentChanged = () =>
+  new ApiError(409, "APPOINTMENT_CHANGED", "Este turno cambió mientras lo mirabas. Revisá los datos y probá de nuevo.");
+export const panelSlotTaken = (conflict: unknown, message = "Ese horario se acaba de ocupar. Elegí otro.") =>
+  new ApiError(409, "SLOT_TAKEN", message, undefined, undefined, { conflict });
+export const overTimeOff = (canConfirm: boolean) =>
+  new ApiError(
+    409,
+    "OVER_TIME_OFF",
+    canConfirm ? "Ese horario está bloqueado. ¿Cargarlo igual?" : "Ese horario está bloqueado.",
+    undefined,
+    undefined,
+    { canConfirm },
+  );
+export const outsideScheduleNeedsConfirm = (professionalName: string) =>
+  new ApiError(
+    409,
+    "OUTSIDE_WORKING_HOURS",
+    `Está fuera del horario de atención de ${professionalName}. ¿Cargarlo igual?`,
+    undefined,
+    undefined,
+    { canConfirm: true },
+  );
+export const outsidePanelWindow = () =>
+  new ApiError(422, "OUTSIDE_BOOKING_WINDOW", "Se puede cargar desde hoy y hasta 365 días hacia adelante.");
+export const phoneTaken = (clientId: string) =>
+  new ApiError(409, "PHONE_TAKEN", "Ya hay un cliente con ese teléfono.", undefined, undefined, { clientId });
+export const hasFutureAppointments = () =>
+  new ApiError(409, "HAS_FUTURE_APPOINTMENTS", "Primero cancelá sus turnos futuros.");
+
 export const slugTaken = () => new ApiError(409, "SLUG_TAKEN", "Ese nombre ya está en uso.");
 export const validationError = (fields?: Record<string, string>, message = "Revisá los datos ingresados.", status = 400) =>
   new ApiError(status, "VALIDATION_ERROR", message, fields);

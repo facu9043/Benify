@@ -33,7 +33,7 @@ export const CLIENT_DAILY_CAP = 10;
 /** D-57: avisos al negocio por turno en 24 h, sumando todos los destinatarios. */
 export const BUSINESS_NOTICE_CAP = 10;
 
-const CLIENT_KINDS: NotificationKind[] = ["confirmacion", "recordatorio", "cancelacion", "reprogramacion"];
+export const CLIENT_KINDS: NotificationKind[] = ["confirmacion", "recordatorio", "cancelacion", "reprogramacion"];
 const NOTICE_KINDS: NotificationKind[] = [
   "aviso_negocio_nueva",
   "aviso_negocio_cancelacion",
@@ -88,6 +88,7 @@ async function loadContext(row: Row) {
       serviceName: service.name,
       professionalName: professional.displayName,
       clientPhone: client.phoneE164,
+      clientAnonymizedAt: client.anonymizedAt,
     })
     .from(appointment)
     .innerJoin(business, eq(business.id, appointment.businessId))
@@ -109,7 +110,8 @@ async function loadContext(row: Row) {
 type Context = NonNullable<Awaited<ReturnType<typeof loadContext>>>;
 
 /** B3 e I12: antes de armar el mensaje se vuelve a mirar el turno. Devuelve el motivo para no enviarlo. */
-function obsolete(row: Row, { appointment: turn, business: shop }: Context, now: Date): string | null {
+function obsolete(row: Row, { appointment: turn, business: shop, clientAnonymizedAt }: Context, now: Date): string | null {
+  if (clientAnonymizedAt) return "cliente_eliminado";
   if (NEEDS_CONFIRMED.includes(row.kind) && turn.status !== "confirmado") return "turno_cambiado";
   if (row.kind !== "recordatorio" && row.kind !== "reprogramacion") return null;
   if (row.appointmentStartsAt && row.appointmentStartsAt.getTime() !== turn.startsAt.getTime()) return "turno_cambiado";
@@ -200,7 +202,7 @@ function buildMessage(row: Row, context: Context, token: string | null): EmailMe
     },
     logoUrl: shop.logoUrl ? new URL(shop.logoUrl, origin).href : null,
   };
-  const staff = { ...data, clientName: turn.clientName, clientPhone: context.clientPhone };
+  const staff = { ...data, clientName: turn.clientName, clientPhone: context.clientPhone ?? "" };
   const previousWhen = change ? formatWhen(change.oldStartsAt, shop.timeZone) : data.when;
   const manageUrl = token ? `${origin}${managePath(token)}` : "";
   const replyTo = shop.contactEmail ?? undefined;
