@@ -333,7 +333,9 @@ test("muchos avisos: 9+, resumen, días, Ver más, cursor vencido, teclado, marc
     await expect(sinTurno.getByRole("button")).toHaveCount(0);
     await expect(sinTurno.locator(".aviso-item__punto")).toHaveCount(0);
     await expect(campana(page)).toHaveAccessibleName("Avisos, 24 sin leer");
+    const todo = page.waitForResponse((r) => r.url().endsWith("/api/v1/panel/notifications/read") && r.request().postData() === '{"all":true}');
     await d.getByRole("button", { name: "Marcar todo como leído" }).click();
+    expect((await todo).status()).toBe(200);
     await expect(campana(page)).toHaveAccessibleName("Avisos");
     await expect(d.locator(".aviso-item__punto")).toHaveCount(0);
     await expect(d.getByRole("region", { name: /sin leer$/ })).toHaveCount(0);
@@ -385,7 +387,11 @@ test("el super-admin suspende: el dueño ve el contador y el aviso, lo marca le�
   await test.step("suspendido: tocarlo lo marca leído y queda guardado", async () => {
     const d = panelAvisos(duena);
     const item = d.locator("li[data-aviso=negocio_suspendido]");
+    const marcado = duena.waitForResponse((r) => r.url().endsWith("/api/v1/panel/notifications/read") && r.request().method() === "POST");
     await item.getByRole("button", { name: /marcar como leído/ }).click();
+    const respuesta = await marcado;
+    expect(respuesta.status()).toBe(200);
+    expect(await respuesta.json()).toEqual({ unread: 0 });
     await expect(campana(duena)).toHaveAccessibleName("Avisos");
     await expect(item.getByRole("button")).toHaveCount(0);
     await duena.keyboard.press("Escape");
