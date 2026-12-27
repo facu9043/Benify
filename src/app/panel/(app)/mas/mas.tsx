@@ -3,7 +3,8 @@
 import { ArrowLeftRight, ExternalLink, LogOut, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Icono, OWNER_SUSPENDED_MESSAGE } from "@/ui/components";
+import { Icono } from "@/ui/components";
+import { NegocioSuspendidoAlta } from "@/ui/soporte";
 import { usePanel } from "../../_componentes/panel-context";
 import { Encabezado, navFor, signOut } from "../../_componentes/panel-shell";
 
@@ -63,7 +64,9 @@ export function Mas() {
           </li>
         ) : me.createBlockedReason === "invitation_required" ? null : (
           <li>
-            <p className="px-5 py-3 text-small">{OWNER_SUSPENDED_MESSAGE}</p>
+            <p className="px-5 py-3 text-small">
+              <NegocioSuspendidoAlta />
+            </p>
           </li>
         )}
         <li>
