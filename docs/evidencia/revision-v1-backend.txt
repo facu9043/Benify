@@ -78,3 +78,34 @@ También: tests/db/migracion-auditoria.test.ts.
 ### GET /api/v1/admin/audit (item redactado)
 {"redacted":true,"id":140,"action":"access_request.discard","at":"2026-12-27T16:03:07.142-03:00","actor":{"name":"Persona de Prueba","email":"humo-xxxx@example.com"},"before":{"status":"nuevo"},"after":{"status":"descartado"},"reason":null,"business":null,"target":null}
 email presente en la auditoría: false
+
+============================================================
+Ampliación: todos los avisos (DIR-16, D-79). 2026-12-27. Código: 7bf5868
+== typecheck y npx eslint: exit 0
+
+== npm test (exit 0)
+ Test Files  24 passed (24)
+      Tests  337 passed (337)
+
+== npm run test:db (exit 0)
+ Test Files  26 passed (26)
+      Tests  693 passed (693)
+
+== npm run build (exit 0)
+
+== npm run test:e2e completo (puerto 3105, base beni_be_rv1 migrada y sembrada; exit 0)
+  196 skipped
+  428 passed (23.2m)
+Líneas EEXIST del outbox en el log (previas a este trabajo): 30
+
+== Medición: npx tsx tests/perf/avisos-reserva.ts (base propia beni_be_perf en 5433, borrada)
+corridas: 300 | avisos creados: 600 (esperados 600)
+aviso dentro de la transacción: mediana 2.05 ms | p95 2.32 ms | máximo 2.91 ms
+reserva completa (con el aviso): mediana 74.98 ms | p95 121.22 ms | máximo 216.21 ms
+
+== Base de desarrollo beni (5433): 0015 aplicada sobre 0013/0014 ya aplicadas; 16 migraciones registradas.
+== npm run demo:avisos sobre beni: 11 avisos, los ocho tipos; respuestas por HTTP real en
+   docs/api/revision-v1-implementacion.md (next start 127.0.0.1:3101).
+
+== Hallazgo durante las pruebas: con source_key por versión del turno, 10->12->10->12 generaba 2 avisos
+   de 3 (falló avisos-hechos.test.ts). Con el id del cambio, pasa.

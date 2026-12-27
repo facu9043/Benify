@@ -4,7 +4,7 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
 
 ## Paso actual
 **Revisión v1** (DIR-15), rama `revision/v1` desde main `d3b1b30`, worktree `BENi-wt-backend`.
-- Fase 1 (construir): campanita del dueño, redacción de auditoría (DIR-14) y plural en Suspender. Contrato `docs/api/revision-v1-fase-1.md`. Servidor hecho por Backend (`docs/api/revision-v1-implementacion.md`). EN CURSO (Líder pausado por corte de turno): Backend (agente af32bff11efda3d0a) amplía la campanita a todos los tipos, sección "A bis" (DIR-16, D-79). Después: Frontend (campanita con colores e íconos por tipo, "Datos borrados por antigüedad" en auditoría, plural §C, capturas de todos los tipos) y luego fase 2.
+- Fase 1 (construir): campanita del dueño, redacción de auditoría (DIR-14) y plural en Suspender. Contrato `docs/api/revision-v1-fase-1.md`. Servidor hecho por Backend (`docs/api/revision-v1-implementacion.md`). Backend terminó también la ampliación "A bis" (DIR-16, D-79; migración 0015, `npm run demo:avisos`). Falta: Frontend (campanita con colores e íconos por tipo, "Datos borrados por antigüedad" en auditoría, plural §C, capturas de todos los tipos) y luego fase 2.
 - Fase 2 (pendiente): Seguridad audita toda la v1 + lista de abajo; QA regresión completa (incluye Firefox y WebKit de Playwright) y la guía entera; una ronda general de correcciones; `docs/ANTES-DE-PUBLICAR.md`.
 - La PC del Director corre la etapa 9 en 3100/5435: no tocar.
 
@@ -32,7 +32,7 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
   - A 1024 px "Cancelado por el negocio" se parte dentro de la palabra en la vista Semana (queda dentro de la tarjeta; visible, a confirmar).
   - Sin E2E del caso `changed:false` al extender. El estado previo a reactivar se calcula en el navegador.
   - `admin_audit_log` conserva filas de pruebas en las bases de desarrollo (la tabla no permite borrar).
-  - La base `beni_qa` (5433) está sin migrar: migrarla (y `db:seed`) antes de la ronda de QA. La base `beni` ya tiene 0013 y 0014.
+  - La base `beni_qa` (5433) está sin migrar: migrarla (y `db:seed`) antes de la ronda de QA. La base `beni` ya tiene 0013, 0014 y 0015.
   - Textos nuevos fuera de la spec: listados en el informe de Frontend y en `docs/api/etapa-9-implementacion.md`.
 - Limpieza pendiente (la hace una persona; a Backend se lo frenó el control de permisos): contenedores detenidos `beni-be-hc1` a `beni-be-hc5` con sus volúmenes de prueba. Desde el worktree: `docker compose -p beni-be-hc1 down -v` (y 2 a 5).
 
@@ -49,6 +49,7 @@ Actualizado el 2026-12-27 por el Líder Técnico. El historial anterior está en
 - Del Director, levantados por el coordinador, no por los agentes: `npm run dev` en 3100 y `beni-fe-db-1` en 5435.
 - Los agentes anotan acá lo que levantan y lo paran al terminar.
 - Backend, revisión v1 fase 1 (2026-12-27): `next start` en 127.0.0.1:3101 (PID 23796, parado) y app de E2E en 3105 (la levanta y cierra Playwright). Base propia `beni_be_rv1`, borrada; `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) detenidos (`docker compose --profile test stop`). No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+- Backend, revisión v1 "A bis" (2026-12-27): `next start` en 127.0.0.1:3101 (PID 24004 y 13644, parados) y app de E2E en 3105 (la levanta y cierra Playwright). Bases propias `beni_be_rv1` y `beni_be_perf`, borradas; `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) detenidos. En `beni` quedó un negocio `demo-avisos-*`. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
 - Backend, etapa 9 (2026-12-27): `next start` en 127.0.0.1:3101 (PID 21056, parado) y app de E2E en 3105 (la levanta y cierra Playwright). Bases propias `beni_be_e9` y `beni_be_e9e2e`, borradas; `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) detenidos (`docker compose --profile test stop`). No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
 - Backend (2026-12-26): `next start` en 127.0.0.1:3101 (PID 14412, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) parados y eliminados, volúmenes conservados. No quedó nada levantado.
 - Frontend (2026-12-26): `next start` (build de producción) en 127.0.0.1:3111 (PID 8696, parado); `beni-wt-db-1` (5433) y `beni-wt-db-test-1` (5434) levantados para las E2E, parados y eliminados, volúmenes conservados. No quedó nada levantado.
