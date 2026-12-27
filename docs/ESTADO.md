@@ -106,3 +106,11 @@ Actualizado el 2026-12-26 por el Líder Técnico. El historial anterior está en
 - **Invitaciones APROBADO, regresión de formularios APROBADO, guía APROBADA** (`docs/qa/invitaciones-duenos.md`, "Re-test 2026-12-26"). QAI-01, QAI-02, GUIA-01 y GUIA-02 cerrados. Preexistente abierto: QAI-03 (Baja, Frontend: tarjeta "¿Quiénes lo hacen?" sin margen interior).
 - Antes de entregar la guía (Líder): dejar la carpeta `BENi` en la rama con las invitaciones (hoy `integracion/v1`) y con su `npm run dev` detenido.
 - Procesos de QA: E2E en 3130 (Playwright) y 3131 (`next start`, PID 22228, parado). Guía en 3135: `next dev` (árbol 16560) y `cron:local` (árbol 11820), parados. Proyecto `beni-qa-guia` eliminado con su volumen. `beni-wt` eliminado (volúmenes conservados), base `beni_qa_inv` borrada, 13 emails de prueba del outbox del worktree borrados. No quedó nada levantado. No se tocó el 3100, el 5435, supabase_* ni el checkout principal.
+
+## Backend, etapa 8 (`etapa-8/agenda`)
+- Parte servidor de §1 a §6 hecha y probada: `docs/evidencia/etapa-8-backend.txt`. Uso y ejemplos: `docs/api/etapa-8-implementacion.md`. Observaciones: `docs/api/etapa-8.md` §9.
+- **Espera al Líder:** BE-1 (D-66 contradice la spec en "No vino"), BE-2 (con D-68 el link puede pisar un cambio del negocio) y BE-13 (límites).
+- La base de desarrollo necesita `npm run db:migrate` (migración 0011) antes de usar la rama. Las filas existentes no se borran; la migración se corta si hay turnos encimados.
+- Falta Frontend (§7), y después Seguridad y QA.
+- Prueba intermitente anterior a esta etapa: `tests/db/schema.test.ts`, "20 inserciones concurrentes" (deadlock 40P01).
+- Procesos (2026-12-26): `next start` en 127.0.0.1:3101 (PID 2828 y 4496), parados; app de E2E en 3130 (la cierra Playwright). `beni-wt-db-1` (5433, bases propias `beni_be_e8` y `beni_be_ex`, borradas) y `beni-wt-db-test-1` (5434) eliminados con `docker compose --profile test down`, volúmenes conservados. No quedó nada levantado. No se tocó el 3100, el 5435 ni el checkout principal.

@@ -1,0 +1,67 @@
+Etapa 8, parte servidor (Backend). Rama etapa-8/agenda. 2026-12-26 22:53, local, Windows 11, Postgres 16 en Docker (beni-wt).
+
+== npm run lint
+
+> beni@0.1.0 lint
+> eslint
+
+
+== npm run typecheck
+> beni@0.1.0 typecheck
+> next typegen && tsc --noEmit
+
+Generating route types...
+✓ Types generated successfully
+
+== npm test
+ Test Files  21 passed (21)
+      Tests  284 passed (284)
+
+== npm run test:db
+ Test Files  21 passed (21)
+      Tests  594 passed (594)
+
+== Rendimiento en el manejador de ruta (vitest, 50 turnos, 5 profesionales)
+[rendimiento] agenda 50 turnos, manejador de ruta: mediana 20 ms, máximo 26 ms
+      Tests  1 passed | 37 skipped (38)
+Contra `next start` en 127.0.0.1:3101 (build de producción, base local, 25 pedidos GET /api/v1/panel/agenda de un día):
+turnos=50 profesionales=5 mediana=27ms p95=39ms max=43ms cuerpo=27576 bytes
+Cubre: servidor y base en la misma PC. No cubre: navegador, red ni pintado de las tarjetas (la meta de 2 s de la spec se mide con la pantalla).
+
+== npm run build
+✓ Compiled successfully in 1819ms
+├ ƒ /api/v1/panel/agenda
+├ ƒ /api/v1/panel/appointments
+├ ƒ /api/v1/panel/appointments/[id]
+├ ƒ /api/v1/panel/appointments/[id]/attendance
+├ ƒ /api/v1/panel/appointments/[id]/cancel
+├ ƒ /api/v1/panel/appointments/[id]/move
+├ ƒ /api/v1/panel/client-lookup
+├ ƒ /api/v1/panel/clients
+├ ƒ /api/v1/panel/clients/[id]
+├ ƒ /api/v1/panel/clients/[id]/anonymize
+├ ƒ /api/v1/panel/clients/[id]/cancel-future
+├ ƒ /api/v1/panel/notifications/[id]/resend
+
+== npm run test:e2e (puerto 3130, base propia beni_be_e8 con seed), corrida completa
+  x   30 [escritorio] › tests\e2e\flujo-dueno.spec.ts:49:3 › flujo completo del duenio por HTTP en el navegador (etapas 4 y 5) › HU-NEG-01: cuenta de duenio habilitada, login y /me (359ms)
+  1 failed
+  157 skipped
+  15 did not run
+  319 passed (16.4m)
+El único fallo (flujo-dueno.spec.ts:49) era mío: /panel/me había sumado supportEmail. Se quitó (commit 'el contacto de soporte no cambia...').
+
+== npm run test:e2e -- flujo-dueno (después de la corrección; incluye lo que no llegó a correr)
+  32 skipped
+  16 passed (40.9s)
+
+== E2E de Frontend (playwright.frontend.config.ts, FE_BASE_URL=http://127.0.0.1:3101, mi servidor)
+  6 skipped
+  76 passed (5.4m)
+
+== Prueba intermitente que ya existía
+tests/db/schema.test.ts "20 inserciones concurrentes al mismo hueco" falla a veces: las 19 rechazadas
+devuelven 40P01 (deadlock) en vez de 23P01. Sigue entrando exactamente 1.
+Con la restricción nueva, registrando los códigos: 3 corridas -> 2 fallan con 19 x 40P01, 1 pasa.
+Con la restricción anterior (status = 'confirmado', 0011 editada solo para la prueba y restaurada):
+6 corridas -> 4 fallan, 2 pasan. No la causa D-66. La app no inserta turnos sin el candado por negocio.
